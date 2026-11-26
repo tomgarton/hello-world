@@ -3054,3 +3054,11 @@ arrived at the foot of Now, among the buttons, not at "Awake" and "Start sleep".
 - **Seen on the simulator**, 46 mm and 42 mm: back at the foot without the change, at the top with it.
   **Not checked:** a real swipe and a crown turn on a Watch, where the turn is driven by the finger.
 
+
+**TestFlight, 26 November 2026, 16:46 ACDT:** an upload of 0.1.0 from the Watch branch, `claude/watch-9e2c52`
+at `cc1adcc`, pushed to GitHub first. App Store Connect gives it its number. It is the first build since
+`eedff95` and carries all of 26 November's Watch work: the pages with the crown, charts that draw in, the feed
+and nappy marks, the fixes after the four testing agents, the fourteen days keeping up after midnight, and
+the swipe back up to Now arriving at its top. With it, the iPhone work in the Phone session's `44a5e9a8`.
+`tools/testflight.sh` uploaded it by itself with the App Store Connect key, Watch targets and all, so the
+Organizer is no longer needed.
