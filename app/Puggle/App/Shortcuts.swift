@@ -129,7 +129,9 @@ struct LogNappyIntent: AppIntent {
         let store = FamilyStore.live
         let who = try store.child(for: child)
         store.logEach(.nappy, for: [who], detail: nappy.detail)
-        return .result(dialog: "Saved a \(nappy.rawValue) \(Terms.nappyLower) for \(child.name).")
+        // "Both" reads as "a both nappy" if it is said as it is stored.
+        let kind = nappy == .both ? "wet and dirty" : nappy.rawValue
+        return .result(dialog: "Saved a \(kind) \(Terms.nappyLower) for \(child.name).")
     }
 }
 

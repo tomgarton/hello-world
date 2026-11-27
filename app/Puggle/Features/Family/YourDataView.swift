@@ -176,7 +176,7 @@ struct HelpView: View {
                 ("I'm finding this hard",
                  "Lots of parents and carers do, and it is worth telling someone. Your GP or child health nurse can help, and most places have a free helpline for parents."),
                 ("The numbers are getting to me",
-                 "In Settings, set How much to see to Just logging. The counters, totals and Insights go, and logging stays the same."),
+                 "In Settings, set Show to Just logging. The counters, totals and Insights go, and logging stays the same."),
                 ("Is something wrong with my child?",
                  "The app can't tell you. It records what you log and never judges a day. If you're worried, ask your GP or child health nurse."),
             ]),

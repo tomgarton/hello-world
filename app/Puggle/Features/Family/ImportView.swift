@@ -318,7 +318,7 @@ struct ImportOverlapsView: View {
         .scrollContentBackground(.hidden)
         .background(Palette.sand)
         .foregroundStyle(Palette.ink)
-        .navigationTitle("\(overlaps.count) overlap")
+        .navigationTitle(overlaps.count == 1 ? "1 overlapping entry" : "\(overlaps.count) overlapping entries")
         .navigationBarTitleDisplayMode(.inline)
     }
 

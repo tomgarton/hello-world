@@ -254,9 +254,9 @@ struct TodayView: View {
             Button("Set wake time") { editing = EditTarget(event: sleep, endingSleep: true) }
             Button("Still asleep", role: .cancel) {}
         } message: { sleep in
-            let name = sleep.sortedChildren.first?.displayName ?? "Their"
+            let whose = sleep.sortedChildren.first.map { "\($0.displayName)'s" } ?? "A"
             let since = (sleep.startedAt ?? .now).formatted(.dateTime.weekday(.wide).hour().minute())
-            Text("\(name)'s sleep timer has been running since \(since).")
+            Text("\(whose) sleep timer has been running since \(since).")
         }
         .alert("Still feeding?",
                isPresented: Binding(get: { staleFeed != nil }, set: { if !$0 { staleFeed = nil } }),
@@ -266,9 +266,9 @@ struct TodayView: View {
             }
             Button("Still feeding", role: .cancel) {}
         } message: { feed in
-            let name = feed.sortedChildren.first?.displayName ?? "Their"
+            let whose = feed.sortedChildren.first.map { "\($0.displayName)'s" } ?? "A"
             let since = (feed.startedAt ?? .now).formatted(date: .omitted, time: .shortened)
-            Text("\(name)'s feed timer has been running since \(since).")
+            Text("\(whose) feed timer has been running since \(since).")
         }
         .onAppear(perform: checkForStaleSleep)
         .onChange(of: scenePhase) { _, phase in
