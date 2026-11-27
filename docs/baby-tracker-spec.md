@@ -3062,3 +3062,36 @@ and nappy marks, the fixes after the four testing agents, the fourteen days keep
 the swipe back up to Now arriving at its top. With it, the iPhone work in the Phone session's `44a5e9a8`.
 `tools/testflight.sh` uploaded it by itself with the App Store Connect key, Watch targets and all, so the
 Organizer is no longer needed.
+
+## The Watch: a day view that holds, earlier times, double tap, Undo, meals and the potty (27 November 2026)
+
+Tom, after using it: "The sleep today now scrolls too fast and skips over some of the nappies", and "logging
+a bottle or nappy on the watch doesn't allow you to select the time it was logged, especially if you wanted
+to adjust it earlier." He was asked, and chose each of these.
+
+- **The day view holds at each event.** Why it skipped: each half hour of turning moved the marker 30
+  minutes, and a feed or nappy only showed when the marker stopped within eight minutes of it, so a quick
+  turn went past, and a nappy just after a feed was hidden by the feed. Now the day still goes by as fast in
+  between, but the marker stands still at each falling asleep, waking, feed, meal, nappy and potty trip for
+  two thirds of a step of turning (`DayScrubbing.hold`), with its tick. Two close together each get their
+  own hold, so neither hides the other. A tick also plays for any passed in one quick turn.
+  - Not chosen, kept: one event per click; just slower (10 minutes a step); faster the quicker you turn.
+- **An earlier time, over the day strip.** Under Wet, Dirty and Both, under the bottle's amount, under the
+  potty's choices and the meal, and under Left and Right for a feed, a line says "Now". Tapped, it opens the
+  day strip with a marker, and the crown moves the time back five minutes a click, as far as 12 hours, on the
+  last whole five minutes (`When.swift`). "Use this time" goes back to the choices, and the line then says
+  "10:20, 25m ago". A feed goes back no further than the last feed.
+  - Not chosen, kept: quick choices (Now, 5, 15, 30 minutes, 1 hour); change it after saving.
+- **Start a sleep earlier.** Under Start sleep, "Start earlier" opens the same strip with Start sleep under
+  it, going back no further than they last woke. The iPhone also never starts it before the last sleep ended.
+- **Double tap** (finger and thumb, twice) presses Start sleep or Woke up on the child showing.
+- **Undo after any tap.** For six seconds a bar at the foot says what was done ("Wet nappy saved", "Sleep
+  started", "Feed paused") with Undo. Undo puts the screen back at once and tells the iPhone, which takes
+  back that tap only: the entry at that time, the sleep it started, the sleep it ended (running again), the
+  feed it started or the side it changed, or the feed it stopped (back, paused). An undo that reaches the
+  iPhone before its tap means the tap is not saved when it arrives.
+- **Meals and the potty for a toddler.** A child past milk has Log meal in place of Log bottle, and one
+  training on the potty has Log potty (Wee, Poo, Tried, Accident, as on the iPhone) in place of the nappy.
+  A meal is saved without its food, which can be added on the iPhone. In the sample family that is Bea.
+- **For checking:** `-previewSheet` takes `potty`, `meal` and `earlier` as well; `-previewWhen 6` opens the
+  time six clicks back; `-previewAwake 1` has Bea awake; `-previewUndo 1` shows Undo and leaves it up.

@@ -272,15 +272,17 @@ final class FamilyStore: ObservableObject {
     }
 
     /// Starts a side, or pauses it if it is the one running. Starting one side stops the other.
-    func tapFeedSide(_ side: String, for child: Child) {
-        let feed = activeFeed(for: child) ?? log(.breastfeed, for: [child], at: .now)
+    /// A new feed starts at `at`: earlier than now when it was started late on the Watch.
+    func tapFeedSide(_ side: String, for child: Child, at: Date = .now) {
+        let started = activeFeed(for: child) == nil
+        let feed = activeFeed(for: child) ?? log(.breastfeed, for: [child], at: min(at, .now))
         bank(feed)
         if feed.runningSide == side {
             feed.runningSide = nil
             feed.sideStartedAt = nil
         } else {
             feed.runningSide = side
-            feed.sideStartedAt = .now
+            feed.sideStartedAt = started ? min(at, .now) : .now
         }
         persistence.save()
     }
@@ -393,10 +395,11 @@ final class FamilyStore: ObservableObject {
     }
 
     /// Sleep is a timer: start now, finish later. One open sleep per child.
-    func startSleep(for child: Child) {
+    /// `at` is earlier than now for a sleep started late on the Watch.
+    func startSleep(for child: Child, at: Date = .now) {
         guard activeSleep(for: child) == nil else { return }
         if lastSaved?.undo == .resumeSleep { lastSaved = nil }
-        log(.sleep, for: [child], at: .now)
+        log(.sleep, for: [child], at: min(at, .now))
     }
 
     /// Starts several children's sleep at once (twins going down together).

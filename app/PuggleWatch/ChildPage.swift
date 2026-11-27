@@ -15,10 +15,13 @@ struct ChildPage: View {
     /// back to its top out of sight, so swiping back up arrives at the facts rather than at its foot.
     var showing = true
     @EnvironmentObject private var model: WatchModel
-    // For checking: "-previewSheet nappy" or "bottle" opens one on the first child.
+    // For checking: "-previewSheet" nappy, bottle, side, potty, meal or earlier opens one on the first child.
     @State private var choosingNappy = false
     @State private var choosingBottle = false
     @State private var choosingSide = false
+    @State private var choosingPotty = false
+    @State private var choosingMeal = false
+    @State private var startingEarlier = false
     /// Where Now is scrolled to, so it can be put back to its top while out of sight.
     @State private var position = ScrollPosition(edge: .top)
     @State private var openedAtFoot = false
@@ -38,6 +41,8 @@ struct ChildPage: View {
                     }
                 } buttons: {
                     big("Woke up", systemImage: "sun.max.fill", fill: Tone.moon, ink: Tone.night) { send(.wokeUp) }
+                        // Double tap (finger and thumb, twice) ends the sleep on the page showing.
+                        .handGestureShortcut(.primaryAction, isEnabled: showing)
                 }
             } else if let since = child.feedingSince {
                 // The time fed, without the pauses, when the iPhone sends it; from the start otherwise.
@@ -66,12 +71,23 @@ struct ChildPage: View {
         // The closing cross is white: on its own dark circle, not the child's pale colour.
         .sheet(isPresented: $choosingNappy) { NavigationStack { NappyChoice(child: child) }.tint(Tone.closeButton) }
         .sheet(isPresented: $choosingBottle) { NavigationStack { BottleChoice(child: child, ounces: model.snapshot?.ounces == true) }.tint(Tone.closeButton) }
+        .sheet(isPresented: $choosingPotty) { NavigationStack { PottyChoice(child: child) }.tint(Tone.closeButton) }
+        .sheet(isPresented: $choosingMeal) { NavigationStack { MealChoice(child: child) }.tint(Tone.closeButton) }
+        // A sleep that began a while ago: the day strip with the crown, and Start sleep under it.
+        .sheet(isPresented: $startingEarlier) {
+            NavigationStack {
+                WhenPicker(child: child, at: .constant(nil), earliest: child.lastWoke, button: "Start sleep") { at in
+                    model.send(WatchLink.Request(action: .startSleep, childID: child.id, at: at))
+                }
+            }
+            .tint(Tone.closeButton)
+        }
         // A sheet, not a dialog: the dialog stayed up over the feed it had started.
         .sheet(isPresented: $choosingSide) {
             NavigationStack {
-                SideChoice(child: child) { side in
+                SideChoice(child: child) { side, at in
                     choosingSide = false
-                    send(side)
+                    model.send(WatchLink.Request(action: side, childID: child.id, at: at ?? .now))
                 }
             }
             .tint(Tone.closeButton)
@@ -82,6 +98,9 @@ struct ChildPage: View {
             case "nappy": choosingNappy = true
             case "bottle": choosingBottle = true
             case "side": choosingSide = true
+            case "potty": choosingPotty = true
+            case "meal": choosingMeal = true
+            case "earlier": startingEarlier = true
             default: break
             }
         }
@@ -108,15 +127,33 @@ struct ChildPage: View {
                 // One column, every button the full width, so their edges line up.
                 VStack(spacing: 6) {
                     big("Start sleep", systemImage: "moon.fill", fill: Tone.child(child.colourIndex), ink: Tone.ink) { send(.startSleep) }
+                        // Double tap starts it on the page showing.
+                        .handGestureShortcut(.primaryAction, isEnabled: showing)
+                    Button { Haptic.tap(); startingEarlier = true } label: {
+                        Label("Start earlier", systemImage: "clock.arrow.circlepath")
+                            .font(.system(.footnote, design: .rounded).weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                     if paged { largeFacts(first: false).padding(.vertical, 4) }
                     if child.breastfeeds == true {
                         row("Start feed", systemImage: "timer") { Haptic.tap(); choosingSide = true }
                     }
                     // A summary from an older Puggle does not say, so it goes by milk as before.
-                    if child.usesBottle ?? (child.usesMilk != false) {
+                    // A child past milk has meals in its place, and one training has the potty in the nappy's
+                    // (Tom, 27 November 2026), as on Today.
+                    if child.usesMilk == false {
+                        if child.usesSolids != false {
+                            row("Log meal", systemImage: "fork.knife") { Haptic.tap(); choosingMeal = true }
+                        }
+                    } else if child.usesBottle ?? true {
                         row("Log bottle", systemImage: "waterbottle.fill") { Haptic.tap(); choosingBottle = true }
                     }
-                    if child.pottyTraining != true, child.usesNappies {
+                    if child.pottyTraining == true {
+                        row("Log potty", systemImage: "toilet.fill") { Haptic.tap(); choosingPotty = true }
+                    } else if child.usesNappies {
                         row("Log \(Terms.nappyLower)", systemImage: "drop.fill") { Haptic.tap(); choosingNappy = true }
                     }
                 }
@@ -335,18 +372,39 @@ struct Rising: View {
     }
 }
 
-/// Wet, dirty or both: one tap saves it.
+/// Wet, dirty or both: one tap saves it, now or at the time under them.
 struct NappyChoice: View {
     let child: WidgetSnapshot.Child
+
+    var body: some View {
+        OneTapChoice(child: child, action: .nappy, kinds: ["Wet", "Dirty", "Both"]).navigationTitle(Terms.nappy)
+    }
+}
+
+/// A potty trip, with the same choices as on the iPhone.
+struct PottyChoice: View {
+    let child: WidgetSnapshot.Child
+
+    var body: some View {
+        OneTapChoice(child: child, action: .potty, kinds: ["Wee", "Poo", "Tried", "Accident"]).navigationTitle("Potty")
+    }
+}
+
+/// A button for each kind, one tap saving it, and the time under them.
+struct OneTapChoice: View {
+    let child: WidgetSnapshot.Child
+    let action: WatchLink.Request.Action
+    let kinds: [String]
     @EnvironmentObject private var model: WatchModel
     @Environment(\.dismiss) private var dismiss
+    @State private var at: Date?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                ForEach(["Wet", "Dirty", "Both"], id: \.self) { kind in
+                ForEach(kinds, id: \.self) { kind in
                     Button {
-                        model.send(WatchLink.Request(action: .nappy, childID: child.id, detail: kind))
+                        model.send(WatchLink.Request(action: action, childID: child.id, at: at ?? .now, detail: kind))
                         dismiss()
                     } label: {
                         Text(kind)
@@ -358,22 +416,53 @@ struct NappyChoice: View {
                     }
                     .buttonStyle(.plain)
                 }
+                WhenRow(child: child, at: $at)
             }
             .padding(.horizontal, 4)
         }
-        .navigationTitle(Terms.nappy)
+    }
+}
+
+/// A meal: saved with a tap, now or earlier. What they ate can be added on the iPhone.
+struct MealChoice: View {
+    let child: WidgetSnapshot.Child
+    @EnvironmentObject private var model: WatchModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var at: Date?
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Spacer(minLength: 0)
+            WhenRow(child: child, at: $at)
+            Button {
+                model.send(WatchLink.Request(action: .meal, childID: child.id, at: at ?? .now))
+                dismiss()
+            } label: {
+                Text("Save meal")
+                    .font(.system(.headline, design: .rounded))
+                    .foregroundStyle(Tone.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Tone.child(child.colourIndex), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 4)
+        .navigationTitle("Meal")
     }
 }
 
 /// Left or right, to start a feed: one tap starts it.
 struct SideChoice: View {
     let child: WidgetSnapshot.Child
-    let choose: (WatchLink.Request.Action) -> Void
+    let choose: (WatchLink.Request.Action, Date?) -> Void
+    @State private var at: Date?
 
     var body: some View {
+        ScrollView {
         VStack(spacing: 6) {
             ForEach([("Left", WatchLink.Request.Action.feedLeft), ("Right", .feedRight)], id: \.0) { name, action in
-                Button { choose(action) } label: {
+                Button { choose(action, at) } label: {
                     Text(name)
                         .font(.system(.headline, design: .rounded))
                         .foregroundStyle(Tone.ink)
@@ -384,8 +473,11 @@ struct SideChoice: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Start \(name.lowercased())")
             }
+            // A feed that began a while ago.
+            WhenRow(child: child, at: $at, earliest: child.lastFeed)
         }
         .padding(.horizontal, 4)
+        }
         .navigationTitle("Which side?")
     }
 }
@@ -398,6 +490,7 @@ struct BottleChoice: View {
     @Environment(\.dismiss) private var dismiss
     /// Millilitres, or ounces when the iPhone is set to them.
     @State private var amount: Double
+    @State private var at: Date?
 
     init(child: WidgetSnapshot.Child, ounces: Bool = false) {
         self.child = child
@@ -422,8 +515,9 @@ struct BottleChoice: View {
                                       sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
                 .accessibilityValue(ounces ? "\(amount.formatted()) ounces" : "\(Int(amount)) millilitres")
             CrownHint()
+            WhenRow(child: child, at: $at)
             Button {
-                model.send(WatchLink.Request(action: .bottle, childID: child.id, ml: ml))
+                model.send(WatchLink.Request(action: .bottle, childID: child.id, at: at ?? .now, ml: ml))
                 dismiss()
             } label: {
                 Text("Save bottle")

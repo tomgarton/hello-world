@@ -147,6 +147,35 @@ final class WatchPagesTests: XCTestCase {
         XCTAssertTrue(child.has(nappy))
     }
 
+    func testAMealAndAPottyTripAreMarkedAndKnown() {
+        var child = WidgetSnapshot.preview.children[1]
+        child.marksToday = []
+        let meal = tap(.meal, at: at(daysAgo: 0, hour: 12))
+        let potty = tap(.potty, at: at(daysAgo: 0, hour: 12.5))
+        XCTAssertFalse(child.has(meal))
+        child.apply(meal)
+        child.apply(potty)
+        XCTAssertEqual(child.marksToday?.map(\.kind), ["meal", "potty"])
+        XCTAssertEqual(child.lastPotty, at(daysAgo: 0, hour: 12.5))
+        XCTAssertTrue(child.has(meal))
+        XCTAssertTrue(child.has(potty))
+    }
+
+    func testAnEarlierTimeIsCarriedAndAnUndoFindsItsTap() {
+        let earlier = Date.now.addingTimeInterval(-25 * 60)
+        let nappy = WatchLink.Request(action: .nappy, childID: "preview-ollie", at: earlier, detail: "Wet")
+        XCTAssertEqual(nappy.at, earlier)
+        let undo = nappy.undo
+        XCTAssertEqual(undo.undoing, .nappy)
+        XCTAssertEqual(undo.undoneKey, nappy.key)
+        XCTAssertNotEqual(undo.key, nappy.key)
+        // Taking back a nappy can wait for the queue, as the nappy could; taking back a sleep cannot.
+        XCTAssertFalse(undo.needsReply)
+        XCTAssertTrue(WatchLink.Request(action: .startSleep, childID: "preview-ollie").undo.needsReply)
+        // Through the link and back.
+        XCTAssertEqual(WatchLink.Request(message: undo.message)?.undoneKey, nappy.key)
+    }
+
     func testABottleInOunces() {
         var child = WidgetSnapshot.preview.children[0]
         child.apply(tap(.bottle, at: Date.now, ml: 148), ounces: true)

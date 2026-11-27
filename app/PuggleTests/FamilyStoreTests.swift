@@ -34,6 +34,20 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertNil(store.lastSaved)
     }
 
+    func testASleepOrFeedStartedEarlierOnTheWatchStartsThen() {
+        store.startSleep(for: ollie, at: ago(minutes: 20))
+        XCTAssertEqual(store.activeSleep(for: ollie)?.startedAt?.timeIntervalSinceNow ?? 0, -1200, accuracy: 2)
+        store.endSleep(for: ollie)
+        store.tapFeedSide("Left", for: ollie, at: ago(minutes: 10))
+        let feed = store.activeFeed(for: ollie)
+        XCTAssertEqual(feed?.startedAt?.timeIntervalSinceNow ?? 0, -600, accuracy: 2)
+        XCTAssertEqual(feed?.feedSeconds("Left") ?? 0, 600, accuracy: 2)
+        // A time ahead of now is taken as now.
+        store.finishFeed(for: ollie)
+        store.startSleep(for: ollie, at: Date.now.addingTimeInterval(600))
+        XCTAssertLessThanOrEqual(store.activeSleep(for: ollie)?.startedAt ?? .distantFuture, .now)
+    }
+
     func testTwinsBottlesAreOnePerChildWithTheirOwnAmounts() {
         let bea = store.addChild(name: "Bea", birthDate: ollie.birthDate!, colourIndex: 1, feeding: .bottle)
         let events = store.logBottles([(ollie, 120), (bea, 90)], at: .now, detail: "Formula", note: nil)
