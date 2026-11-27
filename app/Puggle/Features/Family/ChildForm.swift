@@ -75,6 +75,8 @@ struct ChildForm: View {
             } else {
                 Button {
                     Haptics.selection()
+                    // The keyboard goes, or the date wheel opens underneath it and the button pinned above it.
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     draft.birthDateChosen = true
                     picking = true
                 } label: {

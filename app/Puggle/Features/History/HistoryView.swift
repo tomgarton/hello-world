@@ -62,16 +62,24 @@ struct HistoryView: View {
         NavigationStack {
             List {
                 if days.isEmpty && sorted {
-                    ContentUnavailableView(isFiltered ? "Nothing matches" : "Nothing here yet",
-                                           systemImage: "tray",
-                                           description: Text(isFiltered
-                                                             ? "No entries match the filter."
-                                                             : "Entries from everyone in the family show up here."))
-                        .listRowBackground(Color.clear)
-                    if isFiltered {
-                        Button("Clear filters") { kindFilter = ""; childFilter = "" }
-                            .listRowBackground(Palette.paper)
+                    // The way out sits with the message; as a row of its own it drew a stray line and half a card.
+                    ContentUnavailableView {
+                        Label(isFiltered ? "Nothing matches" : "Nothing here yet", systemImage: "tray")
+                    } description: {
+                        Text(isFiltered ? "No entries match the filter." : "Entries from everyone in the family show up here.")
+                    } actions: {
+                        if isFiltered {
+                            Button("Clear filters") { kindFilter = ""; childFilter = "" }
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Palette.ink)
+                                .padding(.horizontal, 18)
+                                .frame(minHeight: 44)
+                                .background(Palette.paper, in: Capsule())
+                                .buttonStyle(.plain)
+                        }
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
                 ForEach(days) { group in
                     Section(header: SquiggleLabel(group.day.formatted(.dateTime.weekday(.wide).day().month(.wide))).textCase(nil)) {
