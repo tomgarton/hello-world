@@ -307,25 +307,46 @@ struct SampleStrip: ViewModifier {
             }
         case "pill":
             content.overlay(alignment: overScene ? .topLeading : .top) {
-                Button { sample.leave() } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "eye").font(.caption.weight(.semibold))
-                        Text("Sample family").font(.footnote.weight(.semibold))
-                        Text("Leave").font(.footnote.weight(.semibold)).underline()
+                // The label, then a small button of its own to leave: only the button leaves, so a stray tap on
+                // the words does nothing. "-debugPillLeave x" draws it as a cross, "underline" as it first was.
+                let leave = UserDefaults.standard.string(forKey: "debugPillLeave") ?? "button"
+                HStack(spacing: 8) {
+                    Image(systemName: "eye").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                    Text("Sample family").font(.footnote.weight(.semibold))
+                    Button { sample.leave() } label: {
+                        Group {
+                            switch leave {
+                            case "x":
+                                Image(systemName: "xmark").font(.caption2.weight(.bold))
+                                    .frame(width: 24, height: 24)
+                                    .background(Palette.bannerButton, in: Circle())
+                            case "underline":
+                                Text("Leave").font(.footnote.weight(.semibold)).underline()
+                            default:
+                                Text("Leave").font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 10)
+                                    .frame(minHeight: 24)
+                                    .background(Palette.bannerButton, in: Capsule())
+                            }
+                        }
+                        // The touch area is taller and wider than the drawing.
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 32)
-                    .foregroundStyle(Palette.bannerText)
-                    .background(Palette.banner, in: Capsule())
-                    .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    .buttonStyle(PressStyle(scale: 0.94))
+                    .accessibilityLabel("Leave the sample family")
                 }
-                .buttonStyle(.plain)
+                .padding(.leading, 12)
+                .padding(.trailing, leave == "underline" ? 12 : -6)
+                .frame(height: 32)
+                .foregroundStyle(Palette.bannerText)
+                .background(Palette.banner, in: Capsule())
+                .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+                .frame(minHeight: 44)
                 .padding(.horizontal, 16)
                 // Like a bar title, it stops growing early, so it never covers the page's own heading.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .accessibilityLabel("Sample family. Leave the sample family")
+                .accessibilityElement(children: .contain)
             }
         default:
             content
