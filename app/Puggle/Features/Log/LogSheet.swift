@@ -68,6 +68,12 @@ struct LogSheet: View {
     @State private var confirmingDelete = false
     @State private var loaded = false
     @FocusState private var amountFocused: Bool
+    @State private var keyboardUp = false
+
+    private func hideKeyboard() {
+        amountFocused = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var isEditing: Bool { editing != nil }
@@ -139,27 +145,45 @@ struct LogSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") {
-                        amountFocused = false
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                // With Save pinned above the keyboard, the way to put the keyboard down sits beside Save: here it
+                // floated over the end of the button (28 November 2026).
+                if !needsSaveButton {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { hideKeyboard() }
                     }
                 }
             }
             .safeAreaInset(edge: .bottom) {
                 if needsSaveButton {
-                    // Solid on purpose: as glass, the main action let the form show through
-                    // and all but vanished when disabled.
-                    Button(isEditing ? "Save changes" : saveTitle) { save() }
-                        .buttonStyle(PillButtonStyle())
-                        .disabled(!canSave)
-                        .opacity(canSave ? 1 : 0.5)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(Palette.sand)
+                    HStack(spacing: 8) {
+                        // Solid on purpose: as glass, the main action let the form show through
+                        // and all but vanished when disabled.
+                        Button(isEditing ? "Save changes" : saveTitle) { save() }
+                            .buttonStyle(PillButtonStyle())
+                            .disabled(!canSave)
+                            .opacity(canSave ? 1 : 0.5)
+                        if keyboardUp {
+                            Button { hideKeyboard() } label: {
+                                Image(systemName: "keyboard.chevron.compact.down")
+                                    .font(.body.weight(.semibold))
+                                    .frame(width: 54, height: 54)
+                                    .background(Palette.field, in: Circle())
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(PressStyle(scale: 0.94))
+                            .accessibilityLabel("Hide keyboard")
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Palette.sand)
+                    .animation(.spring(duration: 0.3, bounce: 0.2), value: keyboardUp)
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
             .alert("Too soon?", isPresented: Binding(get: { tooSoon != nil }, set: { if !$0 { tooSoon = nil } })) {
                 Button("Log anyway") {
                     confirmedTooSoon = true
@@ -314,6 +338,7 @@ struct LogSheet: View {
             }
             .padding(.vertical, 2)
         }
+        .fadingSides()
     }
 
     // MARK: Details
@@ -591,6 +616,7 @@ struct LogSheet: View {
                             }
                         }
                     }
+                    .fadingSides()
                 }
                 Text("How it went (optional)").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
                 HStack(spacing: 8) {
@@ -698,6 +724,7 @@ struct LogSheet: View {
                             }
                         }
                     }
+                    .fadingSides()
                 }
                 field("Dose, as on the label or as prescribed", text: $doseText)
                 Group {
@@ -753,6 +780,7 @@ struct LogSheet: View {
                         }
                     }
                 }
+                .fadingSides()
                 timeRow("When", $time)
             }
         case .pump:
@@ -789,6 +817,7 @@ struct LogSheet: View {
                 }
                 .padding(.vertical, 2)
             }
+            .fadingSides()
             if careItem?.appointment == true {
                 Toggle("Booked for later", isOn: $bookedVisit)
                     .padding(.horizontal, 14)

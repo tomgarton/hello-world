@@ -39,7 +39,9 @@ struct FeedTimerView: View {
                     .buttonStyle(PillButtonStyle(primary: false))
                 }
                 .padding(16)
+                .measuredForSheet()
             }
+            .scrollBounceBehavior(.basedOnSize)
             .background(Palette.sand)
             .navigationTitle("Breastfeed")
             .navigationBarTitleDisplayMode(.inline)
@@ -48,8 +50,8 @@ struct FeedTimerView: View {
             }
         }
         .foregroundStyle(Palette.ink)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        // As tall as what is in it; it was full height and half empty (28 November 2026).
+        .fittedSheet()
         .onAppear(perform: chooseChild)
     }
 
@@ -88,6 +90,7 @@ struct FeedTimerView: View {
             }
             .padding(.vertical, 2)
         }
+        .fadingSides()
     }
 
     @ViewBuilder private func timers(for child: Child, now: Date) -> some View {

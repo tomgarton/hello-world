@@ -181,7 +181,7 @@ struct ChildCard: View {
             if !extras.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(extras, id: \.text) { extra in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        let line = HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Image(extra.icon + "-plain")
                                 .renderingMode(.template)
                                 .resizable()
@@ -190,6 +190,24 @@ struct ChildCard: View {
                                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1.5 }
                                 .accessibilityHidden(true)
                             Text(extra.text)
+                        }
+                        // A feed that is running: its line opens the timers, as the Fed box does.
+                        if store.canLog, extra.text.hasPrefix("Feeding"), store.activeFeed(for: child) != nil {
+                            Button {
+                                Haptics.tap()
+                                onLog(.breastfeed)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    line
+                                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                                }
+                                .frame(minHeight: 28)
+                                .contentShape(Rectangle().inset(by: -8))
+                            }
+                            .buttonStyle(PressStyle(scale: 0.97))
+                            .accessibilityHint("Opens the feed timers")
+                        } else {
+                            line
                         }
                     }
                 }

@@ -317,3 +317,40 @@ private struct FittedSheet: ViewModifier {
         return total > UIScreen.main.bounds.height * 0.9 ? [.large] : [.height(total)]
     }
 }
+
+// MARK: Rows that scroll sideways
+
+extension View {
+    /// On a row of chips that scrolls sideways: the row fades out at an edge while there is more past it, so a
+    /// chip cut in half reads as "more this way" (28 November 2026). A row that fits is left alone.
+    func fadingSides() -> some View { modifier(FadingSides()) }
+}
+
+private struct FadingSides: ViewModifier {
+    @State private var before = false
+    @State private var after = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: [Bool].self, of: { geometry in
+                    [geometry.contentOffset.x > 4,
+                     geometry.contentOffset.x + geometry.containerSize.width < geometry.contentSize.width - 4]
+                }) { _, now in
+                    withAnimation(.easeOut(duration: 0.15)) { before = now[0]; after = now[1] }
+                }
+                .mask {
+                    HStack(spacing: 0) {
+                        LinearGradient(colors: [.black.opacity(before ? 0 : 1), .black], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 28)
+                        Color.black
+                        LinearGradient(colors: [.black, .black.opacity(after ? 0 : 1)], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 28)
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                }
+        } else {
+            content
+        }
+    }
+}

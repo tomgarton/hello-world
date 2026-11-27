@@ -52,6 +52,7 @@ struct StampFlowView: View {
     // Hold to skip
     @State private var skipProgress: CGFloat = 0
     @State private var skipTask: Task<Void, Never>?
+    @State private var skipHint = false
 
     // The card
     @State private var before: [Impression] = []
@@ -256,7 +257,9 @@ struct StampFlowView: View {
                 .stroke(Palette.ink, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .padding(2)
-            Text("Skip").font(.caption.weight(.semibold))
+            // A quick tap does nothing by design, so the word says what to do for a moment.
+            Text(skipHint ? "Hold" : "Skip").font(.caption.weight(.semibold))
+                .contentTransition(.opacity)
         }
         .frame(width: 56, height: 56)
         .contentShape(Circle())
@@ -286,6 +289,14 @@ struct StampFlowView: View {
     }
 
     private func stopSkip() {
+        // Let go early: "Hold" in place of "Skip" for a moment.
+        if skipTask != nil {
+            withAnimation(.easeOut(duration: 0.15)) { skipHint = true }
+            Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                withAnimation(.easeOut(duration: 0.25)) { skipHint = false }
+            }
+        }
         skipTask?.cancel()
         skipTask = nil
         withAnimation(.easeOut(duration: 0.35)) { skipProgress = 0 }

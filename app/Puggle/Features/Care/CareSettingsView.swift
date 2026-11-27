@@ -57,6 +57,7 @@ struct CareSettingsView: View {
                                 }
                             }
                         }
+                        .fadingSides()
                         Button("Add") {
                             if store.addCareItem(name: newName, icon: newIcon) != nil {
                                 Haptics.success()

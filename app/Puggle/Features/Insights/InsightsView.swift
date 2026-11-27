@@ -65,6 +65,7 @@ struct InsightsView: View {
                 }
             }
         }
+        .fadingSides()
     }
 }
 
@@ -296,6 +297,7 @@ struct ChildInsights: View {
                 }
             }
         }
+        .fadingSides()
     }
 
     /// "7 to 13 Nov", or "28 Oct to 3 Nov" across a month's end.
@@ -404,6 +406,7 @@ struct ChildInsights: View {
                         }
                     }
                 }
+                .fadingSides()
             }
         }
         .padding(16)
