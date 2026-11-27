@@ -228,7 +228,7 @@ struct MonthBars: View {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(colour)
                         .frame(height: max(4, 80 * value / top))
-                    Text(few ? "\(month) mo" : (showsLabel(month) ? "\(month)" : " "))
+                    Text(few ? "\(month)mo" : (showsLabel(month) ? "\(month)" : " "))
                         .font(.footnote).foregroundStyle(Palette.muted).fixedSize()
                 }
                 .frame(maxWidth: few ? 56 : 30)
@@ -278,7 +278,7 @@ struct BedtimeChart: View {
                         .frame(maxWidth: .infinity)
                     }
                     .frame(height: few ? 64 : 90)
-                    Text(few ? "\(month.id) mo" : (showsLabel(month.id) ? "\(month.id)" : " ")).font(.footnote).foregroundStyle(Palette.muted).fixedSize()
+                    Text(few ? "\(month.id)mo" : (showsLabel(month.id) ? "\(month.id)" : " ")).font(.footnote).foregroundStyle(Palette.muted).fixedSize()
                 }
                 .frame(maxWidth: few ? 56 : 30)
                 .accessibilityElement()

@@ -252,7 +252,7 @@ struct ChildDetailView: View {
                 .foregroundStyle(Palette.waratah)
                 .confirmationDialog("Delete \(child.displayName)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { confirmingAgain = true }
-                    Button("Keep", role: .cancel) {}
+                    Button("Keep it", role: .cancel) {}
                 } message: {
                     Text("This removes \(child.displayName) and everything logged for them, for everyone in the family.")
                 }
@@ -286,7 +286,7 @@ struct ChildDetailView: View {
                 dismiss()
                 store.delete(child)
             }
-            Button("Keep", role: .cancel) {}
+            Button("Keep it", role: .cancel) {}
         } message: {
             Text("\(child.displayName)'s entries will be gone from every phone in the family.")
         }

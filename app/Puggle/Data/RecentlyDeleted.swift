@@ -148,7 +148,7 @@ struct RecentlyDeletedView: View {
                                     .foregroundStyle(Palette.muted)
                             }
                             Spacer(minLength: 8)
-                            Button("Restore") {
+                            Button("Bring back") {
                                 Haptics.success()
                                 if store.restore(entry) == nil { couldNotRestore = true }
                             }

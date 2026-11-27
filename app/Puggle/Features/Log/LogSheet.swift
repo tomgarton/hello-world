@@ -185,11 +185,11 @@ struct LogSheet: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
             .alert("Too soon?", isPresented: Binding(get: { tooSoon != nil }, set: { if !$0 { tooSoon = nil } })) {
-                Button("Log anyway") {
+                Button("Save anyway") {
                     confirmedTooSoon = true
                     save()
                 }
-                Button("Don't log", role: .cancel) {}
+                Button("Don't save", role: .cancel) {}
             } message: {
                 Text(tooSoon ?? "")
             }
@@ -640,7 +640,7 @@ struct LogSheet: View {
                     timeRow("Woke up", $endTime)
                 }
                 if !isEditing {
-                    Text("For a nap happening now, use Start sleep on the Today screen.")
+                    Text("For a nap happening now, use Start sleep on Today.")
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)
                 }

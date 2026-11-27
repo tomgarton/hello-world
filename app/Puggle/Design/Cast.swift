@@ -603,7 +603,7 @@ struct CharacterPicker: View {
                     }
                 }
                 .padding(20)
-                Text("Puggle, her family and her friends. Pick one to stand in for a photo; you can change it any time.")
+                Text("Puggle, her family and her friends. Pick one to stand in for a photo. You can change it any time.")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)

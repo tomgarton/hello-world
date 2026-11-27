@@ -260,6 +260,16 @@ extension FamilyStore {
         people().first(where: \.holdsFamily)?.displayName ?? "Whoever invited you"
     }
 
+    /// The same, for the middle of a sentence: "ask whoever invited you".
+    var holderNameInSentence: String {
+        people().first(where: \.holdsFamily)?.displayName ?? "whoever invited you"
+    }
+
+    /// "Alex's family", or "the family you joined" when their name isn't known ("Whoever invited you's" was wrong).
+    var holderFamily: String {
+        people().first(where: \.holdsFamily).map { "\($0.displayName)'s family" } ?? "the family you joined"
+    }
+
     // MARK: My own row
 
     /// Makes this person's row if they hold the family and it is missing.

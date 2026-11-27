@@ -270,7 +270,7 @@ struct StampFlowView: View {
         )
         .accessibilityElement()
         .accessibilityLabel("Skip")
-        .accessibilityHint("For grown-ups. Hold for two seconds.")
+        .accessibilityHint("For grown-ups. Hold for 2 seconds.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { dismiss() }
     }

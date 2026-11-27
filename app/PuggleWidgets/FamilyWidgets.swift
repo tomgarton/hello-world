@@ -289,7 +289,7 @@ private struct SnapshotWidgetView: View {
                             if child.id != shown.last?.id { Divider().opacity(0.5) }
                         }
                         if children.count > shown.count {
-                            Text("and \(children.count - shown.count) more in Puggle").font(.caption2).foregroundStyle(.secondary)
+                            Text("and \(children.count - shown.count) more in the app").font(.caption2).foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .center)
                         }
                     }
@@ -593,7 +593,7 @@ private struct TilesWidgetView: View {
         .foregroundStyle(tile.asleep ? WTone.moon : WTone.ink)
         .background(tile.asleep ? WTone.night : WTone.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens Puggle to log it")
+        .accessibilityHint("Opens the app to log it")
     }
 }
 

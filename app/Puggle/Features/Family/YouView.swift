@@ -105,7 +105,7 @@ struct YouView: View {
                     EmptyView()
                 } footer: {
                     VStack(spacing: 6) {
-                        Text("Everything stays on this phone, and in your own iCloud once sharing is on. There is no account to make.")
+                        Text("Everything stays on this iPhone, and in your own iCloud once sharing is on. There's no account to make.")
                         Text(version).monospacedDigit()
                         Text("This app is not a substitute for medical advice.")
                     }

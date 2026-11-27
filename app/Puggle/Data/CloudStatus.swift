@@ -45,8 +45,8 @@ final class CloudStatus: ObservableObject {
     var problem: String? {
         switch state {
         case .available, .checking: nil
-        case .signedOut: "This iPhone isn't signed in to iCloud, so everything stays on this phone for now. Sign in to share with your family."
-        case .restricted: "iCloud is turned off for this iPhone, perhaps by Screen Time. Entries stay on this phone."
+        case .signedOut: "This iPhone isn't signed in to iCloud, so everything stays on this iPhone for now. Sign in to share with your family."
+        case .restricted: "iCloud is turned off for this iPhone, perhaps by Screen Time. Entries stay on this iPhone."
         case .unavailable: Persistence.cloudSyncEnabled ? "iCloud isn't reachable right now. Logging still works and syncs when it's back." : nil
         }
     }

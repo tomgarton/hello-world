@@ -142,8 +142,8 @@ struct SyncView: View {
         #if DEBUG
         if UserDefaults.standard.string(forKey: "debugSync") != nil { return nil }
         #endif
-        if store.isSample { return "The sample family stays on this phone. Your own family syncs as usual." }
-        if !Persistence.cloudSyncEnabled { return "This build has iCloud switched off, so everything stays on this phone." }
+        if store.isSample { return "The sample family stays on this iPhone. Your own family syncs as usual." }
+        if !Persistence.cloudSyncEnabled { return "This build has iCloud switched off, so everything stays on this iPhone." }
         return cloud.problem
     }
 
@@ -163,15 +163,15 @@ struct SyncView: View {
                         .padding(.vertical, 8)
                     if progress.childless > 0 {
                         card {
-                            Text("\(progress.childless.formatted()) \(progress.childless == 1 ? "entry has" : "entries have") no child on this phone")
+                            Text("\(progress.childless.formatted()) \(progress.childless == 1 ? "entry has" : "entries have") no child on this iPhone")
                                 .font(.headline)
-                            Text("An entry and who it is for arrive from iCloud separately. If this number is not going down, compare it with the phone the entries were added on.")
+                            Text("An entry and who it's for arrive from iCloud separately. If this number isn't going down, compare it with the iPhone the entries were added on.")
                                 .font(.subheadline)
                                 .foregroundStyle(Palette.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    heading("Since Puggle was opened")
+                    heading("Since the app was opened")
                     card { activity }
                 }
             }
@@ -284,20 +284,20 @@ struct SyncView: View {
 
     private var note: String {
         if progress.waiting == 0 {
-            return "Everything on this phone is in iCloud. Family members get it the next time they open Puggle."
+            return "Everything on this iPhone is in iCloud. Family members get it the next time they open the app."
         }
         if failed {
-            return "The last send did not go through. The app tries again by itself. If this stays for a few minutes, close the app and open it again."
+            return "The last send didn't go through. The app tries again by itself. If this stays for a few minutes, close the app and open it again."
         }
         if let pace {
             let minutes = max(1, Int((Double(progress.waiting) / pace).rounded(.up)))
             let left = minutes == 1 ? "about a minute" : minutes < 90 ? "about \(minutes) minutes" : "about \(Int((Double(minutes) / 60).rounded())) hours"
-            return "At this pace, \(left) to go. Keep Puggle open to finish sooner."
+            return "At this pace, \(left) to go. Keep the app open to finish sooner."
         }
         if Date.now.timeIntervalSince(moved) > 60 {
-            return "Nothing has gone up in the last minute. Entries go up in batches, and iCloud sometimes makes a big send wait. Puggle keeps trying."
+            return "Nothing has gone up in the last minute. Entries go up in batches, and iCloud sometimes makes a big send wait. The app keeps trying."
         }
-        return "Entries go up in batches. Keep Puggle open to finish sooner: iOS slows sending once the app is closed."
+        return "Entries go up in batches. Keep the app open to finish sooner. iOS slows sending once it's closed."
     }
 
     // MARK: - The card for when it last sent and fetched
@@ -307,7 +307,7 @@ struct SyncView: View {
         Divider()
         line("Last sent", when(watch.lastSend))
         Divider()
-        line("Last fetched", when(watch.lastFetch))
+        line("Last received", when(watch.lastFetch))
     }
 
     private func line(_ title: String, _ value: String) -> some View {

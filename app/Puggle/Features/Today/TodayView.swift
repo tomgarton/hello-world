@@ -516,7 +516,7 @@ struct TodayView: View {
                 Text("No children on Today")
                     .font(.title3.weight(.semibold))
                 Text(store.isParent ? "A child hidden from Today is still on the Family tab, with everything logged for them."
-                                    : "The family's children show here once they have arrived on this iPhone.")
+                                    : "The family's children show here once they've arrived on this iPhone.")
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if store.isParent {

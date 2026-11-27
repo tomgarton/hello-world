@@ -95,7 +95,7 @@ struct LogPiece: View {
         let saved = t >= 1.82 && t < 3.62 && extra == 0
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                tile("icon-bottle", "Feed", on: !nappy)
+                tile("icon-bottle", "Feeding", on: !nappy)
                 tile("icon-sleep", "Sleep", on: false)
                 tile("icon-nappy", Terms.nappy, on: nappy).overlay(TapDot(t: extra == 0 ? t : 99, at: 3.5))
                 tile("icon-potty", "Potty", on: false)

@@ -144,7 +144,7 @@ struct BoardBookView: View {
     private func edges(_ size: CGSize) -> some View {
         HStack {
             Color.clear.frame(width: 40).contentShape(Rectangle()).onTapGesture { turn(to: index - 1) }
-                .accessibilityLabel("Page before")
+                .accessibilityLabel("Previous page")
             Spacer()
             Color.clear.frame(width: 40).contentShape(Rectangle()).onTapGesture { turn(to: index + 1) }
                 .accessibilityLabel("Next page")

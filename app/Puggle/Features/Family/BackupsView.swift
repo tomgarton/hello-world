@@ -10,8 +10,8 @@ struct BackupsView: View {
     var body: some View {
         List {
             Section {
-                Text("A copy of the children, entries and medicine rules is kept each day the app is opened, and before anything that is hard to undo.")
-                Text("Copies stay on this iPhone, and are part of the iPhone's own iCloud backup if that is on.")
+                Text("A copy of the children, entries and medicine rules is kept each day the app is opened, and before anything that's hard to undo.")
+                Text("Copies stay on this iPhone, and are part of the iPhone's own iCloud backup if that's on.")
             }
             .listRowBackground(Palette.paper)
 
@@ -53,7 +53,7 @@ struct BackupsView: View {
             } header: {
                 Text("Backups")
             } footer: {
-                Text("Every one from the last 14 days is kept, then one a week for about three months.")
+                Text("Every one from the last 14 days is kept, then one a week for about 3 months.")
             }
             .listRowBackground(Palette.paper)
         }

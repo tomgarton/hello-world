@@ -80,7 +80,7 @@ enum InsightPeriod: String, CaseIterable, Identifiable {
         }
     }
     var days: Int { self == .month ? 30 : 7 }
-    var words: String { self == .week ? "the last seven days" : "the last thirty days" }
+    var words: String { self == .week ? "the last 7 days" : "the last 30 days" }
 }
 
 /// What the chart can show.
@@ -435,7 +435,7 @@ struct ChildInsights: View {
     }
 
     private func axis(_ value: Double, _ metric: InsightMetric) -> String {
-        metric == .sleep ? "\(trim(value)) h" : trim(value)
+        metric == .sleep ? "\(trim(value))h" : trim(value)
     }
 
     private func trim(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }

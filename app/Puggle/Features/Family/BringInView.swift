@@ -24,7 +24,7 @@ struct BringInView: View {
             } else if store.canLog {
                 Text("Bring \(names) into this family?")
                     .displayFont(28).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                Text("\(names) \(store.ownChildrenBesideJoined.count == 1 ? "is" : "are") saved on this iPhone from before you joined. Bringing them in moves them, and everything logged for them, into \(store.holderName)'s family, so everyone in it can see them. A backup is made first.")
+                Text("\(names) \(store.ownChildrenBesideJoined.count == 1 ? "is" : "are") saved on this iPhone from before you joined. Bringing them in moves them, and everything logged for them, into \(store.holderFamily), so everyone in it can see them. A backup is made first.")
                     .foregroundStyle(Palette.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("\(names) \(store.ownChildrenBesideJoined.count == 1 ? "stays" : "stay") on this iPhone")

@@ -156,7 +156,7 @@ enum Patterns {
         if recent.count >= 7, before.count >= 7 {
             let moved = median(recent) - median(before)
             if moved >= 45 {
-                result.prompt = "Bedtimes in the last two weeks were about \(Elapsed.short(seconds: Double(round5(moved)) * 60)) later than in the two weeks before."
+                result.prompt = "Bedtimes in the last 2 weeks were about \(Elapsed.short(seconds: Double(round5(moved)) * 60)) later than in the 2 weeks before."
             }
         }
         return result

@@ -94,7 +94,7 @@ struct ImportView: View {
                 Section {
                     Button("Import now") { waived = true }
                 } footer: {
-                    Text("For when this phone has no connection and the wait will not end.")
+                    Text("Use this if this iPhone is offline and the wait won't end.")
                 }
                 .listRowBackground(Palette.paper)
             } else {
@@ -114,7 +114,7 @@ struct ImportView: View {
                     if result.repeats > 0 { Text("\(BackupsView.count(result.repeats, "entry was", "entries were")) already imported from this file before.") }
                     if result.alreadyHere > 0 { Text("\(BackupsView.count(result.alreadyHere, "entry was", "entries were")) already logged here at the same minute, and left as they are.") }
                     if result.removed > 0 { Text("\(BackupsView.count(result.removed, "entry was", "entries were")) imported before and deleted since, and left out.") }
-                    Text("They are in History and Insights now. A backup was made first.")
+                    Text("They're in History and Insights now. A backup was made first.")
                         .foregroundStyle(Palette.muted)
                 }
                 .listRowBackground(Palette.paper)
@@ -125,7 +125,7 @@ struct ImportView: View {
                     Button("Undo the last import", role: .destructive) { confirmingUndo = true }
                         .foregroundStyle(Palette.waratah)
                 } footer: {
-                    Text("Takes out the \(BackupsView.count(store.importedCount(batch: batch), "entry", "entries")) it added. Entries logged here are not touched.")
+                    Text("Takes out the \(BackupsView.count(store.importedCount(batch: batch), "entry", "entries")) it added. Entries logged here aren't touched.")
                 }
                 .listRowBackground(Palette.paper)
                 .confirmationDialog("Undo the last import?", isPresented: $confirmingUndo, titleVisibility: .visible) {
@@ -244,7 +244,7 @@ struct ImportView: View {
                 } header: {
                     Text("Possibly already here")
                 } footer: {
-                    Text("A sleep or feed for the same child at a time that overlaps one logged here. It is likely the same one, entered in both apps.")
+                    Text("A sleep or feed for the same child at a time that overlaps one logged here. It's probably the same one, entered in both apps.")
                 }
                 .listRowBackground(Palette.paper)
             }

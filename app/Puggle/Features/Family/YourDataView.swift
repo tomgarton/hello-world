@@ -25,7 +25,7 @@ struct YourDataView: View {
             Section("Where it's kept") {
                 Text(Persistence.cloudSyncEnabled
                      ? "Everything you log is kept on this iPhone and in your own iCloud, so it reaches the people you invite. Nobody else has a copy."
-                     : "Everything you log is kept on this iPhone only. This build does not use iCloud, so nothing leaves the phone and nothing is shared.")
+                     : "Everything you log is kept on this iPhone only. This build doesn't use iCloud, so nothing leaves this iPhone and nothing is shared.")
                 Text("No ads and no tracking.")
                 if store.isSample {
                     Text("This is the sample family, so an export holds the made-up entries.")
@@ -68,7 +68,7 @@ struct YourDataView: View {
                         Button("Keep it", role: .cancel) {}
                     } message: {
                         Text(store.hasJoinedFamily
-                             ? "This removes the children and entries you own, from this iPhone and from iCloud. It cannot be undone. The family you were invited to belongs to someone else, so it is not deleted. To stop seeing it, open Family, tap your own name, then Leave this family."
+                             ? "This removes the children and entries you own, from this iPhone and from iCloud. It cannot be undone. The family you were invited to belongs to someone else, so it isn't deleted. To stop seeing it, open Family, tap your own name, then Leave this family."
                              : Persistence.cloudSyncEnabled
                              ? "This removes every child and every entry from this iPhone and from iCloud, for everyone in the family. It cannot be undone. Export a copy first if you want one."
                              : "This removes every child and every entry from this iPhone. It cannot be undone. Export a copy first if you want one.")
@@ -174,7 +174,7 @@ struct HelpView: View {
             ]),
             Topic(id: "Finding support", symbol: "heart", answers: [
                 ("I'm finding this hard",
-                 "Lots of parents and carers do, and it is worth telling someone. Your GP or child health nurse can help, and most places have a free helpline for parents."),
+                 "Lots of parents and carers do, and it's worth telling someone. Your GP or child health nurse can help, and most places have a free helpline for parents."),
                 ("The numbers are getting to me",
                  "In Settings, set Show to Just logging. The counters, totals and Insights go, and logging stays the same."),
                 ("Is something wrong with my child?",
@@ -194,7 +194,7 @@ struct HelpView: View {
                 ("How do stamps work?",
                  "After a wee, a poo or a try on the potty, your child presses a stamp onto their card. Five fill a card and earn a shiny sticker."),
                 ("Where are the crayons?",
-                 "Tap Play on Today, then Draw. To close it, hold the X."),
+                 "Tap Play on Today, then Draw. To close it, hold the close button."),
                 ("Can my child leave the app by accident?",
                  "A swipe up first shows the Home bar, and a second leaves. For a full lock, use Guided Access in the Settings app, under Accessibility."),
             ]),

@@ -135,7 +135,7 @@ struct BoxReaderView: View {
         } header: {
             Text("Photos")
         } footer: {
-            Text("Read on this iPhone. Lay the \(kind.thing) flat, in good light, close up. On a bottle, take the table in two or three parts, each overlapping the last, and they are joined.")
+            Text("Read on this iPhone. Lay the \(kind.thing) flat, in good light, close up. On a bottle, take the table in 2 or 3 parts, each overlapping the last, and they are joined.")
         }
         .listRowBackground(Palette.paper)
     }
@@ -572,7 +572,7 @@ struct GuideView: View {
                     store.deleteGuide(guide)
                     dismiss()
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Keep it", role: .cancel) {}
             } message: {
                 Text("The table and photo go from every phone in the family. Entries already logged stay.")
             }

@@ -356,7 +356,7 @@ struct HoldToClose: View {
         )
         .accessibilityElement()
         .accessibilityLabel(label)
-        .accessibilityHint("For grown-ups. Hold for a moment.")
+        .accessibilityHint("For grown-ups. Hold for 2 seconds.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { action() }
     }

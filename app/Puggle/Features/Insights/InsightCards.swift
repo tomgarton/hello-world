@@ -545,7 +545,7 @@ struct UsualDayClock: View {
                 }
             }
             Legend(items: [("Night sleep", Palette.night), ("Naps", InsightColour.sleep), ("Feeds", InsightColour.feeds)])
-            Text("From the last two weeks.").font(.caption2).foregroundStyle(Palette.muted)
+            Text("From the last 2 weeks.").font(.caption2).foregroundStyle(Palette.muted)
         }
         .padding(16)
         .frame(maxWidth: .infinity)

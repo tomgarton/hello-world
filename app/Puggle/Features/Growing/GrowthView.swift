@@ -54,7 +54,7 @@ struct GrowthView: View {
                         .listRowBackground(Palette.paper)
                 }
             } footer: {
-                Text("The numbers you entered. For what they mean, ask your child health nurse or GP.")
+                Text("The numbers you entered. For what they mean, ask your GP or child health nurse.")
             }
         }
         .scrollContentBackground(.hidden)

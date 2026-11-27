@@ -633,7 +633,7 @@ final class FamilyStoreTests: XCTestCase {
         }
         store.importDrafts(drafts, children: ["Ivy": baby])
         let prompt = Patterns.make(child: baby).prompt
-        XCTAssertEqual(prompt, "Bedtimes in the last two weeks were about 1h 05m later than in the two weeks before.")
+        XCTAssertEqual(prompt, "Bedtimes in the last 2 weeks were about 1h 05m later than in the 2 weeks before.")
     }
 
     func testPatternsSayNothingWithTooLittleLogged() {

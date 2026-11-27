@@ -298,7 +298,7 @@ struct TileChooserView: View {
                         .listRowBackground(Palette.paper)
                     }
                 } footer: {
-                    Text("Up to three on Today. The rest are in each child's panel: tap their row. Hiding one keeps what's already logged.")
+                    Text("Up to 3 on Today. The rest are in each child's panel: tap their row. Hiding one keeps what's already logged.")
                 }
                 if custom {
                     Section {

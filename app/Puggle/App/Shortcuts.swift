@@ -65,7 +65,7 @@ enum ShortcutError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .childNotFound: "That child isn't in the app any more."
-        case .lookingOnly: "You're a viewer in this family, so you can look but not add."
+        case .lookingOnly: "You're a viewer in this family, so you can look but not log."
         }
     }
 }

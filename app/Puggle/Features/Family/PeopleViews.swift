@@ -292,7 +292,7 @@ struct PersonSheet: View {
             }
             .confirmationDialog("Remove \(first)?", isPresented: $confirmingRemove, titleVisibility: .visible) {
                 Button("Remove \(first)", role: .destructive) { remove() }
-                Button("Keep", role: .cancel) {}
+                Button("Keep it", role: .cancel) {}
             } message: {
                 Text("\(first) won't see the family on their iPhone any more. What \(first) logged is kept. This can't be undone, but you can invite \(first) again.")
             }
@@ -300,7 +300,7 @@ struct PersonSheet: View {
                 Button("Leave", role: .destructive) { leave() }
                 Button("Stay", role: .cancel) {}
             } message: {
-                Text("The children come off this iPhone. What you logged is kept for the family. To come back, ask \(store.holderName) for a new invite.")
+                Text("The children come off this iPhone. What you logged is kept for the family. To come back, ask \(store.holderNameInSentence) for a new invite.")
             }
             .onAppear { name = isMe && !yourName.isEmpty ? yourName : (person.name ?? "") }
             .onDisappear(perform: saveName)

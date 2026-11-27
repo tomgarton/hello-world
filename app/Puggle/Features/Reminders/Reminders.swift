@@ -316,7 +316,7 @@ struct RemindersView: View {
                     }
             } footer: {
                 Text(justLog ? "Off while Just logging is on." :
-                     "Once, two days before a child reaches a new row on a tin you've read. It says the row changes, not how much to give.")
+                     "Once, 2 days before a child reaches a new row on a tin you've read. It says the row changes, not how much to give.")
             }
             .listRowBackground(Palette.paper)
             .disabled(justLog)
