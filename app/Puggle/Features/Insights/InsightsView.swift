@@ -203,8 +203,11 @@ struct ChildInsights: View {
             HStack(spacing: 4) {
                 ForEach(InsightPeriod.allCases) { one in
                     let on = one == period
-                    Button(one.title) {
+                    Button {
                         withAnimation(.easeInOut(duration: 0.2)) { period = one; picked = nil }
+                    } label: {
+                        // Shrinks to stay on one line at the largest text sizes, where "Patterns" broke in two.
+                        Text(one.title).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 4)
                     }
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 44)

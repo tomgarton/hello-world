@@ -479,7 +479,8 @@ struct LogSheet: View {
         } label: {
             HStack(spacing: 4) {
                 if isOn { Image(systemName: "checkmark").font(.caption2.weight(.bold)) }
-                Text(title)
+                // One line, at its own width: squeezed, a chip broke its words ("Not toda-y").
+                Text(title).lineLimit(1).fixedSize()
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Palette.ink)
@@ -503,7 +504,7 @@ struct LogSheet: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize()
                 .accessibilityLabel(label)
-            Text(unit).foregroundStyle(Palette.muted)
+            Text(unit).foregroundStyle(Palette.muted).lineLimit(1).fixedSize()
             Spacer()
         }
     }
@@ -514,14 +515,19 @@ struct LogSheet: View {
             VStack(spacing: 10) {
                 ForEach(chosenChildren) { child in RowNoticeCard(guide: tin, child: child) }
                 Button { openGuide = tin } label: {
-                    HStack {
+                    let big = textSize.isAccessibilitySize
+                    let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+                    layout {
                         Label(tin.name ?? "Formula", systemImage: "tablecells")
-                        Spacer()
-                        Text("See the table").foregroundStyle(Palette.muted)
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.muted)
+                        if !big { Spacer() }
+                        HStack {
+                            Text("See the table").foregroundStyle(Palette.muted)
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.muted)
+                        }
                     }
                     .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14).frame(minHeight: 48)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.vertical, big ? 10 : 0).frame(minHeight: 48)
                     .background(Palette.input, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -562,7 +568,10 @@ struct LogSheet: View {
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize()
                                 .accessibilityLabel(Units.ounces ? "Amount in ounces" : "Amount in millilitres")
+                            // On one line and no bigger than the largest ordinary size: beside a number this big,
+                            // a full-size unit was squeezed to a letter a line.
                             Text(Units.volumeUnit).foregroundStyle(Palette.muted)
+                                .lineLimit(1).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         }
                         Spacer()
                         stepButton("plus", label: "More") { amount = min(400, amount + Units.volumeStep(from: amount, down: false)) }
@@ -619,7 +628,7 @@ struct LogSheet: View {
                     .fadingSides()
                 }
                 Text("How it went (optional)").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
-                HStack(spacing: 8) {
+                FlowLayout(spacing: 8) {
                     ForEach(["Loved it", "Some", "Not today"], id: \.self) { option in
                         chip(option, isOn: extra == option) { extra = (extra == option ? "" : option) }
                     }
@@ -649,7 +658,7 @@ struct LogSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 // Optional, and picked before the one-tap choice: each colour as itself, all of them in sight.
                 Text("Colour (optional)").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: textSize.isAccessibilitySize ? 2 : 3), spacing: 8) {
                     ForEach(Self.nappyColours, id: \.name) { colour in
                         swatch(colour.name, colour.hex, isOn: extra == colour.name) { extra = (extra == colour.name ? "" : colour.name) }
                     }
@@ -747,7 +756,7 @@ struct LogSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 bigNumber("0.0", value: Binding(get: { temperature.map(Units.temperatureValue) }, set: { temperature = $0.map(Units.temperatureFromValue) }),
                           digits: 1, unit: Units.temperatureUnit, label: Units.fahrenheit ? "Temperature in degrees Fahrenheit" : "Temperature in degrees Celsius")
-                HStack(spacing: 8) {
+                FlowLayout(spacing: 8) {
                     ForEach(["Ear", "Forehead", "Underarm", "Mouth"], id: \.self) { option in
                         chip(option, isOn: place == option) { place = (place == option ? "" : option) }
                     }
@@ -971,7 +980,8 @@ struct LogSheet: View {
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Palette.muted)
-            HStack(spacing: 8) {
+            // Two to a row at the largest text sizes: four across cut "Tried" and "Accident" short.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: textSize.isAccessibilitySize ? 2 : options.count), spacing: 8) {
                 ForEach(options, id: \.self) { option in
                     let isOn = picked.wrappedValue == option
                     Button {
@@ -1044,14 +1054,21 @@ struct LogSheet: View {
     /// The day says "Today" or "Yesterday", and a date only further back (Tom, 20 November 2026); tapping it
     /// opens the calendar. The time beside it is the system's own.
     private func timeRow(_ label: String, _ date: Binding<Date>) -> some View {
-        HStack {
+        // At the largest text sizes the label goes above the day and time, so none of them is squeezed.
+        let big = textSize.isAccessibilitySize
+        let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        return layout {
             Text(label)
-            Spacer()
-            DayButton(label: label, date: date)
-            DatePicker(label, selection: date, in: ...Date.now.addingTimeInterval(60), displayedComponents: .hourAndMinute)
-                .labelsHidden()
+            if !big { Spacer() }
+            HStack {
+                DayButton(label: label, date: date)
+                DatePicker(label, selection: date, in: ...Date.now.addingTimeInterval(60), displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
+        .padding(.vertical, big ? 10 : 0)
         .frame(minHeight: 52)
         .background(Palette.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -1085,7 +1102,7 @@ struct LogSheet: View {
                 Circle().fill(Color(hex: hex))
                     .overlay(Circle().stroke(Palette.ink.opacity(0.25), lineWidth: 1))
                     .frame(width: 16, height: 16)
-                Text(name).lineLimit(1).minimumScaleFactor(0.8)
+                Text(name).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
                 if isOn { Image(systemName: "checkmark").font(.caption2.weight(.bold)) }
             }
@@ -1102,7 +1119,8 @@ struct LogSheet: View {
 
     /// One tap for the common "I forgot to log it" cases.
     private var timeShortcuts: some View {
-        HStack(spacing: 8) {
+        // They wrap on to a second row when the text is large, in place of squeezing and breaking words.
+        FlowLayout(spacing: 8) {
             shortcut("Now") { time = .now }
             // Says what it does (Tom, 20 November 2026): "Earlier today" moved the time back an hour.
             shortcut("15 min ago") { time = .now.addingTimeInterval(-15 * 60) }
@@ -1110,15 +1128,14 @@ struct LogSheet: View {
             shortcut("Yesterday") {
                 if let moved = Calendar.current.date(byAdding: .day, value: -1, to: .now) { time = moved }
             }
-            Spacer(minLength: 0)
         }
     }
 
     private func shortcut(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title) {
+        Button {
             Haptics.selection()
             action()
-        }
+        } label: { Text(title).lineLimit(1).fixedSize() }
         .buttonStyle(PressStyle())
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Palette.ink)
@@ -1293,6 +1310,8 @@ private struct DayButton: View {
     var body: some View {
         Button { picking = true } label: {
             Text(LogSheet.dayName(date))
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 11)
                 .padding(.vertical, 6)
                 .background(Palette.input, in: Capsule())
