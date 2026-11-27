@@ -19,13 +19,18 @@ struct PuggleApp: App {
         // Navigation titles are drawn by UIKit; give them the warm ink too.
         let bar = UINavigationBar.appearance()
         // UIKit's titles and tab labels do not follow SwiftUI's font design, so they are given the rounded face here.
-        func rounded(_ style: UIFont.TextStyle, _ weight: UIFont.Weight) -> UIFont {
-            let size = UIFont.preferredFont(forTextStyle: style).pointSize
+        // `upTo` stops a title growing past that text size: iOS keeps its own bar titles small, and at the
+        // largest sizes ours were cut to "Ollie's bo…".
+        func rounded(_ style: UIFont.TextStyle, _ weight: UIFont.Weight, upTo cap: UIContentSizeCategory? = nil) -> UIFont {
+            var size = UIFont.preferredFont(forTextStyle: style).pointSize
+            if let cap {
+                size = min(size, UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: cap)).pointSize)
+            }
             let plain = UIFont.systemFont(ofSize: size, weight: weight)
             return plain.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? plain
         }
         bar.largeTitleTextAttributes = [.foregroundColor: Palette.inkUI, .font: rounded(.largeTitle, .bold)]
-        bar.titleTextAttributes = [.foregroundColor: Palette.inkUI, .font: rounded(.headline, .semibold)]
+        bar.titleTextAttributes = [.foregroundColor: Palette.inkUI, .font: rounded(.headline, .semibold, upTo: .extraExtraLarge)]
         UITabBarItem.appearance().setTitleTextAttributes([.font: rounded(.caption2, .medium)], for: .normal)
         // Unselected tabs in warm muted ink, so nothing is near-white at night.
         UITabBar.appearance().unselectedItemTintColor = Palette.mutedUI

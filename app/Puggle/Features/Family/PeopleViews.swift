@@ -89,18 +89,25 @@ struct PersonRow: View {
         return "Invited \(invited.formatted(.dateTime.weekday(.wide))) · Not joined yet"
     }
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
-        HStack(spacing: 12) {
+        // At the largest text sizes the role goes under the name: beside it, the line about an invite was
+        // squeezed to a few letters a line.
+        let big = textSize.isAccessibilitySize
+        return HStack(spacing: 12) {
             PersonAvatar(person: person, size: 40)
             VStack(alignment: .leading) {
                 // Their name, and "You" after it on the person's own row (Tom, 15 November 2026).
                 NameAndYou(name: person.displayName, isMe: isMe).font(.headline)
                 // The line under the name is only for someone still to join.
                 if let detail { Text(detail).font(.subheadline).foregroundStyle(Palette.muted) }
+                if big { RoleChip(person.role.title) }
             }
+            .layoutPriority(1)
             Spacer(minLength: 8)
             // Roles down the right-hand side, so the list can be read down one edge (Tom, 15 November 2026).
-            RoleChip(person.role.title)
+            if !big { RoleChip(person.role.title) }
             if opens {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
             }
@@ -115,12 +122,16 @@ struct NameAndYou: View {
     let name: String
     let isMe: Bool
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
         let known = !name.trimmingCharacters(in: .whitespaces).isEmpty && name != "You"
+        // At the largest text sizes a name may wrap; on one line "Robin" was cut to "Ro…".
+        let lines = textSize.isAccessibilitySize ? 3 : 1
         if isMe, known {
-            (Text(name) + Text(" · You").foregroundStyle(Palette.muted)).lineLimit(1)
+            (Text(name) + Text(" · You").foregroundStyle(Palette.muted)).lineLimit(lines)
         } else {
-            Text(isMe ? "You" : name).lineLimit(1)
+            Text(isMe ? "You" : name).lineLimit(lines)
         }
     }
 }

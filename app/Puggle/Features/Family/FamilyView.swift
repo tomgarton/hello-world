@@ -11,6 +11,7 @@ struct FamilyView: View {
 
     @State private var addingChild = false
     @State private var showingYou = false
+    @Environment(\.dynamicTypeSize) private var textSize
     @FetchRequest(sortDescriptors: [SortDescriptor(\Person.createdAt)]) private var allPeople: FetchedResults<Person>
     @State private var sharing: SharingItem?
     @State private var shareError: String?
@@ -43,11 +44,12 @@ struct FamilyView: View {
                                 Text(yourName.trimmingCharacters(in: .whitespaces).isEmpty ? "Add your name" : yourName)
                                     .font(.title3.weight(.semibold))
                                     .foregroundStyle(Palette.ink)
-                                    .lineLimit(1)
+                                    // Two lines at the largest text sizes, where one cut it to "Add y…".
+                                    .lineLimit(textSize.isAccessibilitySize ? 3 : 1)
                                 Text(store.familyName.isEmpty ? store.childrenTitle : store.familyName)
                                     .font(.subheadline)
                                     .foregroundStyle(Palette.muted)
-                                    .lineLimit(1)
+                                    .lineLimit(textSize.isAccessibilitySize ? 3 : 1)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted.opacity(0.6))
