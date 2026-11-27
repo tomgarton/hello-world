@@ -230,6 +230,8 @@ struct ChildDetailView: View {
                     NavigationLink { SummaryView(child: child) } label: { Label("Summary for the doctor", systemImage: "doc.text") }
                 }
             }
+            // Every card on this page is the app's paper; without this these rows took the system's white.
+            .listRowBackground(Palette.paper)
             if store.isParent {
             ChildForm(draft: $draft)
             Section {
@@ -241,6 +243,7 @@ struct ChildDetailView: View {
                      ? "\(child.displayName) is hidden from Today and Insights. Everything logged for them is kept."
                      : "Hides \(child.displayName) from Today and Insights and keeps everything logged for them. You can bring them back any time.")
             }
+            .listRowBackground(Palette.paper)
             Section {
                 Button("Delete \(draft.trimmedName.isEmpty ? "this child" : draft.trimmedName)", role: .destructive) {
                     confirmingDelete = true
@@ -255,12 +258,14 @@ struct ChildDetailView: View {
             } footer: {
                 Text("Deleting asks twice. It cannot be undone.")
             }
+            .listRowBackground(Palette.paper)
             } else {
                 Section {
                     LabeledContent("Born") { Text(child.birthDate?.formatted(date: .abbreviated, time: .omitted) ?? "") }
                 } footer: {
                     Text("\(store.whoToAsk.prefix(1).uppercased() + store.whoToAsk.dropFirst()) can change \(child.displayName)'s details.")
                 }
+                .listRowBackground(Palette.paper)
             }
         }
         .scrollContentBackground(.hidden)

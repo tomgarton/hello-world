@@ -469,6 +469,7 @@ private struct ReminderEditor: View {
         } footer: {
             Text("Shows as due on Today from an hour before, and goes once a dose is logged.")
         }
+        .listRowBackground(Palette.paper)
     }
 
     @ViewBuilder private var pottyFields: some View {
@@ -479,6 +480,7 @@ private struct ReminderEditor: View {
         } footer: {
             Text("Sends \"Time to try the potty\" between these times.")
         }
+        .listRowBackground(Palette.paper)
     }
 
     private func date(_ minutes: Int) -> Date {

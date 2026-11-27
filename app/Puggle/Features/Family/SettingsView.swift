@@ -337,7 +337,8 @@ struct SampleStrip: ViewModifier {
                     .accessibilityLabel("Leave the sample family")
                 }
                 .padding(.leading, 12)
-                .padding(.trailing, leave == "underline" ? 12 : -6)
+                // The cross is drawn smaller than its touch area, so the area runs past the pill's end.
+                .padding(.trailing, leave == "underline" ? 12 : (leave == "x" ? -6 : 4))
                 .frame(height: 32)
                 .foregroundStyle(Palette.bannerText)
                 .background(Palette.banner, in: Capsule())
