@@ -61,6 +61,7 @@ struct ChildForm: View {
         Section {
             TextField("Name", text: $draft.name)
                 .textContentType(.givenName)
+                .typingRow()
             if draft.birthDateChosen && picking {
                 // Open at once: no second tap, and nothing to close.
                 VStack(alignment: .leading, spacing: 0) {
@@ -95,7 +96,7 @@ struct ChildForm: View {
                 Text("Their age decides what shows on Today.")
             }
         }
-        .listRowBackground(Palette.input)
+        .listRowBackground(Palette.paper)
         if draft.asksFeeding {
             Section {
                 ForEach([Feeding.bottle, .breast, .both, .neither]) { option in

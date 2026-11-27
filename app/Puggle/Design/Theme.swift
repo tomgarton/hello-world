@@ -354,3 +354,22 @@ private struct FadingSides: ViewModifier {
         }
     }
 }
+
+// MARK: Rows to type in
+
+extension View {
+    /// On a text field that is a row of a list: the row is paper like the others, and lighter while it is
+    /// being typed in (Tom, 28 November 2026). Before, such rows were always the lighter colour.
+    func typingRow() -> some View { modifier(TypingRow()) }
+}
+
+private struct TypingRow: ViewModifier {
+    @FocusState private var typing: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($typing)
+            .listRowBackground(typing ? Palette.input : Palette.paper)
+            .animation(.easeOut(duration: 0.15), value: typing)
+    }
+}

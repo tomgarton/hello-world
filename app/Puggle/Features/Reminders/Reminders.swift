@@ -456,10 +456,10 @@ private struct ReminderEditor: View {
 
     @ViewBuilder private var medicineFields: some View {
         Section {
-            TextField("Which medicine?", text: $reminder.medicine)
-            TextField("Dose, as on the label or as prescribed", text: $reminder.dose)
+            TextField("Which medicine?", text: $reminder.medicine).typingRow()
+            TextField("Dose, as on the label or as prescribed", text: $reminder.dose).typingRow()
         }
-        .listRowBackground(Palette.input)
+        .listRowBackground(Palette.paper)
         Section {
             ForEach(reminder.times.indices, id: \.self) { index in
                 DatePicker("Time \(index + 1)", selection: timeBinding(index), displayedComponents: .hourAndMinute)

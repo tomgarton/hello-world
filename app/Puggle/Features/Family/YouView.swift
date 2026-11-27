@@ -93,12 +93,13 @@ struct YouView: View {
                         .textContentType(.givenName)
                         .submitLabel(.done)
                         .onSubmit { store.shareMyDetails() }
+                        .typingRow()
                 } footer: {
                     Text(store.role == .viewer
                          ? "As a viewer, your name and photo stay on this iPhone."
                          : "Your name and photo are shown to your family, beside what you log.")
                 }
-                .listRowBackground(Palette.input)
+                .listRowBackground(Palette.paper)
 
                 Section {
                     EmptyView()

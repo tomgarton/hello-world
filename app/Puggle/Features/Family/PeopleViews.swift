@@ -387,10 +387,11 @@ struct InviteSheet: View {
                     TextField("Their name", text: $name)
                         .textContentType(.givenName)
                         .submitLabel(.done)
+                        .typingRow()
                 } footer: {
                     Text("Shown in your list until they join.")
                 }
-                .listRowBackground(Palette.input)
+                .listRowBackground(Palette.paper)
 
                 Section {
                     ForEach(Role.allCases) { option in

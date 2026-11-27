@@ -69,7 +69,7 @@ struct FamilyView: View {
                             .onChange(of: namingFamily) { _, focused in
                                 if !focused { store.setFamilyName(familyName) }
                             }
-                            .listRowBackground(Palette.input)
+                            .typingRow()
                     } header: {
                         Text("Family name")
                     } footer: {
