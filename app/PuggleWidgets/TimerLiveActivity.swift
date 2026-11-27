@@ -399,31 +399,81 @@ private struct OtherLine: View {
     let other: TimerAttributes.ContentState.Other
     /// On the watch the words give way to the island's moon, so the time is never cut short (Tom, 23 November 2026).
     var compact = false
+    /// Every name on the card, so the names share one column and the times line up under each other.
+    var names: [String] = []
+
+    /// A name short enough that the time beside it always has room.
+    private static func short(_ name: String) -> String {
+        name.count > 10 ? String(name.prefix(9)) + "…" : name
+    }
 
     var body: some View {
         HStack(spacing: 6) {
             Badge(name: other.name, colourIndex: other.colourIndex, size: 20)
-            Text(other.name).fontWeight(.semibold).foregroundStyle(Tone.cream)
-            Group {
-                switch other.state.mode {
-                case "sleep":
-                    if let since = other.state.since {
-                        (compact ? Text(Image(systemName: "moon")) + Text(" ") : Text("Asleep ")) + Since.text(since, narrow: true)
-                    }
-                case "feed": Text("Feeding")
-                default:
-                    if let fed = other.state.fedSince { Text("Fed ") + Since.text(fed, narrow: true) + Text(compact ? "" : " ago") }
+            if compact {
+                // A time that counts up takes all the width it is offered, and it used to take the name's too:
+                // the Watch and CarPlay showed a badge and a time with no name (Tom, 27 November 2026). The
+                // names are plain text, so they can hold their own width: that of the longest.
+                ZStack(alignment: .leading) {
+                    ForEach(names, id: \.self) { Text(Self.short($0)).hidden() }
+                    Text(Self.short(other.name))
                 }
+                .fontWeight(.semibold)
+                .foregroundStyle(Tone.cream)
+                .fixedSize()
+                .accessibilityLabel(other.name)
+                compactFact
+            } else {
+                Text(other.name).fontWeight(.semibold).foregroundStyle(Tone.cream)
+                Group {
+                    switch other.state.mode {
+                    case "sleep":
+                        if let since = other.state.since { Text("Asleep ") + Since.text(since, narrow: true) }
+                    case "feed": Text("Feeding")
+                    default:
+                        if let fact { Text(fact.word + " ") + Since.text(fact.since, narrow: true) + Text(" ago") }
+                    }
+                }
+                .foregroundStyle(Tone.moon)
+                .monospacedDigit()
+                // The time keeps its room; a long name is the one to shorten.
+                .layoutPriority(1)
             }
-            .foregroundStyle(Tone.moon)
-            .monospacedDigit()
-            // The time keeps its room; a long name is the one to shorten.
-            .layoutPriority(1)
             Spacer(minLength: 0)
         }
         .font(.subheadline.weight(.medium))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+    }
+
+    /// What to say of a child with no timer running: the last feed on milk, the last meal past it, or how long
+    /// awake. A child past milk used to get a name and nothing after it.
+    private var fact: (word: String, glyph: String?, since: Date)? {
+        let state = other.state
+        if state.milk != false, let fed = state.fedSince { return ("Fed", "bottle", fed) }
+        if state.milk == false, let ate = state.ateSince { return ("Ate", "solids", ate) }
+        if let awake = state.awakeSince { return ("Awake", nil, awake) }
+        if let fed = state.fedSince { return ("Fed", "bottle", fed) }
+        return nil
+    }
+
+    /// The Watch and CarPlay: an icon and the time, each drawn in the moon's colour. The icon is its own picture,
+    /// since a symbol set inside the text came out black on the Watch.
+    @ViewBuilder private var compactFact: some View {
+        let state = other.state
+        if state.mode == "feed" {
+            Glyph("bottle", size: 15).foregroundStyle(Tone.moon)
+            Text("Feeding").foregroundStyle(Tone.moon)
+        } else if state.mode == "sleep", let since = state.since {
+            Glyph("sleep", size: 15).foregroundStyle(Tone.moon)
+            Since.text(since, narrow: true).foregroundStyle(Tone.moon).monospacedDigit()
+                .accessibilityLabel(Text("Asleep ") + Since.text(since))
+        } else if let fact {
+            if let glyph = fact.glyph { Glyph(glyph, size: 15).foregroundStyle(Tone.moon) }
+            else { Image(systemName: "sun.max").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.moon) }
+            Since.text(fact.since, narrow: true).foregroundStyle(Tone.moon).monospacedDigit()
+                .accessibilityLabel(Text(fact.word + " ") + Since.text(fact.since))
+        }
     }
 }
 
@@ -601,7 +651,7 @@ private struct SmallCard: View {
             // The family: a line each, the first child's first.
             VStack(alignment: .leading, spacing: 4) {
                 // In Today's order, as on the Lock Screen.
-                ForEach(rows, id: \.id) { OtherLine(other: $0, compact: true) }
+                ForEach(rows, id: \.id) { OtherLine(other: $0, compact: true, names: rows.map(\.name)) }
                 if let more = context.state.more, more > 0 {
                     Text("and \(more) more").font(.caption2).foregroundStyle(Tone.cream.opacity(0.7))
                 }
