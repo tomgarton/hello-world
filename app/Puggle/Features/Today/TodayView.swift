@@ -181,6 +181,8 @@ struct TodayView: View {
             }
         }
         .sheet(item: $logging, onDismiss: {
+            // A link can open the next sheet before this one has finished going; its child is not this one's to clear.
+            guard logging == nil else { return }
             loggingChild = nil
             careKey = nil
             offerSticker()
@@ -204,7 +206,7 @@ struct TodayView: View {
                 loggingChild = feedChild
                 logging = .breastfeed
             }
-            feedChild = nil
+            if !feedTimer { feedChild = nil }
         }) {
             FeedTimerView(children: feedChild.map { [$0] } ?? relevant(.breastfeed)) { pastFeed = true }
         }
@@ -328,12 +330,34 @@ struct TodayView: View {
             default: pastSleepFor = child
             }
         }
-        let busy = logging != nil || editing != nil || looking != nil || dayOf != nil || pastSleepFor != nil
-            || feedTimer || pumping || showingYou || choosingTiles || addingChild
+        // The sheet asked for is already up for this child: leave it be. It used to close and open again
+        // (found in testing, 28 November 2026).
+        let wantedKind: EventKind? = switch want.fact {
+        case "ate": .solids
+        case "nappy": .nappy
+        case "potty": .potty
+        default: nil
+        }
+        if let wantedKind, logging == wantedKind, loggingChild == child { return }
+        if want.fact == "fed", (feedTimer && feedChild == child) || (logging == .bottle && loggingChild == child) { return }
+        if want.fact == "asleep" || want.fact == "awake", pastSleepFor == child { return }
+        if want.fact == "asleep", let sleep = store.activeSleep(for: child), editing?.event == sleep { return }
         guard busy else { return open() }
         logging = nil; editing = nil; looking = nil; dayOf = nil; pastSleepFor = nil
         feedTimer = false; pumping = false; showingYou = false; choosingTiles = false; addingChild = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { open() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            open()
+            // If the old sheet was still going when the new one was asked for, nothing came up: ask once more.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                if !busy, links.pending == nil { open() }
+            }
+        }
+    }
+
+    /// Whether any sheet of Today's is up.
+    private var busy: Bool {
+        logging != nil || editing != nil || looking != nil || dayOf != nil || pastSleepFor != nil
+            || feedTimer || pumping || showingYou || choosingTiles || addingChild
     }
 
     /// Opens the next sheet once a panel has gone, so the two never overlap.
