@@ -160,3 +160,20 @@ final class WatchPagesTests: XCTestCase {
         XCTAssertFalse(WidgetSnapshot.isNight(at(daysAgo: 0, hour: 13), calendar: calendar))
     }
 }
+
+/// A link from a widget or the Lock Screen.
+@MainActor
+final class OpenedLinkTests: XCTestCase {
+    func testOneTapDeliveredTwiceIsTakenOnce() {
+        let links = OpenedLink()
+        let url = PuggleLink.log("nappy", child: "abc")
+        XCTAssertTrue(links.open(url))
+        XCTAssertEqual(links.take()?.fact, "nappy")
+        // The same tap arriving again a moment later, by the other route.
+        XCTAssertTrue(links.open(url))
+        XCTAssertNil(links.pending)
+        // A different tile is a different tap.
+        links.open(PuggleLink.log("fed", child: "abc"))
+        XCTAssertEqual(links.pending?.fact, "fed")
+    }
+}
