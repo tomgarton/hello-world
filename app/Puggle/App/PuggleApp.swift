@@ -166,6 +166,7 @@ struct RootView: View {
 
     var body: some View {
         content
+            .modifier(SampleStrip(overScene: tab == 0))
             .environment(\.splashing, splashing)
             .overlay {
                 // The shape of Today while the sample family is being made.

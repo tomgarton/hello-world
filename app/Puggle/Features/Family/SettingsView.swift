@@ -248,7 +248,7 @@ struct SampleBanner: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        if sample.isOn {
+        if sample.isOn, SampleStrip.style == "card" {
             // At the largest text sizes the button goes underneath, so words don't break.
             let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                                                       : AnyLayout(HStackLayout(spacing: 10))
@@ -280,6 +280,80 @@ struct SampleBanner: View {
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.wattle.opacity(0.6), lineWidth: 1))
             .accessibilityElement(children: .contain)
         }
+    }
+}
+
+/// The sample family's notice on every tab. Tom chose the pill (28 November 2026): a small capsule at the top.
+/// The others are kept behind "-debugBanner": "card" (the old card in Today and Family), "top" (a strip under
+/// the status bar) and "bottom" (a strip above the tab bar).
+struct SampleStrip: ViewModifier {
+    static var style: String { UserDefaults.standard.string(forKey: "debugBanner") ?? "pill" }
+    @EnvironmentObject private var sample: SampleFamily
+    /// On Today the pill sits to the left, clear of the faces in the picture.
+    var overScene = false
+
+    func body(content: Content) -> some View {
+        switch sample.isOn ? Self.style : "off" {
+        case "top":
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                strip.background(Palette.banner.ignoresSafeArea(edges: .top))
+            }
+        case "bottom":
+            // Above the tab bar, which is 49 points tall over the home indicator.
+            content.overlay(alignment: .bottom) {
+                strip.background(Palette.banner, in: Capsule())
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 58)
+            }
+        case "pill":
+            content.overlay(alignment: overScene ? .topLeading : .top) {
+                Button { sample.leave() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "eye").font(.caption.weight(.semibold))
+                        Text("Sample family").font(.footnote.weight(.semibold))
+                        Text("Leave").font(.footnote.weight(.semibold)).underline()
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .foregroundStyle(Palette.bannerText)
+                    .background(Palette.banner, in: Capsule())
+                    .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                // Like a bar title, it stops growing early, so it never covers the page's own heading.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityLabel("Sample family. Leave the sample family")
+            }
+        default:
+            content
+        }
+    }
+
+    private var strip: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "eye").font(.footnote.weight(.semibold))
+            Text("Sample family").font(.footnote.weight(.semibold))
+            Text("Made-up entries").font(.footnote).opacity(0.8)
+            Spacer(minLength: 0)
+            Button { sample.leave() } label: {
+                Text("Leave")
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 28)
+                    .background(Palette.bannerButton, in: Capsule())
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Leave the sample family")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 10)
+        .frame(height: 36)
+        .foregroundStyle(Palette.bannerText)
     }
 }
 
