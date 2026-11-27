@@ -378,6 +378,8 @@ struct PuggleHeader: View {
     @State private var reactions = 0
     /// She has said "Oh!" at the sky on this pull.
     @State private var saidOh = false
+    /// A finger is on the picture and her eyes are on it.
+    @State private var followingFinger = false
     /// Her bed as last settled, so a change of minute that changes it is noticed.
     @State private var bedNow: BedPose?
     /// Counts each entrance, and whether it is the full one or she was here a moment ago.
@@ -604,6 +606,12 @@ struct PuggleHeader: View {
             // The tea table in front of everyone at it; at bedtime her quilt, the armchair's arms, a sleeping bag.
             if let room { RoomFront(room: room, dark: dim).opacity(appeared ? 1 : 0) }
         }
+        // A finger anywhere on the picture: her eyes follow it, and go back when it lifts (28 November 2026).
+        // It takes nothing from the other touches: a tap still greets her, a drag still carries her or pulls
+        // the sky down.
+        .modifier(FingerWatch { point in
+            watch(finger: point, her: CGPoint(x: width / 2 + x, y: Self.sceneHeight - 26 - 78 + drop))
+        })
         // At tea, the lamp over the table swings when it is tapped or dragged. Not with Reduce Motion, where the
         // scene is not redrawn as time passes: there a drag on it pulls Today down like anywhere else.
         .overlay(alignment: .top) {
@@ -832,6 +840,27 @@ struct PuggleHeader: View {
         }
     }
 
+    /// Her eyes on a finger, from where her face is. Not while she sleeps or is carried. No "?" over her: she
+    /// knows whose finger it is.
+    private func watch(finger: CGPoint?, her: CGPoint) {
+        guard !reduceMotion, !quiet, !holding, controller.rig?.asleep == false else { return }
+        guard let finger else {
+            guard followingFinger else { return }
+            followingFinger = false
+            controller.look(x: 0, y: 0)
+            // Calm a little longer, while her eyes are still on their way back.
+            Task {
+                try? await Task.sleep(for: .seconds(0.5))
+                if !followingFinger, !storyTonight { controller.rig?.calmLook = false }
+            }
+            return
+        }
+        followingFinger = true
+        controller.rig?.calmLook = true
+        func part(_ value: CGFloat) -> Double { Double(min(max(value / 120, -1), 1)) }
+        controller.look(x: part(finger.x - her.x), y: part(finger.y - her.y))
+    }
+
     private func tapped() {
         if justWalked { justWalked = false; return }
         // The first tap in a while takes her by surprise: she is shy for a moment, then herself.
@@ -1007,5 +1036,58 @@ struct YouButton: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(yourName.isEmpty ? "You and settings" : "\(yourName), and settings")
+    }
+}
+
+/// Reports where a finger is on a view, and nil when it lifts, without taking the touch: scrolling, taps and
+/// drags on the same view all carry on as before. (A SwiftUI drag with no minimum distance stopped Today
+/// scrolling from the picture.) iOS 18 and later; before that it does nothing.
+private struct FingerWatch: ViewModifier {
+    let report: (CGPoint?) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.gesture(Reader(report: report))
+        } else {
+            content
+        }
+    }
+
+    @available(iOS 18.0, *)
+    private struct Reader: UIGestureRecognizerRepresentable {
+        let report: (CGPoint?) -> Void
+
+        func makeCoordinator(converter: CoordinateSpaceConverter) -> Both { Both() }
+
+        func makeUIGestureRecognizer(context: Context) -> Touches {
+            let touches = Touches()
+            touches.cancelsTouchesInView = false
+            touches.delaysTouchesBegan = false
+            touches.delaysTouchesEnded = false
+            touches.delegate = context.coordinator
+            return touches
+        }
+
+        func handleUIGestureRecognizerAction(_ recognizer: Touches, context: Context) {
+            switch recognizer.state {
+            case .began, .changed: report(context.converter.localLocation)
+            default: report(nil)
+            }
+        }
+
+        /// Lets every other gesture run alongside.
+        final class Both: NSObject, UIGestureRecognizerDelegate {
+            func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+        }
+    }
+
+    /// Begins as soon as a finger is down and follows it until it lifts.
+    final class Touches: UIGestureRecognizer {
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { state = .began }
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { state = .changed }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { state = .ended }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .cancelled }
+        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
     }
 }
