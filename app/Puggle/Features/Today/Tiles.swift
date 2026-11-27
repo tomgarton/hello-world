@@ -245,7 +245,7 @@ struct TileChooserView: View {
     @AppStorage(Setting.tilesHidden) private var hiddenStored = ""
 
     private enum Place: String, CaseIterable, Identifiable {
-        case main = "On Today", chip = "Child's panel", hidden = "Hidden"
+        case main = "On Today", chip = "Under their name", hidden = "Hidden"
         var id: String { rawValue }
     }
 
@@ -298,7 +298,7 @@ struct TileChooserView: View {
                         .listRowBackground(Palette.paper)
                     }
                 } footer: {
-                    Text("Up to 3 on Today. The rest are in each child's panel: tap their row. Hiding one keeps what's already logged.")
+                    Text("Up to 3 on Today. The rest show when you tap a child's name. Hiding one keeps what's already logged.")
                 }
                 if custom {
                     Section {

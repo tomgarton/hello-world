@@ -124,7 +124,7 @@ struct HelpView: View {
         [
             Topic(id: "Logging", symbol: "square.and.pencil", answers: [
                 ("How do I log something?",
-                 "Tap a tile on Today. Feeding and \(Terms.nappy) are always there; everything else is in each child's panel, so tap their name."),
+                 "Tap a tile on Today. Feeding and \(Terms.nappy) are always there. For everything else, tap the child's name."),
                 ("How do I fix a mistake?",
                  "Straight after saving, use Undo or Change on the bar at the bottom of Today. Later, tap the entry in History or Today so far, then Edit."),
                 ("Can I go back to how things were?",
@@ -142,7 +142,7 @@ struct HelpView: View {
                 ("They woke in the night and went back down",
                  "Tap Start sleep again within 90 minutes and choose Carry on the same sleep. The waking is kept inside it."),
                 ("A feed timer is still running",
-                 "Tap Finish on Today or the Lock Screen. After 90 minutes the app asks if you're still feeding."),
+                 "Tap Finish feed on Today, or Finish on the Lock Screen. After 90 minutes the app asks if you're still feeding."),
             ]),
             Topic(id: "Medicines", symbol: "pills", answers: [
                 ("Can it remind me of a dose?",

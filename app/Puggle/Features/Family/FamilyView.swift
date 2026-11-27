@@ -112,7 +112,7 @@ struct FamilyView: View {
                     } header: {
                         Text("Hidden from Today")
                     } footer: {
-                        Text("Their history is kept. Open a child to bring them back.")
+                        Text("Everything logged for them is kept. Tap a child to show them on Today again.")
                     }
                 }
                 if !sample.isOn, Persistence.cloudSyncEnabled, cloud.problem != nil {

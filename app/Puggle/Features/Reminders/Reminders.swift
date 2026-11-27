@@ -142,7 +142,7 @@ final class ReminderStore: ObservableObject {
                 let at = last.addingTimeInterval(reminder.hours * 3600)
                 guard at > .now else { continue }
                 let hours = reminder.hours.formatted(.number.precision(.fractionLength(0...1)))
-                add("\(reminder.id)", title: name, body: "It has been \(hours) hours since \(name)'s last feed.",
+                add("\(reminder.id)", title: name, body: "\(hours) \(hours == "1" ? "hour" : "hours") since the last feed.",
                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSinceNow, repeats: false))
             case .medicine:
                 let what = reminder.medicine.isEmpty ? "Medicine" : reminder.medicine

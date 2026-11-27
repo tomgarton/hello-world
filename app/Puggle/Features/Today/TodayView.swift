@@ -263,7 +263,7 @@ struct TodayView: View {
         .alert("Still feeding?",
                isPresented: Binding(get: { staleFeed != nil }, set: { if !$0 { staleFeed = nil } }),
                presenting: staleFeed) { feed in
-            Button("Finish the feed") {
+            Button("Finish feed") {
                 if let child = feed.sortedChildren.first { store.finishFeed(for: child) }
             }
             Button("Still feeding", role: .cancel) {}
@@ -407,7 +407,7 @@ struct TodayView: View {
                 let hintRow = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                                            : AnyLayout(HStackLayout(spacing: 6))
                 hintRow {
-                    Text(layout.chips.isEmpty ? "" : "More in each child's panel: tap their name.")
+                    Text(layout.chips.isEmpty ? "" : "More when you tap a child's name.")
                 .font(.footnote)
                 .foregroundStyle(Palette.muted)
                     Spacer(minLength: 0)

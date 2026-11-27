@@ -69,7 +69,7 @@ struct MilkTodayCard: View {
                 .accessibilityHidden(true)
             }
             if let guide = day.guideLine {
-                Text(guide + " Every baby is different.")
+                Text(guide)
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)

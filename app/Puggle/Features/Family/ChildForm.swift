@@ -281,7 +281,7 @@ struct ChildDetailView: View {
                 }
             }
         }
-        .alert("Are you sure?", isPresented: $confirmingAgain) {
+        .alert("Delete \(child.displayName) for everyone?", isPresented: $confirmingAgain) {
             Button("Delete \(child.displayName) and their entries", role: .destructive) {
                 dismiss()
                 store.delete(child)

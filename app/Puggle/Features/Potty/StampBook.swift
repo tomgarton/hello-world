@@ -139,7 +139,7 @@ struct EarnedStickersView: View {
                 } else {
                     EarnedStickersGrid(stickers: stickers)
                 }
-                Text("No streaks, and nothing is ever taken away.")
+                Text("A sticker is never taken away.")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
             }

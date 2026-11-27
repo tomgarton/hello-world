@@ -245,7 +245,7 @@ struct OnboardingView: View {
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             VStack(spacing: 6) {
                 Wordmark()
-                Text("Baby tracker for the whole family")
+                Text("For babies, toddlers and their grown-ups")
                     .font(.title3)
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)

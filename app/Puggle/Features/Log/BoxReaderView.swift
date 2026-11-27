@@ -199,7 +199,7 @@ struct BoxReaderView: View {
             Text("Check it")
         } footer: {
             if !(table?.rows.isEmpty ?? true) {
-                Text("Check each row against the photo, then tick it. Tap anything to correct it.\(unsure.isEmpty ? "" : " The reader wasn't sure about the highlighted ones.")")
+                Text("Check each row against the photo, then tick it. Tap anything to correct it.\(unsure.isEmpty ? "" : " The app wasn't sure about the highlighted ones.")")
             }
         }
         .listRowBackground(Palette.paper)
@@ -381,7 +381,7 @@ struct BoxReaderView: View {
             .padding(.vertical, 4).padding(.horizontal, 6)
             .background(unsure.contains(cell) ? Palette.wattle.opacity(0.35) : Palette.input,
                         in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .accessibilityHint(unsure.contains(cell) ? "The reader wasn't sure about this one." : "")
+            .accessibilityHint(unsure.contains(cell) ? "The app wasn't sure about this one." : "")
     }
 
     /// Changing a row after it was ticked asks for it to be checked again.
@@ -719,7 +719,7 @@ struct RowNoticeCard: View {
                 Text("From your photo of the \(guide.kind.thing). Check it against the \(guide.kind.thing) itself.")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
-                Button("Got it") {
+                Button("Close") {
                     RowNotices.markSeen(RowNotices.key(guide: guide, child: child, from: change.from))
                     withAnimation { dismissed = true }
                 }
