@@ -358,18 +358,21 @@ private struct FadingSides: ViewModifier {
 // MARK: Rows to type in
 
 extension View {
-    /// On a text field that is a row of a list: the row is paper like the others, and lighter while it is
-    /// being typed in (Tom, 28 November 2026). Before, such rows were always the lighter colour.
+    /// On a text field that is a row of a list: the row is paper like the others. Before, such rows were always
+    /// the lighter colour.
     func typingRow() -> some View { modifier(TypingRow()) }
 }
 
 private struct TypingRow: ViewModifier {
     @FocusState private var typing: Bool
+    private static let lighter = UserDefaults.standard.string(forKey: "debugTypingRow") == "lighter"
 
     func body(content: Content) -> some View {
         content
             .focused($typing)
-            .listRowBackground(typing ? Palette.input : Palette.paper)
+            // Tom tried lighter while typing and found it wasn't needed (28 November 2026): paper always, as
+            // iOS keeps every row of a list one colour. "-debugTypingRow lighter" brings the lighter row back.
+            .listRowBackground(typing && Self.lighter ? Palette.input : Palette.paper)
             .animation(.easeOut(duration: 0.15), value: typing)
     }
 }
