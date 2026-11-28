@@ -356,18 +356,41 @@ struct RootView: View {
             .onAppear { inFirstRun = true }
         } else {
             TabView(selection: $tab) {
-                TodayView()
+                TodayView().modifier(PageFade(showing: tab == 0))
                     .tabItem { Label("Today", systemImage: "house") }.tag(0)
-                HistoryView()
+                HistoryView().modifier(PageFade(showing: tab == 1))
                     .tabItem { Label("History", systemImage: "calendar") }.tag(1)
                 if !justLog {
-                    InsightsView()
+                    InsightsView().modifier(PageFade(showing: tab == 2))
                         .tabItem { Label("Insights", systemImage: "chart.bar") }.tag(2)
                 }
-                FamilyView()
+                FamilyView().modifier(PageFade(showing: tab == 3))
                     .tabItem { Label("Family", systemImage: "person.2") }.tag(3)
             }
         }
+    }
+}
+
+/// A page comes in softly when its tab is chosen, where the system bar would swap it in at once.
+/// "-debugPageFade off" brings the plain swap back.
+private struct PageFade: ViewModifier {
+    let showing: Bool
+    @State private var opacity = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let off = UserDefaults.standard.string(forKey: "debugPageFade") == "off"
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(opacity)
+            // The bar's own backing is white, so the page fades up from paper.
+            .background(Palette.paper.ignoresSafeArea())
+            .onChange(of: showing) { _, now in
+                guard now, !reduceMotion, !Self.off else { return }
+                opacity = 0
+                DispatchQueue.main.async {
+                    withAnimation(.easeOut(duration: 0.3)) { opacity = 1 }
+                }
+            }
     }
 }
 
