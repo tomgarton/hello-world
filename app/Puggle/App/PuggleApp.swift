@@ -161,6 +161,8 @@ struct RootView: View {
     /// The tab showing. For screenshots it can start elsewhere: "-debugTab 2" (0 Today, 1 History, 2 Insights, 3 Family).
     @State private var tab = UserDefaults.standard.integer(forKey: "debugTab")
     @State private var inFirstRun = false
+    /// The page under a finger sliding along Puggle's own bar.
+    @State private var sliding: Int?
     @State private var splashing = !Palette.nightJustChanged
     @ObservedObject private var invites = InviteCenter.shared
     /// Asked once per family joined: whether to bring this phone's own children in.
@@ -356,17 +358,184 @@ struct RootView: View {
             .onAppear { inFirstRun = true }
         } else {
             TabView(selection: $tab) {
-                TodayView().modifier(PageFade(showing: tab == 0))
+                TodayView().modifier(PageFade(showing: tab == 0)).modifier(OwnBar(on: Self.slidingBar))
                     .tabItem { Label("Today", systemImage: "house") }.tag(0)
-                HistoryView().modifier(PageFade(showing: tab == 1))
+                HistoryView().modifier(PageFade(showing: tab == 1)).modifier(OwnBar(on: Self.slidingBar))
                     .tabItem { Label("History", systemImage: "calendar") }.tag(1)
                 if !justLog {
-                    InsightsView().modifier(PageFade(showing: tab == 2))
+                    InsightsView().modifier(PageFade(showing: tab == 2)).modifier(OwnBar(on: Self.slidingBar))
                         .tabItem { Label("Insights", systemImage: "chart.bar") }.tag(2)
                 }
-                FamilyView().modifier(PageFade(showing: tab == 3))
+                FamilyView().modifier(PageFade(showing: tab == 3)).modifier(OwnBar(on: Self.slidingBar))
                     .tabItem { Label("Family", systemImage: "person.2") }.tag(3)
             }
+            .overlay {
+                // While a finger slides along the bar the page steps back and shows where it would land.
+                if let landing = sliding, let item = barItems.first(where: { $0.id == landing }) {
+                    Palette.paper.ignoresSafeArea()
+                        .overlay {
+                            Image(systemName: item.symbol)
+                                .symbolVariant(.fill)
+                                .font(.system(size: 72))
+                                .foregroundStyle(Palette.field)
+                                .id(item.id)
+                                .transition(.opacity)
+                        }
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: sliding)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if Self.slidingBar {
+                    SlidingTabBar(items: barItems, selection: $tab, sliding: $sliding)
+                }
+            }
+        }
+    }
+
+    /// A trial of Puggle's own bar, where a finger can slide between pages: "-debugTabBar slide".
+    private static let slidingBar = UserDefaults.standard.string(forKey: "debugTabBar") == "slide"
+    private var barItems: [SlidingTabBar.Item] {
+        [.init(id: 0, name: "Today", symbol: "house"), .init(id: 1, name: "History", symbol: "calendar"),
+         .init(id: 2, name: "Insights", symbol: "chart.bar"), .init(id: 3, name: "Family", symbol: "person.2")]
+            .filter { !(justLog && $0.id == 2) }
+    }
+}
+
+/// Puts the system bar away on a page when Puggle's own bar is showing.
+private struct OwnBar: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.toolbar(.hidden, for: .tabBar) } else { content }
+    }
+}
+
+/// Puggle's own bar. A tap changes page; a finger held and slid along it carries a soft highlight
+/// and the page's name, and the page changes where the finger lifts.
+struct SlidingTabBar: View {
+    struct Item: Identifiable, Equatable {
+        let id: Int
+        let name: String
+        let symbol: String
+    }
+
+    let items: [Item]
+    @Binding var selection: Int
+    /// The page under a sliding finger; nil when no finger is sliding.
+    @Binding var sliding: Int?
+    @State private var fingerX: CGFloat?
+    @State private var under: Int?
+    @State private var named: Int?
+    @State private var nameTask: Task<Void, Never>?
+    @State private var keyboardUp = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let height: CGFloat = 58
+
+    var body: some View {
+        if !keyboardUp {
+            GeometryReader { geo in
+                let slot = geo.size.width / CGFloat(max(items.count, 1))
+                let lit = under ?? selection
+                let litIndex = items.firstIndex { $0.id == lit } ?? 0
+                let rest = (CGFloat(litIndex) + 0.5) * slot
+                let centre = fingerX.map { min(max($0, slot / 2), geo.size.width - slot / 2) } ?? rest
+                ZStack(alignment: .topLeading) {
+                    Capsule()
+                        .fill(Palette.field)
+                        .frame(width: slot - 10, height: Self.height - 10)
+                        .scaleEffect(x: fingerX == nil || reduceMotion ? 1 : 1.12, y: fingerX == nil || reduceMotion ? 1 : 0.94)
+                        .position(x: centre, y: Self.height / 2)
+                    HStack(spacing: 0) {
+                        ForEach(items) { item in
+                            VStack(spacing: 3) {
+                                Image(systemName: item.symbol)
+                                    .symbolVariant(item.id == lit ? .fill : .none)
+                                    .font(.system(size: 19, weight: .medium))
+                                    .frame(height: 22)
+                                Text(item.name)
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(item.id == lit ? Palette.ink : Palette.muted)
+                            .frame(width: slot, height: Self.height)
+                        }
+                    }
+                    if let named, let item = items.first(where: { $0.id == named }) {
+                        Text(item.name)
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Palette.paper)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Palette.ink, in: Capsule())
+                            .fixedSize()
+                            .position(x: centre, y: -20)
+                            .transition(.opacity)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .contentShape(Capsule())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let index = min(max(Int(value.location.x / slot), 0), items.count - 1)
+                            let moved = abs(value.translation.width) > 8
+                            withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.28, dampingFraction: 0.8)) {
+                                if moved || fingerX != nil { fingerX = value.location.x }
+                                under = items[index].id
+                            }
+                            if moved || sliding != nil {
+                                sliding = items[index].id
+                                nameTask?.cancel()
+                                withAnimation(.easeOut(duration: 0.12)) { named = items[index].id }
+                            }
+                        }
+                        .onEnded { value in
+                            let index = min(max(Int(value.location.x / slot), 0), items.count - 1)
+                            if selection == items[index].id {
+                                sliding = nil
+                            } else {
+                                // The pages swap behind the paper, so the old one is not seen going.
+                                selection = items[index].id
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                                    if fingerX == nil { sliding = nil }
+                                }
+                            }
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75)) {
+                                fingerX = nil
+                                under = nil
+                            }
+                            // The name stays a moment after the finger lifts.
+                            nameTask = Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(500))
+                                guard !Task.isCancelled else { return }
+                                withAnimation(.easeOut(duration: 0.25)) { named = nil }
+                            }
+                        }
+                )
+                .sensoryFeedback(.selection, trigger: under) { _, new in new != nil }
+            }
+            .frame(height: Self.height)
+            .background(Palette.paper, in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.ink.opacity(0.08)))
+            .shadow(color: .black.opacity(0.12), radius: 14, y: 5)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 2)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityRepresentation {
+                HStack {
+                    ForEach(items) { item in
+                        Button(item.name) { selection = item.id }
+                            .accessibilityAddTraits(item.id == selection ? .isSelected : [])
+                    }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        } else {
+            Color.clear.frame(height: 0)
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         }
     }
 }
