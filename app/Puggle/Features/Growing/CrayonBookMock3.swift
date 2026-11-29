@@ -115,6 +115,77 @@ struct WaxStroke: View {
     }
 }
 
+/// A shape coloured in the way an older child does it (Tom's second references, 30 November 2026): light strokes all
+/// slanting the same way, close together, not pressed hard, so the paper shows through as grain. They stop a little
+/// short of the outline in places and run a little over it in others. The outline goes on afterwards, firmly.
+struct WaxHatch: View {
+    /// The shape to colour. Holes are left alone (even-odd).
+    let region: Path
+    /// How far through the colouring the hand has got, 0 to 1.
+    var progress: Double = 1
+    let colour: Color
+    var seed: Double = 0
+    var tooth: Double = 2.3
+
+    var body: some View {
+        Canvas { context, _ in
+            var state = UInt64(abs(seed) * 1543 + 29) &* 2_654_435_761 | 1
+            func chance() -> Double {
+                state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return Double(state >> 11) / Double(1 << 53)
+            }
+            let box = region.boundingRect
+            guard box.width > 1, box.height > 1 else { return }
+            // Up and to the right, as a right hand colours.
+            let angle = -1.02 + (chance() - 0.5) * 0.12
+            let along = CGPoint(x: cos(angle), y: sin(angle)), across = CGPoint(x: -sin(angle), y: cos(angle))
+            let centre = CGPoint(x: box.midX, y: box.midY)
+            let reach = hypot(box.width, box.height) / 2 + 2
+            let gap: CGFloat = 3.1
+            let rows = Int(reach * 2 / gap)
+            let shown = Int(Double(rows) * progress)
+            for row in 0..<max(0, shown) {
+                let offset = -reach + CGFloat(row) * gap + CGFloat(chance() - 0.5) * 1.1
+                let tilt = CGFloat(chance() - 0.5) * 0.06
+                // Walk along the row and find where it is inside the shape.
+                var start: CGFloat?
+                var spans: [(CGFloat, CGFloat)] = []
+                var t = -reach
+                while t <= reach {
+                    let point = CGPoint(x: centre.x + across.x * offset + along.x * t, y: centre.y + across.y * offset + along.y * t)
+                    let inside = region.contains(point, eoFill: true)
+                    if inside, start == nil { start = t }
+                    if !inside, let from = start { spans.append((from, t)); start = nil }
+                    t += 1.2
+                }
+                if let from = start { spans.append((from, reach)) }
+                for span in spans {
+                    // Short of the edge at one end, a little over at the other, differently each time.
+                    let from = span.0 + CGFloat(chance() * 3.4 - 1.4), to = span.1 + CGFloat(chance() * 3.4 - 2)
+                    guard to - from > 1.5 else { continue }
+                    let weight = 0.3 + 0.16 * chance()
+                    for strand in 0..<1 {
+                        let side = CGFloat(strand) * 0
+                        var piece = Path()
+                        let bow = CGFloat(chance() - 0.5) * 1.6
+                        let a = CGPoint(x: centre.x + across.x * (offset + side) + along.x * from,
+                                        y: centre.y + across.y * (offset + side) + along.y * from)
+                        let b = CGPoint(x: centre.x + across.x * (offset + side + tilt * (to - from)) + along.x * to,
+                                        y: centre.y + across.y * (offset + side + tilt * (to - from)) + along.y * to)
+                        piece.move(to: a)
+                        piece.addQuadCurve(to: b, control: CGPoint(x: (a.x + b.x) / 2 + across.x * bow, y: (a.y + b.y) / 2 + across.y * bow))
+                        context.stroke(piece, with: .color(colour.opacity(weight * (0.8 + 0.3 * chance()))),
+                                       style: StrokeStyle(lineWidth: 2.3, lineCap: .butt))
+                    }
+                }
+            }
+        }
+        .blur(radius: 0.7)
+        .colorEffect(ShaderLibrary.crayonWax(.float(tooth), .float(seed)))
+        .accessibilityHidden(true)
+    }
+}
+
 /// The same drawing in the first crayon and the wax crayon, large, to compare.
 struct CrayonCompareMock: View {
     private let title = UserDefaults.standard.string(forKey: "debugBookTitle") ?? "First food"
@@ -150,10 +221,19 @@ extension HandSketch {
     mutating func puggle(_ pencil: inout Pencil, _ cx: CGFloat, _ top: CGFloat, _ s: CGFloat = 1,
                          eyes: Eyes = .open, arms: Arms = .down, legsApart: Bool = false) {
         let headY = top + 23 * s
-        // Colouring in first: cheeks and dress.
+        // Coloured in first, lightly: her brown head (leaving the bill), her bill and her dress.
+        let bill = Path(ellipseIn: CGRect(x: cx - 14 * s, y: headY + 6.5 * s, width: 28 * s, height: 13 * s))
+        var face = Path(ellipseIn: CGRect(x: cx - 24 * s, y: headY - 22 * s, width: 48 * s, height: 44 * s))
+        face.addPath(bill)
+        hatches.append((face, CardTheme.brown))
+        hatches.append((bill, CardTheme.blue))
+        var dress = Path()
+        dress.addLines([CGPoint(x: cx - 9 * s, y: top + 47 * s), CGPoint(x: cx + 9 * s, y: top + 47 * s),
+                        CGPoint(x: cx + 19 * s, y: top + 79 * s), CGPoint(x: cx - 19 * s, y: top + 79 * s)])
+        dress.closeSubpath()
+        hatches.append((dress, CardTheme.blue))
         fills.append((pencil.scribble(cx - 22 * s, headY + 2 * s, 6 * s, 5 * s, rows: 3), CardTheme.pink, 3.5 * s))
         fills.append((pencil.scribble(cx + 16 * s, headY + 2 * s, 6 * s, 5 * s, rows: 3), CardTheme.pink, 3.5 * s))
-        fills.append((pencil.scribble(cx - 12 * s, top + 54 * s, 24 * s, 22 * s, rows: 5), CardTheme.blue, 6 * s))
         // Tail, legs and arms go on before the dress, so the dress sits over them.
         lines.append((pencil.line([(cx + 15 * s, top + 74 * s), (cx + 29 * s, top + 67 * s), (cx + 36 * s, top + 75 * s)], wobble: 1.4),
                       CardTheme.brown, 5 * s))
@@ -182,12 +262,12 @@ extension HandSketch {
         case .open:
             var dots = pencil.dot(cx - 9 * s, headY - 5 * s, 2.2 * s)
             dots.addPath(pencil.dot(cx + 9 * s, headY - 5 * s, 2.2 * s))
-            lines.append((dots, CardTheme.brown, 4 * s))
+            lines.append((dots, Palette.fixedInk, 5 * s))
         case .happy:
             // Closed in a smile: two little arches.
-            var arches = pencil.line([(cx - 14 * s, headY - 2 * s), (cx - 9 * s, headY - 8 * s), (cx - 4 * s, headY - 2 * s)], wobble: 0.8)
-            arches.addPath(pencil.line([(cx + 4 * s, headY - 2 * s), (cx + 9 * s, headY - 8 * s), (cx + 14 * s, headY - 2 * s)], wobble: 0.8))
-            lines.append((arches, CardTheme.brown, 4 * s))
+            var arches = pencil.line([(cx - 15 * s, headY - 1 * s), (cx - 9 * s, headY - 9 * s), (cx - 3 * s, headY - 1 * s)], wobble: 0.8)
+            arches.addPath(pencil.line([(cx + 3 * s, headY - 1 * s), (cx + 9 * s, headY - 9 * s), (cx + 15 * s, headY - 1 * s)], wobble: 0.8))
+            lines.append((arches, Palette.fixedInk, 4.6 * s))
         }
         // Her clip: four red lobes and a yellow middle, up on one side.
         var clip = Path()
@@ -211,21 +291,26 @@ extension HandSketch {
         var sketch = HandSketch()
         let name = title.lowercased()
         if name.contains("smile") {
-            sketch.puggle(&pencil, 80, 16, eyes: .happy)
-            sketch.sparkle(&pencil, 34, 34, 8)
-            sketch.sparkle(&pencil, 128, 58, 6)
-            sketch.sparkle(&pencil, 30, 78, 5)
+            sketch.puggle(&pencil, 80, 6, 1.16, eyes: .happy)
+            sketch.sparkle(&pencil, 26, 30, 8)
+            sketch.sparkle(&pencil, 138, 52, 6)
+            sketch.sparkle(&pencil, 24, 82, 5)
         } else if name.contains("laugh") {
-            sketch.puggle(&pencil, 80, 18, eyes: .happy, arms: .up)
-            var ha = pencil.line([(28, 28), (38, 37)])
-            ha.addPath(pencil.line([(20, 50), (35, 51)]))
-            ha.addPath(pencil.line([(132, 28), (122, 37)]))
-            ha.addPath(pencil.line([(140, 50), (125, 51)]))
+            sketch.puggle(&pencil, 80, 8, 1.14, eyes: .happy, arms: .up)
+            var ha = pencil.line([(18, 24), (28, 33)])
+            ha.addPath(pencil.line([(10, 48), (25, 49)]))
+            ha.addPath(pencil.line([(142, 24), (132, 33)]))
+            ha.addPath(pencil.line([(150, 48), (135, 49)]))
             sketch.lines.append((ha, CardTheme.blue, 4))
         } else if name.contains("roll") {
             // On her tummy on a blanket, tail in the air, with the way round she went.
             sketch.fills.append((pencil.scribble(24, 94, 116, 14, rows: 4), CardTheme.yellow, 8))
-            sketch.fills.append((pencil.scribble(70, 76, 44, 16, rows: 4), CardTheme.blue, 6))
+            let lyingBill = Path(ellipseIn: CGRect(x: 30, y: 76.5, width: 24, height: 11))
+            var lyingFace = Path(ellipseIn: CGRect(x: 25, y: 51, width: 42, height: 38))
+            lyingFace.addPath(lyingBill)
+            sketch.hatches.append((lyingFace, CardTheme.brown))
+            sketch.hatches.append((lyingBill, CardTheme.blue))
+            sketch.hatches.append((Path(ellipseIn: CGRect(x: 64, y: 72, width: 56, height: 24)), CardTheme.blue))
             sketch.lines.append((pencil.line([(118, 80), (134, 64), (143, 72)], wobble: 1.4), CardTheme.brown, 5))
             sketch.lines.append((pencil.line([(112, 92), (128, 96)], wobble: 1.2), CardTheme.brown, 4.5))
             sketch.lines.append((pencil.loop(92, 84, 28, 12), CardTheme.blue, 5))
@@ -235,7 +320,7 @@ extension HandSketch {
             sketch.lines.append((pencil.loop(42, 82, 12, 5.5), CardTheme.blue, 3))
             var eyes = pencil.dot(38, 66, 1.9)
             eyes.addPath(pencil.dot(54, 66, 1.9))
-            sketch.lines.append((eyes, CardTheme.brown, 4))
+            sketch.lines.append((eyes, Palette.fixedInk, 4))
             var clip = Path()
             for lobe in 0..<4 {
                 let angle = Double(lobe) / 4 * 2 * .pi + .pi / 4

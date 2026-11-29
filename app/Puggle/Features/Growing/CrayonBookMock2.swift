@@ -362,6 +362,8 @@ struct Pencil {
 /// A drawing of a first, on a 160 by 120 sheet, in Puggle's hand: the child doing the thing.
 struct HandSketch {
     typealias Mark = (Path, Color, CGFloat)
+    /// Shapes coloured in lightly with slanted strokes, before anything else (the wax crayon only).
+    var hatches: [(Path, Color)] = []
     /// Colouring in, put down first.
     var fills: [Mark] = []
     var lines: [Mark] = []
@@ -497,11 +499,12 @@ struct HandSketchView: View {
     /// When each stroke starts and how long it takes: longer strokes take longer, with a pause between.
     private static func schedule(_ sketch: HandSketch) -> [(start: Double, length: Double)] {
         var clock = 0.0
-        return (sketch.fills + sketch.lines).enumerated().map { index, mark in
+        let shading = sketch.hatches.count
+        return (sketch.hatches.map { ($0.0, $0.1, CGFloat(0)) } + sketch.fills + sketch.lines).enumerated().map { index, mark in
             let box = mark.0.boundingRect
             let reach = Double(hypot(box.width, box.height))
-            let quick = index < sketch.fills.count
-            let length = min(0.5, max(0.14, reach / (quick ? 260 : 230)))
+            let quick = index < shading + sketch.fills.count
+            let length = index < shading ? 0.55 : min(0.5, max(0.14, reach / (quick ? 260 : 230)))
             defer { clock += length + (quick ? 0.03 : 0.07) }
             return (clock, length)
         }
@@ -519,19 +522,22 @@ struct HandSketchView: View {
             // Three tracings, changed eight times a second, once the drawing is finished.
             let trace = (reduceMotion || time < total) ? 0 : Int((time - total) * 8) % 3
             let sketch = HandSketch.make(title, seed: seed, trace: trace, puggle: puggle)
-            let marks = sketch.fills + sketch.lines
+            let shading = sketch.hatches.count
+            let marks = sketch.hatches.map { ($0.0, $0.1, CGFloat(0)) } + sketch.fills + sketch.lines
             GeometryReader { geometry in
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(marks.enumerated()), id: \.offset) { index, mark in
                         let raw = min(1, max(0, (time - plan[index].start) / plan[index].length))
                         // A hand starts slowly, speeds up, and slows to finish.
                         let progress = raw * raw * (3 - 2 * raw)
-                        if progress > 0, wax {
+                        if index < shading {
+                            if progress > 0, wax { WaxHatch(region: mark.0, progress: raw, colour: mark.1, seed: Double(index) + 0.5) }
+                        } else if progress > 0, wax {
                             WaxStroke(path: mark.0, progress: progress, colour: mark.1, width: mark.2 + 2,
-                                      pressure: index < sketch.fills.count ? 0.52 : 0.9, seed: Double(index))
+                                      pressure: index < shading + sketch.fills.count ? 0.52 : 0.92, seed: Double(index))
                         } else if progress > 0 {
                             CrayonStroke(path: mark.0.trimmedPath(from: 0, to: progress),
-                                         colour: mark.1.opacity(index < sketch.fills.count ? 0.5 : 1),
+                                         colour: mark.1.opacity(index < shading + sketch.fills.count ? 0.5 : 1),
                                          width: mark.2 + 1.5, paper: Palette.scrap)
                         }
                     }
