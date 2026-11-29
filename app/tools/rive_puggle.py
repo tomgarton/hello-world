@@ -10,6 +10,7 @@ Needs Rive's command-line tool on the PATH (`rive`). The steps:
        - a two-bone tail whose outline bends (the path is skinned to the bones);
        - a blink that closes the eyes by squashing them, not by swapping the drawing;
        - an idle loop (breathing, tail sway) and three greets, all with eased curves;
+       - a "sleepy" dial from 0 to 100 that mixes the idle with a drowsy one, eyelids included;
        - a walk on the spot, played while the "walking" input is on;
        - a state machine: idle, a blink layer, and three triggers: "greet-soft" (quiet, for night and repeats),
          "greet" (everyday) and "greet-bold" (a hop, for the first opening of the day and big moments).
@@ -429,7 +430,43 @@ def main():
         for prop in properties:
             if prop not in idle_tracks.setdefault(target, {}):
                 idle_tracks[target][prop] = [(0, 1 if prop in ("scaleX", "scaleY") else 0, "hold")]
+
+    # ---- The drowsy idle, for the "sleepy" dial. Slumped, one slow breath, the tail low, and her head sinking
+    # until she catches it. The dial mixes this with the idle, so it names the same parts.
+    drowsy_y, drowsy_leg, drowsy_foot = planted([(0, 2.5, "io"), (216, 1.5, "io"), (432, 2.5, "io")])
+    drowsy_tracks = {
+        "body": {"x": [(0, -0.8, "io"), (216, 0.8, "io"), (432, -0.8, "io")],
+                 "rotation": [(0, deg(1.2), "io"), (216, deg(1.8), "io"), (432, deg(1.2), "io")]},
+        "upper": {"y": drowsy_y["y"],
+                  "scaleY": [(0, 0.97, "io"), (200, 1.012, "io"), (432, 0.97, "io")],
+                  "scaleX": [(0, 1.012, "io"), (200, 0.996, "io"), (432, 1.012, "io")]},
+        "leg-left": drowsy_leg, "leg-right": drowsy_leg, "foot-left": drowsy_foot, "foot-right": drowsy_foot,
+        "arm-left": {"rotation": [(0, deg(-5), "io"), (210, deg(-3.5), "io"), (432, deg(-5), "io")]},
+        "arm-right": {"rotation": [(0, deg(5), "io"), (210, deg(3.5), "io"), (432, deg(5), "io")]},
+        # The nod: down slowly, further, then a small start as she catches herself.
+        "head": {"rotation": [(0, deg(6), "io"), (180, deg(9), "in"), (300, deg(13), "out"), (314, deg(3), "io"),
+                              (336, deg(5), "io"), (432, deg(6), "io")],
+                 "y": [(0, 4, "io"), (180, 6, "in"), (300, 10, "out"), (314, 1.5, "io"), (336, 3, "io"), (432, 4, "io")]},
+        "clip": {"rotation": [(0, deg(3), "io"), (300, deg(6), "out"), (320, deg(-9), "io"), (338, deg(5), "io"),
+                              (356, deg(1), "io"), (432, deg(3), "io")]},
+        "lick": {"rotation": [(0, deg(4), "io"), (300, deg(8), "out"), (322, deg(-12), "io"), (342, deg(6), "io"),
+                              (362, deg(2), "io"), (432, deg(4), "io")]},
+        bone1: {"rotation": [(0, deg(7), "io"), (216, deg(10), "io"), (432, deg(7), "io")]},
+        bone2: {"rotation": [(0, deg(9), "io"), (240, deg(14), "io"), (432, deg(9), "io")]},
+    }
+    for mine, other in ((idle_tracks, drowsy_tracks), (drowsy_tracks, idle_tracks)):
+        for target, properties in other.items():
+            for prop in properties:
+                if prop not in mine.setdefault(target, {}):
+                    mine[target][prop] = [(0, 1 if prop in ("scaleX", "scaleY") else 0, "hold")]
     idle = timeline("idle", 432, True, idle_tracks)
+    drowsy = timeline("idle-drowsy", 432, True, drowsy_tracks)
+    # Her eyes when drowsy: half shut, then shut for a second, then dragged open again.
+    heavy = timeline("blink-drowsy", 252, True, {
+        eye: {"scaleY": [(0, 0.55, "io"), (60, 0.5, "io"), (92, 0.08, "hold"), (150, 0.08, "io"), (178, 0.62, "io"),
+                         (252, 0.55, "hold")]}
+        for eye in ("eye-left", "eye-right")
+    })
 
     # ---- The state machine. Three greets, each on its own trigger. The app picks one for the moment; a tap in
     # the preview window fires "greet", or the one named in PUGGLE_TAP when making a film.
@@ -438,7 +475,12 @@ def main():
     idle_state = ids.new()
     entry = ET.SubElement(body_layer, "EntryState")
     ET.SubElement(entry, "StateTransition", stateToId=idle_state)
-    resting = ET.SubElement(body_layer, "AnimationState", animationId=idle.get("id"), id=idle_state)
+    # Standing still is a mix of two idles, set by the "sleepy" dial: 0 is wide awake, 100 is nodding off.
+    sleepy = ET.SubElement(machine, "StateMachineNumber", name="sleepy", id=ids.new(),
+                           value=os.environ.get("PUGGLE_SLEEPY", "0"))
+    resting = ET.SubElement(body_layer, "BlendState1DInput", inputId=sleepy.get("id"), id=idle_state)
+    ET.SubElement(resting, "BlendAnimation1D", animationId=idle.get("id"), value="0")
+    ET.SubElement(resting, "BlendAnimation1D", animationId=drowsy.get("id"), value="100")
 
     def ease(transition):
         ET.SubElement(transition, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
@@ -477,7 +519,9 @@ def main():
     blink_state = ids.new()
     entry = ET.SubElement(blink_layer, "EntryState")
     ET.SubElement(entry, "StateTransition", stateToId=blink_state)
-    ET.SubElement(blink_layer, "AnimationState", animationId=blink.get("id"), id=blink_state)
+    lids = ET.SubElement(blink_layer, "BlendState1DInput", inputId=sleepy.get("id"), id=blink_state)
+    ET.SubElement(lids, "BlendAnimation1D", animationId=blink.get("id"), value="0")
+    ET.SubElement(lids, "BlendAnimation1D", animationId=heavy.get("id"), value="100")
 
     artboard.set("defaultStateMachineId", machine.get("id"))
     ET.indent(tree, space="    ")
