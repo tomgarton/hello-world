@@ -174,6 +174,8 @@ struct RootView: View {
     var body: some View {
         content
             .modifier(SampleStrip(overScene: tab == 0))
+            // A mock-up of one book per child: "-debugBook Bea".
+            .modifier(ChildBookMockHook())
             .environment(\.splashing, splashing)
             .overlay {
                 // The shape of Today while the sample family is being made.
