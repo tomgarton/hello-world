@@ -33,7 +33,7 @@ EASES = {
 
 class Ids:
     def __init__(self):
-        self.next = 100
+        self.next = 1000  # clear of the ids the converter gives out
 
     def new(self):
         self.next += 1
@@ -55,6 +55,7 @@ def main():
     tree = ET.parse(raw)
     root = tree.getroot()
     artboard = root.find("Artboard")
+    artboard.set("id", "0:1")  # the converter picks one that can clash with ours
     ids = Ids()
 
     # Every part's node gets an id, so a timeline can name it.
@@ -65,6 +66,20 @@ def main():
         if name and name != "Transform" and not name.endswith("-art"):
             element.set("id", ids.new())
             node[name] = element
+
+    # Her head is wide and her arms are short, so a raised hand hides behind it. A second copy of the waving
+    # arm sits in front of the head, unseen until a move swaps to it.
+    import copy
+    front = copy.deepcopy(node["arm-right"])
+    for element in front.iter("Node"):
+        if element.get("id"):
+            element.set("name", element.get("name") + "-front")
+            element.set("id", ids.new())
+            node[element.get("name")] = element
+    front.set("opacity", "0")
+    upper = parents[node["arm-right"]]
+    upper.insert(list(upper).index(node["head"]), front)  # earlier in the list draws in front
+    parents = {child: parent for parent in artboard.iter() for child in parent}
 
     def world(element):
         x = y = 0.0
@@ -181,9 +196,10 @@ def main():
                          "rotation": [(0, 0, "hold"), (10, 0, "out"), (17, deg(turn * 1.3), "io"), (24, deg(turn), "hold")]}
     eye_out = [(0, 1, "hold"), (33, 1, "lin"), (37, 0, "hold"), (80, 0, "lin"), (85, 1, "hold")]
 
-    # Greet: the body goes first, then the head, the arm, the forearm, and last the flower, hair and tail.
+    # The quiet greet (the first one made). Kept as "greet-soft"; the "greet-soft" trigger plays it.
+    # The body goes first, then the head, the arm, the forearm, and last the flower, hair and tail.
     # Each part goes a little past where it is going and comes back, so nothing stops dead.
-    greet = timeline("greet", 120, False, {
+    soft = timeline("greet-soft", 120, False, {
         "body": {"y": [(0, 0, "out"), (6, 2, "out"), (15, -3.5, "io"), (24, 0.6, "io"), (32, 0, "hold")]},
         "upper": {"scaleY": [(0, 1, "out"), (6, 0.96, "out"), (15, 1.03, "io"), (23, 0.992, "io"), (31, 1, "hold")],
                   "scaleX": [(0, 1, "out"), (6, 1.025, "out"), (15, 0.985, "io"), (23, 1.004, "io"), (31, 1, "hold")]},
@@ -216,6 +232,98 @@ def main():
         bone2: {"rotation": wag2},
     })
 
+    # ---- The bold greet: a crouch, a hop with the arm thrown right up, a landing that squashes, three big
+    # waves with the whole body swaying, then down. About three times the range of the quiet one.
+    def planted(keys):
+        """The top half drops by d and the legs shorten to match, so the feet stay on the ground."""
+        return ({"y": [(f, d, e) for f, d, e in keys]},
+                {"y": [(f, d, e) for f, d, e in keys], "scaleY": [(f, (28 - d) / 28, e) for f, d, e in keys]},
+                {"scaleY": [(f, 28 / (28 - d), e) for f, d, e in keys]})
+
+    upper_y, leg, foot = planted([(0, 0, "io"), (9, 7, "out"), (14, -3, "io"), (24, -2, "io"), (36, 0, "out"),
+                                  (41, 8, "io"), (52, -1.5, "io"), (62, 0, "hold")])
+    up = -20  # the tail lifts while she is pleased
+    big1, big2 = [(0, 0, "hold"), (8, 0, "io")], [(0, 0, "hold"), (11, 0, "io")]
+    sizes = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.8, 0.6, 0.4, 0.2]
+    for beat, size in enumerate(sizes):
+        side = 1 if beat % 2 == 0 else -1
+        raised = up * min(1, (beat + 1) / 2) * (1 if beat < 10 else size)
+        big1.append((16 + beat * 8, deg(raised + 15 * side * size), "io"))
+        big2.append((19 + beat * 8, deg(30 * side * size), "io"))
+    big1.append((134, 0, "hold"))
+    big2.append((138, 0, "hold"))
+
+    high = lambda turn: {"opacity": [(0, 0, "hold"), (3, 0, "out"), (8, 1, "hold"), (102, 1, "in"), (114, 0, "hold")],
+                         "y": [(0, 0, "hold"), (3, 0, "out"), (14, -7.5, "io"), (24, -6, "hold")],
+                         "rotation": [(0, 0, "hold"), (3, 0, "out"), (14, deg(turn * 1.3), "io"), (24, deg(turn), "hold")]}
+    shut = [(0, 1, "hold"), (12, 1, "lin"), (16, 0, "hold"), (102, 0, "lin"), (107, 1, "hold")]
+    glad = [(0, 1, "hold"), (12, 1, "back"), (24, 1.25, "hold"), (102, 1.25, "io"), (116, 1, "hold")]
+    # Her arm rests 42 degrees out from straight down, so -75 is a little above level. The forearm swings from
+    # out to the side to straight up; any further in and the hand covers her bill.
+    wave = [(49, -70, -5), (58, -80, -52), (67, -70, -5), (76, -80, -52), (85, -70, -5), (94, -78, -44)]
+    reach = [(0, 1, "hold"), (12, 1, "io"), (24, 1.18, "hold"), (98, 1.18, "io"), (118, 1, "hold")]
+
+    bold = {
+        "body": {"y": [(0, 0, "hold"), (10, 0, "out"), (24, -26, "in"), (36, 0, "hold"), (58, 0, "out"), (62, -3, "in"),
+                       (67, 0, "hold"), (76, 0, "out"), (80, -3, "in"), (85, 0, "hold")],
+                 "rotation": [(0, 0, "hold"), (10, 0, "io"), (24, deg(3), "io"), (40, deg(4), "io"), (49, deg(1), "io"),
+                              (58, deg(4.5), "io"), (67, deg(1), "io"), (76, deg(4.5), "io"), (85, deg(1), "io"),
+                              (94, deg(4), "io"), (114, deg(-1), "io"), (126, 0, "hold")]},
+        "upper": {"y": upper_y["y"],
+                  "scaleY": [(0, 1, "io"), (9, 0.9, "out"), (15, 1.09, "io"), (24, 1, "io"), (34, 1.06, "out"),
+                             (41, 0.88, "io"), (52, 1.035, "io"), (62, 1, "hold")],
+                  "scaleX": [(0, 1, "io"), (9, 1.07, "out"), (15, 0.94, "io"), (24, 1, "io"), (34, 0.96, "out"),
+                             (41, 1.09, "io"), (52, 0.98, "io"), (62, 1, "hold")]},
+        "leg-right": {**leg, "rotation": [(0, 0, "hold"), (11, 0, "out"), (22, deg(-14), "io"), (35, 0, "hold")]},
+        "leg-left": {**leg, "rotation": [(0, 0, "hold"), (11, 0, "out"), (22, deg(14), "io"), (35, 0, "hold")]},
+        "foot-right": {**foot, "rotation": [(0, 0, "hold"), (11, 0, "out"), (22, deg(-12), "io"), (35, 0, "hold")]},
+        "foot-left": {**foot, "rotation": [(0, 0, "hold"), (11, 0, "out"), (22, deg(12), "io"), (35, 0, "hold")]},
+        "dress": {"scaleX": [(0, 1, "hold"), (10, 1, "out"), (16, 0.96, "io"), (30, 1.08, "io"), (41, 1.12, "io"),
+                             (52, 0.98, "io"), (62, 1, "hold")]},
+        "head": {"rotation": [(0, 0, "io"), (9, deg(5), "io"), (22, deg(-12), "io"), (36, deg(-9), "out"), (42, deg(-3), "io"),
+                              (52, deg(-11), "io"), (61, deg(-6), "io"), (70, deg(-11), "io"), (79, deg(-6), "io"),
+                              (88, deg(-11), "io"), (98, deg(-8), "io"), (118, deg(2), "io"), (130, 0, "hold")],
+                 "y": [(0, 0, "hold"), (10, 0, "out"), (14, 3, "io"), (24, -1, "io"), (36, 0, "out"), (43, 4, "io"),
+                       (54, -1, "io"), (64, 0, "hold")]},
+        "arm-right": {"rotation": [(0, 0, "hold"), (2, 0, "io"), (10, deg(22), "out"), (22, deg(-90), "io"),
+                                   (30, deg(-70), "io"), (40, deg(-76), "io")]
+                      + [(f, deg(a), "io") for f, a, _ in wave] + [(120, deg(8), "io"), (132, 0, "hold")],
+                      # The arm grows a little as it comes forward, so the hand clears her cheek.
+                      "scaleX": reach, "scaleY": reach},
+        "forearm-right": {"rotation": [(0, 0, "hold"), (4, 0, "io"), (12, deg(20), "out"), (26, deg(-58), "io"),
+                                       (36, deg(-14), "io"), (44, deg(-40), "io")]
+                          + [(f + 4, deg(a), "io") for f, _, a in wave] + [(124, deg(10), "io"), (136, 0, "hold")]},
+        "arm-left": {"rotation": [(0, 0, "hold"), (2, 0, "io"), (10, deg(-18), "out"), (22, deg(50), "io"), (36, deg(30), "out"),
+                                  (42, deg(-8), "io"), (54, deg(16), "io"), (66, deg(8), "io"), (100, deg(8), "io"),
+                                  (118, deg(-3), "io"), (128, 0, "hold")]},
+        "forearm-left": {"rotation": [(0, 0, "hold"), (4, 0, "io"), (12, deg(-10), "out"), (25, deg(26), "io"),
+                                      (40, deg(-14), "io"), (52, deg(8), "io"), (64, 0, "hold")]},
+        "clip": {"rotation": [(0, 0, "hold"), (10, 0, "out"), (18, deg(-16), "io"), (28, deg(14), "io"), (38, deg(-12), "io"),
+                              (46, deg(18), "io"), (56, deg(-8), "io"), (66, deg(4), "io"), (76, 0, "hold"),
+                              (104, 0, "io"), (118, deg(-7), "io"), (128, deg(3), "io"), (138, 0, "hold")]},
+        "lick": {"rotation": [(0, 0, "hold"), (11, 0, "out"), (20, deg(-22), "io"), (31, deg(18), "io"), (40, deg(-16), "io"),
+                              (49, deg(24), "io"), (59, deg(-11), "io"), (69, deg(5), "io"), (79, 0, "hold"),
+                              (105, 0, "io"), (120, deg(-10), "io"), (131, deg(4), "io"), (141, 0, "hold")]},
+        "brow-left": high(-8),
+        "brow-right": high(8),
+        "eye-left": {"opacity": shut},
+        "eye-right": {"opacity": shut},
+        "eyes-happy": {"opacity": [(f, 1 - v, e) for f, v, e in shut],
+                       "scaleY": [(0, 0.5, "hold"), (12, 0.5, "back"), (22, 1, "hold")]},
+        "blush": {"scaleX": glad, "scaleY": glad},
+        "bill": {"scaleX": [(f, 1 + (v - 1) * 0.3, e) for f, v, e in glad],
+                 "scaleY": [(f, 1 + (v - 1) * 0.25, e) for f, v, e in glad]},
+        bone1: {"rotation": big1},
+        bone2: {"rotation": big2},
+    }
+    # The waving arm swaps to its copy in front of the head while it is out to the side, clear of her body.
+    seen = [(0, 0, "hold"), (15, 1, "hold"), (113, 0, "hold")]
+    for part in ("arm-right", "forearm-right"):
+        bold[part + "-front"] = dict(bold[part])
+    bold["arm-right-front"]["opacity"] = seen
+    bold["arm-right"]["opacity"] = [(f, 1 - v, e) for f, v, e in seen]
+    greet = timeline("greet", 150, False, bold)
+
     # ---- The state machine.
     machine = ET.SubElement(artboard, "StateMachine", name="Mood", id=ids.new())
     trigger = ET.SubElement(machine, "StateMachineTrigger", name="greet", id=ids.new())
@@ -235,6 +343,16 @@ def main():
     to_idle = ET.SubElement(greeting, "StateTransition", stateToId=idle_state, duration="380", interpolationType="cubic",
                             enableExitTime="true", exitTimeIsPercetange="true", exitTime="100")
     ET.SubElement(to_idle, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
+    # The quiet greet stays playable: the "greet-soft" trigger.
+    soft_trigger = ET.SubElement(machine, "StateMachineTrigger", name="greet-soft", id=ids.new())
+    soft_state = ids.new()
+    to_soft = ET.SubElement(resting, "StateTransition", stateToId=soft_state, duration="180", interpolationType="cubic")
+    ET.SubElement(to_soft, "TransitionTriggerCondition", inputId=soft_trigger.get("id"))
+    ET.SubElement(to_soft, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
+    quiet = ET.SubElement(body_layer, "AnimationState", animationId=soft.get("id"), id=soft_state)
+    from_soft = ET.SubElement(quiet, "StateTransition", stateToId=idle_state, duration="380", interpolationType="cubic",
+                              enableExitTime="true", exitTimeIsPercetange="true", exitTime="100")
+    ET.SubElement(from_soft, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
 
     blink_layer = ET.SubElement(machine, "StateMachineLayer", name="blink", id=ids.new())
     blink_state = ids.new()
