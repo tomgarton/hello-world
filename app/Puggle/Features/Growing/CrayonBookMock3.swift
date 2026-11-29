@@ -9,51 +9,98 @@ import SwiftUI
 
 // MARK: Wax crayon
 
-/// One crayon stroke, made the way wax goes onto paper. The stroke is first drawn soft, as a map of how hard the
-/// crayon pressed: harder in the middle than at the edges, harder where the hand paused, with a groove or two
-/// along it where the tip was uneven. The shader then lets wax land only where that pressure beats the paper's
-/// tooth. Laid over one another the strokes darken, because wax is see-through.
+/// One crayon stroke, made the way wax goes onto paper, and matched to photographs of real crayon marks
+/// (Tom's references, 30 November 2026). What those show, and what this does:
+///   - The mark is streaked along its length, because the tip is never flat. So the stroke is laid down as a bundle
+///     of thin lines running side by side, each pressed a little differently and each fading out in places.
+///   - Wax piles up at the edges of a stroke, so the outer lines are a touch heavier.
+///   - A stroke starts firmly and trails off, ragged, at the end.
+///   - Paper has a tooth. The shader lets wax land only where the pressure beats the paper's height at that point, so
+///     light marks are grainy and firm ones nearly solid.
+///   - A second colour sits on top of the first and mostly hides it; it does not turn black.
 struct WaxStroke: View {
     let path: Path
     /// How much of the stroke has been drawn, 0 to 1.
     var progress: Double = 1
     let colour: Color
     let width: CGFloat
-    /// 0 to 1: about 0.5 for colouring in, 0.85 for a firm line.
-    var pressure: Double = 0.85
+    /// 0 to 1: about 0.5 for colouring in, 0.9 for a firm line.
+    var pressure: Double = 0.9
     var seed: Double = 0
     /// How fine the paper's grain is drawn. Higher where the drawing is scaled up afterwards.
     var tooth: Double = 2.3
-    @Environment(\.colorScheme) private var scheme
 
-    private func part(_ from: Double, _ to: Double) -> Path {
-        path.trimmedPath(from: min(from, progress), to: min(to, progress))
+    /// Points along the path, broken where it lifts off the paper and starts somewhere else.
+    private func runs() -> [[CGPoint]] {
+        let box = path.boundingRect
+        let count = min(70, max(10, Int(hypot(box.width, box.height) / 2.2)))
+        var all: [CGPoint] = []
+        for step in 0...count {
+            let part = Double(step) / Double(count)
+            guard part <= progress + 0.0001 else { break }
+            if let point = path.trimmedPath(from: 0, to: max(0.0005, part)).currentPoint { all.append(point) }
+        }
+        guard all.count > 1 else { return [] }
+        let gaps = zip(all, all.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }
+        let usual = gaps.sorted()[gaps.count / 2]
+        var result: [[CGPoint]] = [[all[0]]]
+        for (index, gap) in gaps.enumerated() {
+            if gap > max(3, usual * 3.5) { result.append([]) }
+            result[result.count - 1].append(all[index + 1])
+        }
+        return result.filter { $0.count > 1 }
     }
 
     var body: some View {
-        let drawn = part(0, 1)
-        // Where the hand leaned in: a different few places on every stroke.
-        let lean = (0..<3).map { index -> Double in
-            let value = sin(seed * 12.9898 + Double(index) * 78.233) * 43758.5453
-            return (value - value.rounded(.down)) * 0.8
-        }
-        ZStack {
-            drawn.stroke(colour.opacity(pressure), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-            // The start of a stroke is pressed hardest.
-            part(0, 0.07).stroke(colour.opacity(0.35), style: StrokeStyle(lineWidth: width * 0.9, lineCap: .round, lineJoin: .round))
-            ForEach(Array(lean.enumerated()), id: \.offset) { _, start in
-                part(start, start + 0.16).stroke(colour.opacity(0.22), style: StrokeStyle(lineWidth: width * 0.8, lineCap: .round, lineJoin: .round))
+        Canvas { context, _ in
+            var state = UInt64(abs(seed) * 977 + 13) &* 2_654_435_761 | 1
+            func chance() -> Double {
+                state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return Double(state >> 11) / Double(1 << 53)
             }
-            // A groove along the stroke, where the tip had a nick in it.
-            drawn.offsetBy(dx: width * 0.2, dy: -width * 0.14)
-                .stroke(.black.opacity(0.3), style: StrokeStyle(lineWidth: width * 0.14, lineCap: .round, lineJoin: .round))
-                .blendMode(.destinationOut)
+            let strands = max(3, Int(width / 1.15))
+            let thin = width / CGFloat(strands)
+            for run in runs() {
+                // Which way is sideways at each point.
+                let normals: [CGPoint] = run.indices.map { index in
+                    let before = run[max(0, index - 1)], after = run[min(run.count - 1, index + 1)]
+                    let dx = after.x - before.x, dy = after.y - before.y
+                    let length = max(0.001, hypot(dx, dy))
+                    return CGPoint(x: -dy / length, y: dx / length)
+                }
+                for strand in 0..<strands {
+                    let across = (CGFloat(strand) + 0.5) / CGFloat(strands) - 0.5
+                    let edge = abs(across) > 0.36
+                    // Each strand has its own weight, and drifts sideways a little as it goes.
+                    let weight = 0.55 + 0.45 * chance() + (edge ? 0.12 : 0)
+                    let drift = CGFloat(chance() - 0.5) * thin * 0.8
+                    var index = 0
+                    while index < run.count - 1 {
+                        // A stretch of a few points pressed the same, then it changes. Now and then the strand skips.
+                        let stretch = 2 + Int(chance() * 5)
+                        let last = min(run.count - 1, index + stretch)
+                        let along = Double(index) / Double(max(1, run.count - 1))
+                        // Firm at the start, trailing off over the last tenth.
+                        let taper = min(1, 0.75 + along * 4) * min(1, max(0.35, (1 - along) * 9))
+                        let skip = chance() < (edge ? 0.2 : 0.09) + (1 - pressure) * 0.22
+                        let alpha = skip ? 0 : pressure * weight * taper * (0.8 + 0.2 * chance())
+                        if alpha > 0.03 {
+                            var piece = Path()
+                            for step in index...last {
+                                let offset = across * width + drift
+                                let point = CGPoint(x: run[step].x + normals[step].x * offset, y: run[step].y + normals[step].y * offset)
+                                if step == index { piece.move(to: point) } else { piece.addLine(to: point) }
+                            }
+                            context.stroke(piece, with: .color(colour.opacity(min(1, alpha))),
+                                           style: StrokeStyle(lineWidth: thin * 1.25, lineCap: .round, lineJoin: .round))
+                        }
+                        index = last
+                    }
+                }
+            }
         }
-        .compositingGroup()
-        .blur(radius: width * 0.1)
+        .blur(radius: 0.35)
         .colorEffect(ShaderLibrary.crayonWax(.float(tooth), .float(seed)))
-        // Wax over wax darkens on light paper. On dark paper it sits on top.
-        .blendMode(scheme == .light ? .multiply : .normal)
         .accessibilityHidden(true)
     }
 }
