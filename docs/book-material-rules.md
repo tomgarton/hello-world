@@ -11,14 +11,17 @@ an ink stamp, stickers and tape**. If it could not be made that way, it does not
 
 ## What follows from it
 
-1. **Bound with tape.** The spine is a strip of coloured tape in the child's colour, with torn ends. No wire, leather
-   or stitching.
+1. **The cover is the family's choice; the inside is not.** A family picks the kind of book (taped, spiral, stitched,
+   composition, scrapbook or leather: Tom, 30 November 2026). The cover and binding may be anything a real bought book
+   could be. The pages inside always follow the one rule.
 2. **One first, one page.** A drawing, its sticker, a label and the date. Nothing else.
 3. **Drawn by hand.** Every drawing is made stroke by stroke, a little lopsided, with lines that overshoot and
    colouring that goes outside them. No perfect circles and no icons.
-4. **Whose hand.** Drawings of the child are in Puggle's hand: simple, but with a head, a body and a face. Marks a
+4. **Who is drawn.** Puggle acts out each first, with her bill, her clip and her dress. She has no mouth: she smiles
+   with her eyes and with marks around her (sparkles, laugh lines). At this small size she has no nostrils. Marks a
    toddler makes themselves are scribbles, loops and zigzags, as they are in life.
-5. **Coloured line, never black.** Crayon colours only, from the set already used on the stamp cards.
+5. **Coloured line, never black.** Crayon colours only, from the set already used on the stamp cards. Crayon behaves
+   as wax: it catches on the paper's tooth, is speckled when light and solid when pressed, and darkens where colours cross.
 6. **Things are stuck on.** Stickers and labels sit at a slight angle, cast a small shadow, and can be thought of as
    peelable. A sticker is pressed down when it arrives.
 7. **Paper looks like paper.** Grain, a stack of pages showing at the edge, a soft shadow at the spine.

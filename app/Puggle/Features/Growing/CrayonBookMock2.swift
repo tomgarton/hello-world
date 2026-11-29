@@ -13,6 +13,8 @@ struct CrayonBookMock2: View {
     @ObservedObject var child: Child
     private let page = UserDefaults.standard.integer(forKey: "debugBookPage")
     private let turns = UserDefaults.standard.string(forKey: "debugBookTurn") == "1"
+    /// The third version: Puggle herself in the drawings, bill and all, in the more accurate wax crayon.
+    private let third = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon3"
     @State private var turn: Double = 0
 
     private static let turnAfter = 6.4
@@ -105,13 +107,13 @@ struct CrayonBookMock2: View {
         let title = event.detail ?? "A first"
         let seed = title.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
         let tilt: Double = number.isMultiple(of: 2) ? 1.6 : -1.8
-        let drawing = HandSketchView.seconds(for: title, seed: seed)
+        let drawing = HandSketchView.seconds(for: title, seed: seed, puggle: third)
         return stacked(
             ZStack {
                 paper
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    HandSketchView(title: title, seed: seed, startAfter: startAfter)
+                    HandSketchView(title: title, seed: seed, startAfter: startAfter, puggle: third, wax: third)
                         .aspectRatio(160 / 120, contentMode: .fit)
                         .rotationEffect(.degrees(-tilt))
                         .padding(.horizontal, 6)
@@ -277,7 +279,7 @@ private struct PressedSticker: View {
 // MARK: Drawing by hand
 
 /// The same numbers every time for the same seed.
-private struct Hand {
+struct Hand {
     var state: UInt64
 
     /// A number between minus and plus the amount.
@@ -290,7 +292,7 @@ private struct Hand {
 /// Draws the way a hand does: nothing lands quite where it was meant to. `wonk` is the same for every tracing of a
 /// drawing, so its character holds; `shake` differs a little each time it is traced, which is what makes the line
 /// seem alive when the tracings are looped.
-private struct Pencil {
+struct Pencil {
     var wonk: Hand
     var shake: Hand
 
@@ -358,14 +360,14 @@ private struct Pencil {
 }
 
 /// A drawing of a first, on a 160 by 120 sheet, in Puggle's hand: the child doing the thing.
-private struct HandSketch {
+struct HandSketch {
     typealias Mark = (Path, Color, CGFloat)
     /// Colouring in, put down first.
     var fills: [Mark] = []
     var lines: [Mark] = []
 
     /// A round head with a tuft of hair, two eyes and coloured-in cheeks.
-    private mutating func head(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) {
+    mutating func head(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) {
         fills.append((pencil.scribble(cx - r * 0.86, cy + r * 0.12, r * 0.36, r * 0.3, rows: 3), CardTheme.pink, r * 0.22))
         fills.append((pencil.scribble(cx + r * 0.46, cy + r * 0.12, r * 0.36, r * 0.3, rows: 3), CardTheme.pink, r * 0.22))
         lines.append((pencil.loop(cx, cy, r, r * 0.95), CardTheme.brown, 5))
@@ -376,16 +378,17 @@ private struct HandSketch {
     }
 
     /// A body in a blue suit, coloured in.
-    private mutating func body(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
+    mutating func body(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
         fills.append((pencil.scribble(cx - rx * 0.8, cy - ry * 0.6, rx * 1.6, ry * 1.2, rows: 5), CardTheme.blue, 7))
         lines.append((pencil.loop(cx, cy, rx, ry), CardTheme.blue, 5))
     }
 
-    private mutating func ground(_ pencil: inout Pencil, _ y: CGFloat) {
+    mutating func ground(_ pencil: inout Pencil, _ y: CGFloat) {
         lines.append((pencil.line([(12, y), (56, y + 2), (104, y - 1), (148, y + 1)]), CardTheme.green, 5))
     }
 
-    static func make(_ title: String, seed: UInt64, trace: Int) -> HandSketch {
+    static func make(_ title: String, seed: UInt64, trace: Int, puggle: Bool = false) -> HandSketch {
+        if puggle { return makeWithPuggle(title, seed: seed, trace: trace) }
         var pencil = Pencil(seed: seed, trace: trace)
         var sketch = HandSketch()
         let name = title.lowercased()
@@ -466,7 +469,7 @@ private struct HandSketch {
         return sketch
     }
 
-    private mutating func star(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) {
+    mutating func star(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) {
         fills.append((pencil.scribble(cx - r * 0.55, cy - r * 0.4, r * 1.1, r * 0.9, rows: 5), CardTheme.yellow, max(5, r * 0.2)))
         var points: [(CGFloat, CGFloat)] = []
         for index in 0...10 {
@@ -482,10 +485,12 @@ private struct HandSketch {
 
 /// Draws a sketch on, a stroke at a time at the speed of a hand, then loops three tracings of it so the line
 /// seems alive. With Reduce Motion it is simply there, and still.
-private struct HandSketchView: View {
+struct HandSketchView: View {
     let title: String
     let seed: UInt64
     var startAfter: Double = 0.5
+    var puggle = false
+    var wax = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var began = Date.now
 
@@ -502,18 +507,18 @@ private struct HandSketchView: View {
         }
     }
 
-    static func seconds(for title: String, seed: UInt64) -> Double {
-        schedule(HandSketch.make(title, seed: seed, trace: 0)).last.map { $0.start + $0.length } ?? 0
+    static func seconds(for title: String, seed: UInt64, puggle: Bool = false) -> Double {
+        schedule(HandSketch.make(title, seed: seed, trace: 0, puggle: puggle)).last.map { $0.start + $0.length } ?? 0
     }
 
     var body: some View {
-        let plan = Self.schedule(HandSketch.make(title, seed: seed, trace: 0))
+        let plan = Self.schedule(HandSketch.make(title, seed: seed, trace: 0, puggle: puggle))
         let total = plan.last.map { $0.start + $0.length } ?? 0
         TimelineView(.periodic(from: began, by: 1.0 / 30)) { context in
             let time = reduceMotion ? total + 1 : context.date.timeIntervalSince(began) - startAfter
             // Three tracings, changed eight times a second, once the drawing is finished.
             let trace = (reduceMotion || time < total) ? 0 : Int((time - total) * 8) % 3
-            let sketch = HandSketch.make(title, seed: seed, trace: trace)
+            let sketch = HandSketch.make(title, seed: seed, trace: trace, puggle: puggle)
             let marks = sketch.fills + sketch.lines
             GeometryReader { geometry in
                 ZStack(alignment: .topLeading) {
@@ -521,7 +526,10 @@ private struct HandSketchView: View {
                         let raw = min(1, max(0, (time - plan[index].start) / plan[index].length))
                         // A hand starts slowly, speeds up, and slows to finish.
                         let progress = raw * raw * (3 - 2 * raw)
-                        if progress > 0 {
+                        if progress > 0, wax {
+                            WaxStroke(path: mark.0, progress: progress, colour: mark.1, width: mark.2 + 2,
+                                      pressure: index < sketch.fills.count ? 0.52 : 0.9, seed: Double(index))
+                        } else if progress > 0 {
                             CrayonStroke(path: mark.0.trimmedPath(from: 0, to: progress),
                                          colour: mark.1.opacity(index < sketch.fills.count ? 0.5 : 1),
                                          width: mark.2 + 1.5, paper: Palette.scrap)

@@ -1,0 +1,482 @@
+import CoreData
+import SwiftUI
+
+// Mock-ups, not features (30 November 2026). Three things tried on top of the second crayon book:
+//   1. A more accurate wax crayon (WaxStroke, with the crayonWax shader in Design/Paper.metal).
+//   2. Puggle herself in the drawings, with her bill, in place of a child's face.
+//   3. A choice of book: taped, spiral, stitched, composition, scrapbook or leather (BookCoverGallery).
+// "-debugBookStyle crayon3" shows the pages; "crayoncompare" the two crayons side by side; "covers" the books.
+
+// MARK: Wax crayon
+
+/// One crayon stroke, made the way wax goes onto paper. The stroke is first drawn soft, as a map of how hard the
+/// crayon pressed: harder in the middle than at the edges, harder where the hand paused, with a groove or two
+/// along it where the tip was uneven. The shader then lets wax land only where that pressure beats the paper's
+/// tooth. Laid over one another the strokes darken, because wax is see-through.
+struct WaxStroke: View {
+    let path: Path
+    /// How much of the stroke has been drawn, 0 to 1.
+    var progress: Double = 1
+    let colour: Color
+    let width: CGFloat
+    /// 0 to 1: about 0.5 for colouring in, 0.85 for a firm line.
+    var pressure: Double = 0.85
+    var seed: Double = 0
+    /// How fine the paper's grain is drawn. Higher where the drawing is scaled up afterwards.
+    var tooth: Double = 2.3
+    @Environment(\.colorScheme) private var scheme
+
+    private func part(_ from: Double, _ to: Double) -> Path {
+        path.trimmedPath(from: min(from, progress), to: min(to, progress))
+    }
+
+    var body: some View {
+        let drawn = part(0, 1)
+        // Where the hand leaned in: a different few places on every stroke.
+        let lean = (0..<3).map { index -> Double in
+            let value = sin(seed * 12.9898 + Double(index) * 78.233) * 43758.5453
+            return (value - value.rounded(.down)) * 0.8
+        }
+        ZStack {
+            drawn.stroke(colour.opacity(pressure), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            // The start of a stroke is pressed hardest.
+            part(0, 0.07).stroke(colour.opacity(0.35), style: StrokeStyle(lineWidth: width * 0.9, lineCap: .round, lineJoin: .round))
+            ForEach(Array(lean.enumerated()), id: \.offset) { _, start in
+                part(start, start + 0.16).stroke(colour.opacity(0.22), style: StrokeStyle(lineWidth: width * 0.8, lineCap: .round, lineJoin: .round))
+            }
+            // A groove along the stroke, where the tip had a nick in it.
+            drawn.offsetBy(dx: width * 0.2, dy: -width * 0.14)
+                .stroke(.black.opacity(0.3), style: StrokeStyle(lineWidth: width * 0.14, lineCap: .round, lineJoin: .round))
+                .blendMode(.destinationOut)
+        }
+        .compositingGroup()
+        .blur(radius: width * 0.1)
+        .colorEffect(ShaderLibrary.crayonWax(.float(tooth), .float(seed)))
+        // Wax over wax darkens on light paper. On dark paper it sits on top.
+        .blendMode(scheme == .light ? .multiply : .normal)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The same drawing in the first crayon and the wax crayon, large, to compare.
+struct CrayonCompareMock: View {
+    private let title = UserDefaults.standard.string(forKey: "debugBookTitle") ?? "First food"
+
+    var body: some View {
+        ZStack {
+            Palette.scrap.ignoresSafeArea()
+            Image(uiImage: Grain.image).resizable(resizingMode: .tile)
+                .foregroundStyle(Color(light: 0x5A4320, dark: 0xFFFFFF)).opacity(0.07).ignoresSafeArea()
+            VStack(spacing: 6) {
+                Text("Before").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.muted)
+                HandSketchView(title: title, seed: 11, startAfter: -100, puggle: true, wax: false)
+                    .aspectRatio(160 / 120, contentMode: .fit)
+                Text("Wax crayon").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.muted).padding(.top, 10)
+                HandSketchView(title: title, seed: 11, startAfter: -100, puggle: true, wax: true)
+                    .aspectRatio(160 / 120, contentMode: .fit)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 50)
+        }
+        .foregroundStyle(Palette.ink)
+    }
+}
+
+// MARK: Puggle in the drawings
+
+extension HandSketch {
+    enum Eyes { case open, happy }
+    enum Arms { case down, up, out }
+
+    /// Puggle as she is drawn in crayon: round head, wide flat bill, flower clip, triangle dress, stick legs and a
+    /// tail. No mouth, ever: she is happy with her eyes. `top` is the top of her head; she is about 92 tall at scale 1.
+    mutating func puggle(_ pencil: inout Pencil, _ cx: CGFloat, _ top: CGFloat, _ s: CGFloat = 1,
+                         eyes: Eyes = .open, arms: Arms = .down, legsApart: Bool = false) {
+        let headY = top + 23 * s
+        // Colouring in first: cheeks and dress.
+        fills.append((pencil.scribble(cx - 22 * s, headY + 2 * s, 6 * s, 5 * s, rows: 3), CardTheme.pink, 3.5 * s))
+        fills.append((pencil.scribble(cx + 16 * s, headY + 2 * s, 6 * s, 5 * s, rows: 3), CardTheme.pink, 3.5 * s))
+        fills.append((pencil.scribble(cx - 12 * s, top + 54 * s, 24 * s, 22 * s, rows: 5), CardTheme.blue, 6 * s))
+        // Tail, legs and arms go on before the dress, so the dress sits over them.
+        lines.append((pencil.line([(cx + 15 * s, top + 74 * s), (cx + 29 * s, top + 67 * s), (cx + 36 * s, top + 75 * s)], wobble: 1.4),
+                      CardTheme.brown, 5 * s))
+        let spread: CGFloat = legsApart ? 7 * s : 0
+        lines.append((pencil.line([(cx - 7 * s, top + 79 * s), (cx - 8 * s - spread, top + 91 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+        lines.append((pencil.line([(cx + 7 * s, top + 79 * s), (cx + 8 * s + spread, top + 91 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+        switch arms {
+        case .down:
+            lines.append((pencil.line([(cx - 11 * s, top + 53 * s), (cx - 20 * s, top + 66 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+            lines.append((pencil.line([(cx + 11 * s, top + 53 * s), (cx + 20 * s, top + 66 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+        case .up:
+            lines.append((pencil.line([(cx - 11 * s, top + 54 * s), (cx - 27 * s, top + 40 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+            lines.append((pencil.line([(cx + 11 * s, top + 54 * s), (cx + 27 * s, top + 40 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+        case .out:
+            lines.append((pencil.line([(cx - 11 * s, top + 54 * s), (cx - 30 * s, top + 52 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+            lines.append((pencil.line([(cx + 11 * s, top + 54 * s), (cx + 30 * s, top + 50 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+        }
+        lines.append((pencil.line([(cx - 9 * s, top + 47 * s), (cx + 9 * s, top + 47 * s), (cx + 19 * s, top + 79 * s),
+                                   (cx, top + 80 * s), (cx - 19 * s, top + 79 * s), (cx - 9 * s, top + 47 * s)], wobble: 1.3),
+                      CardTheme.blue, 5 * s))
+        lines.append((pencil.loop(cx, headY, 24 * s, 22 * s), CardTheme.brown, 5.5 * s))
+        // The bill: wide and flat across the bottom of her face, drawn as an outline so it is not a mask.
+        lines.append((pencil.loop(cx, headY + 13 * s, 14 * s, 6.5 * s), CardTheme.blue, 3 * s))
+        // At this size she has no nostrils, as in the small version on her model sheet: they read as eyes.
+        switch eyes {
+        case .open:
+            var dots = pencil.dot(cx - 9 * s, headY - 5 * s, 2.2 * s)
+            dots.addPath(pencil.dot(cx + 9 * s, headY - 5 * s, 2.2 * s))
+            lines.append((dots, CardTheme.brown, 4 * s))
+        case .happy:
+            // Closed in a smile: two little arches.
+            var arches = pencil.line([(cx - 14 * s, headY - 2 * s), (cx - 9 * s, headY - 8 * s), (cx - 4 * s, headY - 2 * s)], wobble: 0.8)
+            arches.addPath(pencil.line([(cx + 4 * s, headY - 2 * s), (cx + 9 * s, headY - 8 * s), (cx + 14 * s, headY - 2 * s)], wobble: 0.8))
+            lines.append((arches, CardTheme.brown, 4 * s))
+        }
+        // Her clip: four red lobes and a yellow middle, up on one side.
+        var clip = Path()
+        for lobe in 0..<4 {
+            let angle = Double(lobe) / 4 * 2 * .pi + .pi / 4
+            clip.addPath(pencil.dot(cx + 17 * s + CGFloat(cos(angle)) * 5 * s, top + 4 * s + CGFloat(sin(angle)) * 5 * s, 3.2 * s))
+        }
+        lines.append((clip, CardTheme.red, 4 * s))
+        lines.append((pencil.dot(cx + 17 * s, top + 4 * s, 1.4 * s), CardTheme.yellow, 3.5 * s))
+    }
+
+    /// A little four-pointed sparkle: one of her floating marks.
+    mutating func sparkle(_ pencil: inout Pencil, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
+        var mark = pencil.line([(x - r, y), (x + r, y)], wobble: 0.8)
+        mark.addPath(pencil.line([(x, y - r), (x, y + r)], wobble: 0.8))
+        lines.append((mark, CardTheme.yellow, 4))
+    }
+
+    static func makeWithPuggle(_ title: String, seed: UInt64, trace: Int) -> HandSketch {
+        var pencil = Pencil(seed: seed, trace: trace)
+        var sketch = HandSketch()
+        let name = title.lowercased()
+        if name.contains("smile") {
+            sketch.puggle(&pencil, 80, 16, eyes: .happy)
+            sketch.sparkle(&pencil, 34, 34, 8)
+            sketch.sparkle(&pencil, 128, 58, 6)
+            sketch.sparkle(&pencil, 30, 78, 5)
+        } else if name.contains("laugh") {
+            sketch.puggle(&pencil, 80, 18, eyes: .happy, arms: .up)
+            var ha = pencil.line([(28, 28), (38, 37)])
+            ha.addPath(pencil.line([(20, 50), (35, 51)]))
+            ha.addPath(pencil.line([(132, 28), (122, 37)]))
+            ha.addPath(pencil.line([(140, 50), (125, 51)]))
+            sketch.lines.append((ha, CardTheme.blue, 4))
+        } else if name.contains("roll") {
+            // On her tummy on a blanket, tail in the air, with the way round she went.
+            sketch.fills.append((pencil.scribble(24, 94, 116, 14, rows: 4), CardTheme.yellow, 8))
+            sketch.fills.append((pencil.scribble(70, 76, 44, 16, rows: 4), CardTheme.blue, 6))
+            sketch.lines.append((pencil.line([(118, 80), (134, 64), (143, 72)], wobble: 1.4), CardTheme.brown, 5))
+            sketch.lines.append((pencil.line([(112, 92), (128, 96)], wobble: 1.2), CardTheme.brown, 4.5))
+            sketch.lines.append((pencil.loop(92, 84, 28, 12), CardTheme.blue, 5))
+            sketch.lines.append((pencil.line([(66, 90), (60, 102)], wobble: 1.2), CardTheme.brown, 4.5))
+            sketch.fills.append((pencil.scribble(26, 74, 7, 5, rows: 3), CardTheme.pink, 4))
+            sketch.lines.append((pencil.loop(46, 70, 21, 19), CardTheme.brown, 5.5))
+            sketch.lines.append((pencil.loop(42, 82, 12, 5.5), CardTheme.blue, 3))
+            var eyes = pencil.dot(38, 66, 1.9)
+            eyes.addPath(pencil.dot(54, 66, 1.9))
+            sketch.lines.append((eyes, CardTheme.brown, 4))
+            var clip = Path()
+            for lobe in 0..<4 {
+                let angle = Double(lobe) / 4 * 2 * .pi + .pi / 4
+                clip.addPath(pencil.dot(61 + CGFloat(cos(angle)) * 4.5, 53 + CGFloat(sin(angle)) * 4.5, 3))
+            }
+            sketch.lines.append((clip, CardTheme.red, 4))
+            sketch.lines.append((pencil.line([(48, 36), (74, 16), (104, 14), (128, 30)]), CardTheme.blue, 5))
+            sketch.lines.append((pencil.line([(121, 17), (130, 32), (114, 35)], wobble: 1.2), CardTheme.blue, 5))
+            sketch.ground(&pencil, 111)
+        } else if name.contains("food") || name.contains("solid") {
+            sketch.fills.append((pencil.scribble(102, 86, 34, 12, rows: 4), CardTheme.yellow, 8))
+            sketch.puggle(&pencil, 54, 18, 0.98, eyes: .happy, arms: .out)
+            sketch.lines.append((pencil.line([(94, 80), (101, 104), (136, 104), (144, 80), (118, 78), (94, 80)], wobble: 1.5), CardTheme.blue, 5))
+            // Some of it went on her bill and the table.
+            var splats = pencil.dot(30, 50, 2)
+            splats.addPath(pencil.dot(150, 108, 2.4))
+            splats.addPath(pencil.dot(90, 108, 2))
+            sketch.lines.append((splats, CardTheme.yellow, 5))
+            sketch.lines.append((pencil.line([(110, 68), (106, 58), (114, 50), (110, 40)]), CardTheme.pink, 4))
+            sketch.lines.append((pencil.line([(128, 68), (124, 58), (132, 50), (128, 40)]), CardTheme.pink, 4))
+        } else if name.contains("step") || name.contains("walk") {
+            sketch.puggle(&pencil, 86, 14, 0.98, eyes: .open, arms: .out, legsApart: true)
+            var prints = pencil.loop(20, 100, 5, 3)
+            prints.addPath(pencil.loop(38, 104, 5, 3))
+            sketch.lines.append((prints, CardTheme.pink, 3))
+            sketch.ground(&pencil, 112)
+        } else if name.contains("word") || name.contains("talk") {
+            sketch.puggle(&pencil, 50, 24, 0.95, eyes: .open)
+            sketch.lines.append((pencil.loop(118, 34, 32, 23), CardTheme.blue, 5))
+            sketch.lines.append((pencil.line([(96, 50), (86, 60), (102, 55)], wobble: 1.2), CardTheme.blue, 5))
+            sketch.lines.append((pencil.line([(100, 28), (108, 23), (116, 32), (124, 24), (134, 30)], wobble: 1.4), CardTheme.red, 4))
+            sketch.lines.append((pencil.line([(102, 42), (112, 37), (122, 44)], wobble: 1.4), CardTheme.red, 4))
+        } else if name.contains("potty") || name.contains("wee") || name.contains("poo") {
+            // A potty with a high back, and Puggle beside it, pleased.
+            sketch.fills.append((pencil.scribble(98, 74, 34, 22, rows: 5), CardTheme.green, 7))
+            sketch.lines.append((pencil.line([(92, 66), (98, 102), (134, 102), (140, 66)], wobble: 1.5), CardTheme.green, 6))
+            sketch.lines.append((pencil.loop(116, 66, 25, 7), CardTheme.green, 5))
+            sketch.lines.append((pencil.line([(126, 62), (130, 42), (142, 44), (140, 66)], wobble: 1.3), CardTheme.green, 5))
+            sketch.puggle(&pencil, 46, 20, 0.92, eyes: .happy, arms: .up)
+            sketch.sparkle(&pencil, 104, 34, 7)
+            sketch.sparkle(&pencil, 86, 52, 5)
+            sketch.ground(&pencil, 112)
+        } else {
+            sketch.puggle(&pencil, 56, 18, 0.95, eyes: .happy, arms: .up)
+            sketch.star(&pencil, 120, 44, 22)
+        }
+        return sketch
+    }
+}
+
+// MARK: A choice of book
+
+/// The kinds of book a family could pick. The inside is the same paper in all of them.
+enum BookKind: String, CaseIterable, Identifiable {
+    case taped, spiral, stitched, composition, scrapbook, leather
+
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .taped: "Taped"
+        case .spiral: "Spiral"
+        case .stitched: "Stitched"
+        case .composition: "Composition"
+        case .scrapbook: "Scrapbook"
+        case .leather: "Leather"
+        }
+    }
+}
+
+/// Six covers on one screen, to choose between.
+struct BookCoverGallery: View {
+    @ObservedObject var child: Child
+
+    var body: some View {
+        ZStack {
+            Palette.sand.ignoresSafeArea()
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 16) {
+                ForEach(BookKind.allCases) { kind in
+                    VStack(spacing: 8) {
+                        BookCover(kind: kind, title: "\(child.displayName)'s book", colour: Palette.childColour(child.colourIndex))
+                        Text(kind.name).font(.footnote.weight(.semibold))
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 40)
+        }
+        .foregroundStyle(Palette.ink)
+    }
+}
+
+/// One cover, drawn on a 200 by 280 board and scaled to the width it is given.
+struct BookCover: View {
+    let kind: BookKind
+    let title: String
+    let colour: Color
+
+    private static let size = CGSize(width: 200, height: 280)
+    private static let kraft = Color(light: 0xD2BF92, dark: 0x3F3526, night: 0x2C251B)
+    private static let label = Color(light: 0xFFFDF6, dark: 0xE9E1D2)
+    private var board: RoundedRectangle { RoundedRectangle(cornerRadius: kind == .leather ? 14 : 8, style: .continuous) }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                material
+                decoration
+                binding
+            }
+            .frame(width: Self.size.width, height: Self.size.height)
+            .scaleEffect(geometry.size.width / Self.size.width, anchor: .topLeading)
+        }
+        .aspectRatio(Self.size.width / Self.size.height, contentMode: .fit)
+        .shadow(color: .black.opacity(0.24), radius: 5, y: 4)
+        .accessibilityElement()
+        .accessibilityLabel("\(kind.name) book")
+    }
+
+    private func grain(_ opacity: Double, _ tint: Color = Color(hex: 0x5A4320)) -> some View {
+        Image(uiImage: Grain.image).resizable(resizingMode: .tile).foregroundStyle(tint).opacity(opacity).clipShape(board)
+    }
+
+    // MARK: What it is made of
+
+    @ViewBuilder private var material: some View {
+        switch kind {
+        case .taped, .spiral, .scrapbook:
+            board.fill(Self.kraft)
+            grain(0.14)
+        case .stitched:
+            // Soft card in the child's colour, folded down the spine.
+            board.fill(colour)
+            grain(0.10)
+        case .composition:
+            board.fill(Color(hex: 0x1F1D1B))
+            Marble().fill(Color(hex: 0xF4F0E6)).clipShape(board)
+        case .leather:
+            board.fill(LinearGradient(colors: [Color(hex: 0x8A5632), Color(hex: 0x6E4024)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            grain(0.22, .black)
+            // Stitching all the way round, a little in from the edge.
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(Color(hex: 0xE2C79A).opacity(0.85), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [5, 4]))
+                .padding(9)
+        }
+    }
+
+    // MARK: What is on it
+
+    @ViewBuilder private var decoration: some View {
+        switch kind {
+        case .leather:
+            // Pressed into the leather, not stuck on.
+            VStack(spacing: 14) {
+                Text(title).font(.system(size: 19, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color(hex: 0x3E2212))
+                    .shadow(color: Color(hex: 0xC8996A).opacity(0.7), radius: 0, y: 1)
+                Image("shape-quatrefoil").resizable().scaledToFit().frame(width: 54, height: 54)
+                    .foregroundStyle(Color(hex: 0x4A2A16).opacity(0.75))
+                    .shadow(color: Color(hex: 0xC8996A).opacity(0.7), radius: 0, y: 1)
+            }
+            .padding(.trailing, 22)
+            // An elastic to hold it shut.
+            Rectangle().fill(Color(hex: 0x3A2416)).frame(width: 9, height: Self.size.height)
+                .shadow(color: .black.opacity(0.3), radius: 1, x: -1)
+                .position(x: Self.size.width - 26, y: Self.size.height / 2)
+        case .composition:
+            // The printed label every composition book has.
+            VStack(spacing: 6) {
+                Text(title).font(.system(size: 19, weight: .bold, design: .rounded)).foregroundStyle(Color(hex: 0x1F1D1B))
+                ForEach(0..<2, id: \.self) { _ in Rectangle().fill(Color(hex: 0x1F1D1B).opacity(0.5)).frame(height: 1) }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(width: 138)
+            .background(Self.label, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color(hex: 0x1F1D1B), lineWidth: 2))
+            .position(x: Self.size.width / 2 + 10, y: 104)
+            StickerView(style: .card(0), size: 58).rotationEffect(.degrees(-9)).position(x: 150, y: 216)
+        default:
+            VStack(spacing: 10) {
+                Text(title).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(Color(hex: 0x3A2A20))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background { Rectangle().fill(Self.label).shadow(color: .black.opacity(0.18), radius: 1.5, y: 1) }
+                    .rotationEffect(.degrees(-2))
+                // Puggle in crayon, as on the back of the stamp cards.
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(CardBack(theme: .beach).strokes.enumerated()), id: \.offset) { _, stroke in
+                        CrayonStroke(path: stroke.0, colour: stroke.1, width: stroke.2 + 2,
+                                     paper: kind == .stitched ? colour : Self.kraft)
+                    }
+                }
+                .frame(width: 360, height: 215, alignment: .topLeading)
+                .scaleEffect(0.5)
+                .frame(width: 180, height: 108)
+                HStack(spacing: -8) {
+                    StickerView(style: .card(0), size: 46).rotationEffect(.degrees(-10))
+                    StickerView(style: StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"), size: 42)
+                        .rotationEffect(.degrees(8))
+                }
+            }
+            .padding(.leading, kind == .scrapbook ? 26 : 16)
+        }
+    }
+
+    // MARK: How it is held together
+
+    @ViewBuilder private var binding: some View {
+        switch kind {
+        case .taped:
+            Rectangle().fill(colour).frame(width: 22, height: Self.size.height + 8)
+                .overlay(LinearGradient(colors: [.white.opacity(0.3), .clear, .black.opacity(0.1)], startPoint: .leading, endPoint: .trailing))
+                .shadow(color: .black.opacity(0.2), radius: 1, x: 1)
+                .position(x: 7, y: Self.size.height / 2)
+        case .spiral:
+            // A wire coil: each turn comes up through a punched hole and goes round the edge.
+            ForEach(0..<13, id: \.self) { turn in
+                let y = 20 + CGFloat(turn) * 20
+                Circle().fill(.black.opacity(0.45)).frame(width: 8, height: 8).position(x: 17, y: y)
+                Capsule()
+                    .stroke(LinearGradient(colors: [Color(hex: 0xE8E4DC), Color(hex: 0x8C8880), Color(hex: 0xD6D2CA)], startPoint: .top, endPoint: .bottom),
+                            lineWidth: 2.6)
+                    .frame(width: 28, height: 9)
+                    .rotationEffect(.degrees(-14))
+                    .mask(Rectangle().frame(width: 30, height: 20).offset(x: -3, y: -3))
+                    .shadow(color: .black.opacity(0.35), radius: 0.8, y: 1)
+                    .position(x: 6, y: y + 1)
+            }
+        case .stitched:
+            // Folded and sewn: the thread shows as long stitches down the fold, knotted in the middle.
+            Rectangle().fill(.black.opacity(0.07)).frame(width: 12, height: Self.size.height).position(x: 6, y: Self.size.height / 2)
+            Path { path in
+                path.move(to: CGPoint(x: 11, y: 26))
+                path.addLine(to: CGPoint(x: 11, y: Self.size.height - 26))
+            }
+            .stroke(Palette.waratahFill, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: [30, 9]))
+            Path { path in
+                path.move(to: CGPoint(x: 11, y: 138))
+                path.addQuadCurve(to: CGPoint(x: 24, y: 152), control: CGPoint(x: 25, y: 134))
+                path.move(to: CGPoint(x: 11, y: 140))
+                path.addQuadCurve(to: CGPoint(x: 20, y: 162), control: CGPoint(x: 8, y: 156))
+            }
+            .stroke(Palette.waratahFill, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        case .composition:
+            // Black cloth tape down the spine.
+            Rectangle().fill(Color(hex: 0x1F1D1B)).frame(width: 30, height: Self.size.height).position(x: 15, y: Self.size.height / 2)
+            Image(uiImage: Grain.image).resizable(resizingMode: .tile).foregroundStyle(.white).opacity(0.10)
+                .frame(width: 30, height: Self.size.height).position(x: 15, y: Self.size.height / 2)
+        case .scrapbook:
+            // A hinge creased into the board, two eyelets, and a ribbon through them tied in a bow.
+            Rectangle().fill(.black.opacity(0.10)).frame(width: 1.5, height: Self.size.height).position(x: 34, y: Self.size.height / 2)
+            Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: Self.size.height).position(x: 36, y: Self.size.height / 2)
+            Path { path in
+                path.move(to: CGPoint(x: 18, y: 84))
+                path.addLine(to: CGPoint(x: 18, y: 196))
+            }
+            .stroke(colour, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+            .shadow(color: .black.opacity(0.2), radius: 0.8, y: 1)
+            ForEach([84.0, 196.0], id: \.self) { y in
+                Circle().fill(Color(hex: 0x2A2420)).frame(width: 9, height: 9).position(x: 18, y: y)
+                Circle().stroke(Color(hex: 0xCDBB8E), lineWidth: 2.4).frame(width: 13, height: 13).position(x: 18, y: y)
+            }
+            // The bow.
+            Path { path in
+                path.move(to: CGPoint(x: 18, y: 140))
+                path.addCurve(to: CGPoint(x: 18, y: 140), control1: CGPoint(x: 44, y: 112), control2: CGPoint(x: 52, y: 146))
+                path.move(to: CGPoint(x: 18, y: 140))
+                path.addCurve(to: CGPoint(x: 18, y: 140), control1: CGPoint(x: 44, y: 168), control2: CGPoint(x: 52, y: 134))
+                path.move(to: CGPoint(x: 18, y: 140))
+                path.addQuadCurve(to: CGPoint(x: 40, y: 174), control: CGPoint(x: 22, y: 164))
+                path.move(to: CGPoint(x: 18, y: 140))
+                path.addQuadCurve(to: CGPoint(x: 6, y: 172), control: CGPoint(x: 18, y: 160))
+            }
+            .stroke(colour, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            .shadow(color: .black.opacity(0.2), radius: 0.8, y: 1)
+        case .leather:
+            // The spine is rounded: darker where it turns away.
+            LinearGradient(colors: [.black.opacity(0.38), .black.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 22, height: Self.size.height).position(x: 11, y: Self.size.height / 2).clipShape(board)
+        }
+    }
+}
+
+/// The black-and-white mottle of a composition book: pale blobs of every size on black.
+private struct Marble: Shape {
+    func path(in rect: CGRect) -> Path {
+        var state: UInt64 = 0x9E3779B97F4A7C15
+        func next() -> CGFloat {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return CGFloat(state >> 11) / CGFloat(1 << 53)
+        }
+        var path = Path()
+        for _ in 0..<1500 {
+            let x = rect.minX + next() * rect.width, y = rect.minY + next() * rect.height
+            let w = 4 + next() * 14, h = 3 + next() * 9
+            path.addPath(Path(ellipseIn: CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h))
+                .applying(CGAffineTransform(translationX: -x, y: -y).rotated(by: next() * .pi).concatenating(CGAffineTransform(translationX: x, y: y))))
+        }
+        return path
+    }
+}

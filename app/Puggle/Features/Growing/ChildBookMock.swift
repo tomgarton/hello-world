@@ -161,7 +161,12 @@ struct ChildBookMockHook: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay {
             if let name, let child = children.first(where: { $0.displayName == name }) {
-                if UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon2" {
+                let style = UserDefaults.standard.string(forKey: "debugBookStyle")
+                if style == "covers" {
+                    BookCoverGallery(child: child)
+                } else if style == "crayoncompare" {
+                    CrayonCompareMock()
+                } else if style == "crayon2" || style == "crayon3" {
                     CrayonBookMock2(child: child)
                 } else if UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon" {
                     CrayonBookMock(child: child)
