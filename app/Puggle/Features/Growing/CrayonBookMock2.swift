@@ -1,0 +1,537 @@
+import CoreData
+import SwiftUI
+
+/// A mock-up, not a feature: the second crayon book, built to docs/book-material-rules.md (30 November 2026).
+/// Everything is paper, crayon, sticker or tape: a taped spine, one first to a page, drawings made by hand
+/// (lopsided, overshooting, coloured outside the lines), a line that is redrawn three ways and looped, a sticker
+/// that is pressed down, and a page that turns. The first crayon book (CrayonBookMock) is kept.
+/// Shown with "-debugBook Ollie -debugBookStyle crayon2"; "-debugBookPage 0" is the cover, 1 and up are the firsts
+/// in order; "-debugBookTurn 1" turns to the next page once the drawing is done.
+struct CrayonBookMock2: View {
+    @EnvironmentObject private var store: FamilyStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject var child: Child
+    private let page = UserDefaults.standard.integer(forKey: "debugBookPage")
+    private let turns = UserDefaults.standard.string(forKey: "debugBookTurn") == "1"
+    @State private var turn: Double = 0
+
+    private static let turnAfter = 6.4
+
+    var body: some View {
+        let firsts = store.milestones(for: child)
+        ZStack {
+            Palette.sand.ignoresSafeArea()
+            Group {
+                if page == 0 || firsts.isEmpty {
+                    cover
+                } else {
+                    let index = min(page, firsts.count) - 1
+                    ZStack {
+                        if turns, index + 1 < firsts.count {
+                            sheet(firsts[index + 1], number: index + 2, of: firsts.count, startAfter: Self.turnAfter + 0.6)
+                        }
+                        sheet(firsts[index], number: index + 1, of: firsts.count, startAfter: 0.5)
+                            .modifier(PageFlip(turn: turn, back: blankSheet))
+                    }
+                }
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 18)
+            .padding(.top, 66)
+            .padding(.bottom, 34)
+        }
+        .foregroundStyle(Palette.ink)
+        .task {
+            guard turns, !reduceMotion else { return }
+            try? await Task.sleep(for: .seconds(Self.turnAfter))
+            withAnimation(.easeInOut(duration: 1.0)) { turn = 1 }
+        }
+    }
+
+    // MARK: Paper
+
+    private var paper: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.scrap)
+            Image(uiImage: Grain.image).resizable(resizingMode: .tile)
+                .foregroundStyle(Color(light: 0x5A4320, dark: 0xFFFFFF)).opacity(0.07)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            // The page dips towards the spine.
+            LinearGradient(colors: [.black.opacity(0.13), .black.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 46)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.black.opacity(0.08), lineWidth: 1)
+        }
+    }
+
+    private var blankSheet: some View {
+        paper.overlay(alignment: .leading) { spine }
+    }
+
+    /// The tape down the spine, in the child's colour, torn at both ends.
+    private var spine: some View {
+        ZStack {
+            TornStrip().fill(Palette.childColour(child.colourIndex))
+            TornStrip().fill(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0), .black.opacity(0.08)],
+                                           startPoint: .leading, endPoint: .trailing))
+            Image(uiImage: Grain.image).resizable(resizingMode: .tile)
+                .foregroundStyle(.black).opacity(0.08).clipShape(TornStrip())
+        }
+        .frame(width: 30)
+        .padding(.vertical, -7)
+        .offset(x: -9)
+        .shadow(color: .black.opacity(0.18), radius: 1.5, x: 1, y: 1)
+        .accessibilityHidden(true)
+    }
+
+    /// The pages underneath, showing at the bottom and the outer edge.
+    private func stacked<Content: View>(_ content: Content) -> some View {
+        ZStack {
+            ForEach([3, 2, 1], id: \.self) { layer in
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Palette.scrap)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.black.opacity(0.10), lineWidth: 1))
+                    .offset(x: CGFloat(layer) * 2.2, y: CGFloat(layer) * 2.2)
+            }
+            content
+        }
+        .shadow(color: .black.opacity(0.18), radius: 7, y: 5)
+    }
+
+    // MARK: A page
+
+    private func sheet(_ event: Event, number: Int, of count: Int, startAfter: Double) -> some View {
+        let title = event.detail ?? "A first"
+        let seed = title.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
+        let tilt: Double = number.isMultiple(of: 2) ? 1.6 : -1.8
+        let drawing = HandSketchView.seconds(for: title, seed: seed)
+        return stacked(
+            ZStack {
+                paper
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    HandSketchView(title: title, seed: seed, startAfter: startAfter)
+                        .aspectRatio(160 / 120, contentMode: .fit)
+                        .rotationEffect(.degrees(-tilt))
+                        .padding(.horizontal, 6)
+                        .overlay(alignment: number.isMultiple(of: 2) ? .bottomLeading : .bottomTrailing) {
+                            PressedSticker(style: StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"),
+                                           size: 104, tilt: number.isMultiple(of: 2) ? -11 : 12, at: startAfter + drawing + 0.25)
+                                .offset(x: number.isMultiple(of: 2) ? -2 : 6, y: 30)
+                        }
+                    // A paper label, taped on.
+                    Text(title).displayFont(30)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 10)
+                        .background {
+                            Rectangle().fill(Color(light: 0xFFFDF6, dark: 0x3A322B))
+                                .shadow(color: .black.opacity(0.16), radius: 1.5, y: 1)
+                        }
+                        .overlay(alignment: .topLeading) { tape.rotationEffect(.degrees(-38)).offset(x: -14, y: -6) }
+                        .overlay(alignment: .bottomTrailing) { tape.rotationEffect(.degrees(-32)).offset(x: 14, y: 6) }
+                        .rotationEffect(.degrees(tilt))
+                        .padding(.top, 54)
+                    if let at = event.startedAt {
+                        let age = child.ageText(at: at)
+                        Text(at.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.muted)
+                            .padding(.top, 14)
+                    }
+                    Spacer(minLength: 0)
+                    Text("\(number) of \(count)").font(.footnote).monospacedDigit().foregroundStyle(Palette.muted)
+                }
+                .padding(.leading, 34)
+                .padding(.trailing, 16)
+                .padding(.vertical, 20)
+            }
+            .overlay(alignment: .leading) { spine }
+        )
+    }
+
+    private var tape: some View {
+        TornStrip(horizontal: true)
+            .fill(Palette.childColour(child.colourIndex).opacity(0.85))
+            .frame(width: 44, height: 15)
+            .shadow(color: .black.opacity(0.12), radius: 0.8, y: 0.6)
+            .accessibilityHidden(true)
+    }
+
+    // MARK: Cover
+
+    private var cover: some View {
+        let theme = CardTheme.beach
+        return ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.paper)
+            Image(uiImage: Grain.image).resizable(resizingMode: .tile)
+                .foregroundStyle(Color(light: 0x5A4320, dark: 0x1A140D)).opacity(0.14)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(spacing: 18) {
+                VStack(spacing: 2) {
+                    Text("\(child.displayName)'s book").displayFont(40)
+                    Text("Firsts, stamps and stickers").font(.subheadline.weight(.medium)).foregroundStyle(Palette.muted)
+                }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 14)
+                .background { Rectangle().fill(Color(light: 0xFFFDF6, dark: 0x3A322B)).shadow(color: .black.opacity(0.18), radius: 2, y: 1) }
+                .overlay(alignment: .topLeading) { tape.rotationEffect(.degrees(-38)).offset(x: -14, y: -6) }
+                .overlay(alignment: .bottomTrailing) { tape.rotationEffect(.degrees(-32)).offset(x: 14, y: 6) }
+                .rotationEffect(.degrees(-2))
+                CardCanvas {
+                    ForEach(Array(CardBack(theme: theme).strokes.enumerated()), id: \.offset) { _, stroke in
+                        CrayonStroke(path: stroke.0, colour: stroke.1, width: stroke.2 + 2, paper: theme.paper)
+                    }
+                }
+                .padding(.vertical, 20)
+                HStack(spacing: -12) {
+                    StickerView(style: .card(0), size: 84).rotationEffect(.degrees(-10))
+                    StickerView(style: StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"), size: 78)
+                        .rotationEffect(.degrees(8))
+                    StickerView(style: StickerStyle(shape: "shape-soft-hexagon", foil: .gold, emblem: "icon-solids"), size: 74)
+                        .rotationEffect(.degrees(-4))
+                }
+            }
+            .padding(.leading, 26)
+        }
+        .overlay(alignment: .leading) { spine }
+        .shadow(color: .black.opacity(0.24), radius: 8, y: 5)
+    }
+}
+
+/// A strip of tape, torn across both ends.
+private struct TornStrip: Shape {
+    var horizontal = false
+
+    func path(in rect: CGRect) -> Path {
+        // Drawn upright, then turned for a strip that lies flat.
+        let size = horizontal ? CGSize(width: rect.height, height: rect.width) : rect.size
+        let teeth = 5
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: 4))
+        for tooth in 0...teeth {
+            let x = size.width * CGFloat(tooth) / CGFloat(teeth)
+            path.addLine(to: CGPoint(x: x, y: tooth.isMultiple(of: 2) ? 4 : 0.5))
+        }
+        for tooth in (0...teeth).reversed() {
+            let x = size.width * CGFloat(tooth) / CGFloat(teeth)
+            path.addLine(to: CGPoint(x: x, y: size.height - (tooth.isMultiple(of: 2) ? 0.5 : 4)))
+        }
+        path.closeSubpath()
+        guard horizontal else { return path.offsetBy(dx: rect.minX, dy: rect.minY) }
+        return path.applying(CGAffineTransform(rotationAngle: -.pi / 2).concatenating(CGAffineTransform(translationX: rect.minX, y: rect.maxY)))
+    }
+}
+
+/// A page turning over on its spine. Past halfway its blank back shows.
+private struct PageFlip<Back: View>: ViewModifier, Animatable {
+    var turn: Double
+    let back: Back
+
+    var animatableData: Double {
+        get { turn }
+        set { turn = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        ZStack {
+            content.opacity(turn < 0.5 ? 1 : 0)
+            // The back of the page: paler, and mirrored so it reads as the other side.
+            back.scaleEffect(x: -1).brightness(-0.03).opacity(turn < 0.5 ? 0 : 1)
+        }
+        .rotation3DEffect(.degrees(-178 * turn), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35)
+        .shadow(color: .black.opacity(0.25 * sin(turn * .pi)), radius: 14, x: 10, y: 4)
+        .opacity(turn > 0.97 ? 0 : 1)
+    }
+}
+
+/// A sticker being pressed onto the page: it comes down from above the paper, squashes a touch and settles.
+private struct PressedSticker: View {
+    let style: StickerStyle
+    let size: CGFloat
+    let tilt: Double
+    /// Seconds after the page appears.
+    let at: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var began = Date.now
+
+    var body: some View {
+        TimelineView(.periodic(from: began, by: 1.0 / 60)) { context in
+            let time = reduceMotion ? 10 : context.date.timeIntervalSince(began) - at
+            // Down in 0.2 s, a small squash, then flat.
+            let fall = min(1, max(0, time / 0.2))
+            let settle = min(1, max(0, (time - 0.2) / 0.16))
+            let eased = 1 - pow(1 - fall, 3)
+            let scale = fall < 1 ? 1.5 - 0.58 * eased : 0.92 + 0.08 * settle
+            StickerView(style: style, size: size)
+                .scaleEffect(scale)
+                .rotationEffect(.degrees(tilt - 16 * (1 - eased)))
+                .offset(y: -26 * (1 - eased))
+                .shadow(color: .black.opacity(0.25 * (1 - eased)), radius: 14 * (1 - eased), y: 12 * (1 - eased))
+                .opacity(time < 0 ? 0 : min(1, time / 0.06))
+        }
+    }
+}
+
+// MARK: Drawing by hand
+
+/// The same numbers every time for the same seed.
+private struct Hand {
+    var state: UInt64
+
+    /// A number between minus and plus the amount.
+    mutating func nudge(_ amount: CGFloat) -> CGFloat {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return (CGFloat(state >> 11) / CGFloat(1 << 53) * 2 - 1) * amount
+    }
+}
+
+/// Draws the way a hand does: nothing lands quite where it was meant to. `wonk` is the same for every tracing of a
+/// drawing, so its character holds; `shake` differs a little each time it is traced, which is what makes the line
+/// seem alive when the tracings are looped.
+private struct Pencil {
+    var wonk: Hand
+    var shake: Hand
+
+    init(seed: UInt64, trace: Int) {
+        wonk = Hand(state: seed | 1)
+        shake = Hand(state: (seed &+ UInt64(trace + 1) &* 7919) | 1)
+    }
+
+    mutating func point(_ x: CGFloat, _ y: CGFloat, _ amount: CGFloat = 2.2) -> CGPoint {
+        CGPoint(x: x + wonk.nudge(amount) + shake.nudge(0.8), y: y + wonk.nudge(amount) + shake.nudge(0.8))
+    }
+
+    /// A curve through the points, with the corners rounded off.
+    static func smooth(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        guard points.count > 2 else {
+            if points.count == 2 { path.addLine(to: points[1]) }
+            return path
+        }
+        for index in 1..<(points.count - 1) {
+            let next = points[index + 1]
+            let middle = CGPoint(x: (points[index].x + next.x) / 2, y: (points[index].y + next.y) / 2)
+            path.addQuadCurve(to: index == points.count - 2 ? next : middle, control: points[index])
+        }
+        return path
+    }
+
+    mutating func line(_ points: [(CGFloat, CGFloat)], wobble: CGFloat = 2.2) -> Path {
+        Self.smooth(points.map { point($0.0, $0.1, wobble) })
+    }
+
+    /// A round shape that is not quite round and does not quite join: the hand carries on past where it began.
+    mutating func loop(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
+        let start = -2.3 + Double(wonk.nudge(0.5))
+        let steps = 15
+        let grow = 0.05 + wonk.nudge(0.04)
+        let points = (0...steps).map { step -> CGPoint in
+            let part = Double(step) / Double(steps)
+            let angle = start + part * (2 * .pi + 0.5)
+            let factor = 1 + grow * CGFloat(part)
+            return point(cx + CGFloat(cos(angle)) * rx * factor, cy + CGFloat(sin(angle)) * ry * factor, min(1.8, rx * 0.09))
+        }
+        return Self.smooth(points)
+    }
+
+    /// Colouring in: back and forth, never the same length twice, and over the edges.
+    mutating func scribble(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, rows: Int) -> Path {
+        var points: [CGPoint] = []
+        for row in 0..<rows {
+            let rowY = y + height * CGFloat(row) / CGFloat(max(1, rows - 1))
+            let left = row.isMultiple(of: 2)
+            points.append(point(left ? x - 3 : x + width + 4, rowY + (left ? 2 : -2), 3.6))
+        }
+        var path = Path()
+        path.addLines(points)
+        return path
+    }
+
+    mutating func dot(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat) -> Path {
+        let centre = point(x, y, 0.8)
+        return Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius * 1.15, width: radius * 2, height: radius * 2.3))
+    }
+}
+
+/// A drawing of a first, on a 160 by 120 sheet, in Puggle's hand: the child doing the thing.
+private struct HandSketch {
+    typealias Mark = (Path, Color, CGFloat)
+    /// Colouring in, put down first.
+    var fills: [Mark] = []
+    var lines: [Mark] = []
+
+    /// A round head with a tuft of hair, two eyes and coloured-in cheeks.
+    private mutating func head(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) {
+        fills.append((pencil.scribble(cx - r * 0.86, cy + r * 0.12, r * 0.36, r * 0.3, rows: 3), CardTheme.pink, r * 0.22))
+        fills.append((pencil.scribble(cx + r * 0.46, cy + r * 0.12, r * 0.36, r * 0.3, rows: 3), CardTheme.pink, r * 0.22))
+        lines.append((pencil.loop(cx, cy, r, r * 0.95), CardTheme.brown, 5))
+        lines.append((pencil.line([(cx - 5, cy - r), (cx - 2, cy - r - 10), (cx + 3, cy - r - 1), (cx + 9, cy - r - 8)]), CardTheme.brown, 4))
+        var eyes = pencil.dot(cx - r * 0.36, cy - r * 0.12, max(1.6, r * 0.09))
+        eyes.addPath(pencil.dot(cx + r * 0.36, cy - r * 0.12, max(1.6, r * 0.09)))
+        lines.append((eyes, CardTheme.brown, 4))
+    }
+
+    /// A body in a blue suit, coloured in.
+    private mutating func body(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
+        fills.append((pencil.scribble(cx - rx * 0.8, cy - ry * 0.6, rx * 1.6, ry * 1.2, rows: 5), CardTheme.blue, 7))
+        lines.append((pencil.loop(cx, cy, rx, ry), CardTheme.blue, 5))
+    }
+
+    private mutating func ground(_ pencil: inout Pencil, _ y: CGFloat) {
+        lines.append((pencil.line([(12, y), (56, y + 2), (104, y - 1), (148, y + 1)]), CardTheme.green, 5))
+    }
+
+    static func make(_ title: String, seed: UInt64, trace: Int) -> HandSketch {
+        var pencil = Pencil(seed: seed, trace: trace)
+        var sketch = HandSketch()
+        let name = title.lowercased()
+        if name.contains("smile") {
+            // A sun in the corner, as there always is.
+            sketch.fills.append((pencil.scribble(126, 12, 18, 16, rows: 4), CardTheme.yellow, 6))
+            sketch.lines.append((pencil.loop(135, 20, 10, 10), CardTheme.yellow, 4))
+            sketch.body(&pencil, 80, 103, 21, 13)
+            sketch.head(&pencil, 80, 52, 31)
+            sketch.lines.append((pencil.line([(63, 60), (70, 70), (80, 73), (90, 70), (97, 60)]), CardTheme.red, 5))
+        } else if name.contains("laugh") {
+            sketch.body(&pencil, 80, 104, 20, 13)
+            sketch.lines.append((pencil.line([(63, 98), (44, 78)]), CardTheme.brown, 5))
+            sketch.lines.append((pencil.line([(97, 98), (116, 78)]), CardTheme.brown, 5))
+            sketch.head(&pencil, 80, 54, 30)
+            sketch.lines.append((pencil.line([(63, 62), (72, 78), (88, 78), (97, 62), (80, 64), (63, 62)], wobble: 1.4), CardTheme.red, 5))
+            var ha = pencil.line([(22, 32), (33, 41)])
+            ha.addPath(pencil.line([(15, 58), (30, 58)]))
+            ha.addPath(pencil.line([(138, 32), (127, 41)]))
+            ha.addPath(pencil.line([(145, 58), (130, 58)]))
+            sketch.lines.append((ha, CardTheme.blue, 4))
+        } else if name.contains("roll") {
+            // On their tummy on a blanket, with the way round they went.
+            sketch.fills.append((pencil.scribble(26, 92, 112, 16, rows: 4), CardTheme.yellow, 8))
+            sketch.body(&pencil, 94, 82, 30, 14)
+            sketch.lines.append((pencil.line([(120, 76), (134, 62)]), CardTheme.brown, 5))
+            sketch.lines.append((pencil.line([(123, 88), (141, 82)]), CardTheme.brown, 5))
+            sketch.lines.append((pencil.line([(66, 90), (58, 102)]), CardTheme.brown, 5))
+            sketch.head(&pencil, 46, 72, 20)
+            sketch.lines.append((pencil.line([(39, 79), (46, 84), (53, 79)], wobble: 1), CardTheme.red, 4))
+            sketch.lines.append((pencil.line([(44, 36), (72, 16), (104, 14), (128, 32)]), CardTheme.blue, 5))
+            sketch.lines.append((pencil.line([(121, 18), (130, 34), (113, 36)], wobble: 1.2), CardTheme.blue, 5))
+            sketch.ground(&pencil, 110)
+        } else if name.contains("food") || name.contains("solid") {
+            sketch.fills.append((pencil.scribble(92, 88, 38, 14, rows: 4), CardTheme.yellow, 8))
+            sketch.head(&pencil, 60, 52, 29)
+            sketch.lines.append((pencil.loop(60, 66, 6, 5), CardTheme.red, 4))
+            sketch.lines.append((pencil.line([(84, 82), (92, 108), (128, 108), (138, 82), (110, 80), (84, 82)], wobble: 1.6), CardTheme.blue, 5))
+            sketch.lines.append((pencil.line([(70, 70), (96, 78)]), CardTheme.brown, 5))
+            sketch.lines.append((pencil.loop(101, 78, 5, 4), CardTheme.brown, 4))
+            // Some of it went on the face and the table.
+            var splats = pencil.dot(38, 66, 2.5)
+            splats.addPath(pencil.dot(84, 42, 2))
+            splats.addPath(pencil.dot(144, 100, 2.5))
+            sketch.lines.append((splats, CardTheme.yellow, 5))
+            sketch.lines.append((pencil.line([(104, 70), (100, 60), (108, 52), (104, 42)]), CardTheme.pink, 4))
+            sketch.lines.append((pencil.line([(120, 70), (116, 60), (124, 52), (120, 42)]), CardTheme.pink, 4))
+        } else if name.contains("step") || name.contains("walk") {
+            sketch.body(&pencil, 80, 70, 15, 18)
+            sketch.lines.append((pencil.line([(67, 62), (42, 54)]), CardTheme.brown, 5))
+            sketch.lines.append((pencil.line([(93, 62), (118, 56)]), CardTheme.brown, 5))
+            sketch.lines.append((pencil.line([(74, 86), (68, 104), (59, 104)], wobble: 1.4), CardTheme.brown, 5))
+            sketch.lines.append((pencil.line([(86, 86), (95, 103), (104, 102)], wobble: 1.4), CardTheme.brown, 5))
+            sketch.head(&pencil, 80, 32, 20)
+            sketch.lines.append((pencil.line([(73, 38), (80, 43), (87, 38)], wobble: 1), CardTheme.red, 4))
+            // Where they came from.
+            var prints = pencil.loop(18, 100, 5, 3)
+            prints.addPath(pencil.loop(34, 104, 5, 3))
+            sketch.lines.append((prints, CardTheme.pink, 3))
+            sketch.ground(&pencil, 110)
+        } else if name.contains("word") || name.contains("talk") {
+            sketch.body(&pencil, 52, 110, 19, 12)
+            sketch.head(&pencil, 52, 66, 27)
+            sketch.lines.append((pencil.loop(52, 79, 5, 4), CardTheme.red, 4))
+            sketch.lines.append((pencil.loop(114, 36, 34, 24), CardTheme.blue, 5))
+            sketch.lines.append((pencil.line([(90, 52), (82, 64), (98, 57)], wobble: 1.2), CardTheme.blue, 5))
+            sketch.lines.append((pencil.line([(94, 30), (102, 25), (110, 34), (118, 26), (130, 32)], wobble: 1.4), CardTheme.red, 4))
+            sketch.lines.append((pencil.line([(96, 44), (106, 39), (116, 46)], wobble: 1.4), CardTheme.red, 4))
+        } else if name.contains("potty") || name.contains("wee") || name.contains("poo") {
+            sketch.fills.append((pencil.scribble(60, 70, 42, 26, rows: 5), CardTheme.blue, 8))
+            sketch.lines.append((pencil.line([(53, 64), (60, 104), (102, 104), (109, 64)], wobble: 1.6), CardTheme.blue, 6))
+            sketch.lines.append((pencil.loop(81, 62, 30, 8), CardTheme.blue, 5))
+            sketch.star(&pencil, 81, 28, 20)
+            sketch.ground(&pencil, 112)
+        } else {
+            sketch.star(&pencil, 80, 58, 44)
+        }
+        return sketch
+    }
+
+    private mutating func star(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) {
+        fills.append((pencil.scribble(cx - r * 0.55, cy - r * 0.4, r * 1.1, r * 0.9, rows: 5), CardTheme.yellow, max(5, r * 0.2)))
+        var points: [(CGFloat, CGFloat)] = []
+        for index in 0...10 {
+            let angle = Double(index) / 10 * 2 * .pi - .pi / 2
+            let reach: CGFloat = index.isMultiple(of: 2) ? r : r * 0.44
+            points.append((cx + CGFloat(cos(angle)) * reach, cy + CGFloat(sin(angle)) * reach))
+        }
+        var path = Path()
+        path.addLines(points.map { pencil.point($0.0, $0.1, min(1.8, r * 0.06)) })
+        lines.append((path, CardTheme.red, 5))
+    }
+}
+
+/// Draws a sketch on, a stroke at a time at the speed of a hand, then loops three tracings of it so the line
+/// seems alive. With Reduce Motion it is simply there, and still.
+private struct HandSketchView: View {
+    let title: String
+    let seed: UInt64
+    var startAfter: Double = 0.5
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var began = Date.now
+
+    /// When each stroke starts and how long it takes: longer strokes take longer, with a pause between.
+    private static func schedule(_ sketch: HandSketch) -> [(start: Double, length: Double)] {
+        var clock = 0.0
+        return (sketch.fills + sketch.lines).enumerated().map { index, mark in
+            let box = mark.0.boundingRect
+            let reach = Double(hypot(box.width, box.height))
+            let quick = index < sketch.fills.count
+            let length = min(0.5, max(0.14, reach / (quick ? 260 : 230)))
+            defer { clock += length + (quick ? 0.03 : 0.07) }
+            return (clock, length)
+        }
+    }
+
+    static func seconds(for title: String, seed: UInt64) -> Double {
+        schedule(HandSketch.make(title, seed: seed, trace: 0)).last.map { $0.start + $0.length } ?? 0
+    }
+
+    var body: some View {
+        let plan = Self.schedule(HandSketch.make(title, seed: seed, trace: 0))
+        let total = plan.last.map { $0.start + $0.length } ?? 0
+        TimelineView(.periodic(from: began, by: 1.0 / 30)) { context in
+            let time = reduceMotion ? total + 1 : context.date.timeIntervalSince(began) - startAfter
+            // Three tracings, changed eight times a second, once the drawing is finished.
+            let trace = (reduceMotion || time < total) ? 0 : Int((time - total) * 8) % 3
+            let sketch = HandSketch.make(title, seed: seed, trace: trace)
+            let marks = sketch.fills + sketch.lines
+            GeometryReader { geometry in
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(marks.enumerated()), id: \.offset) { index, mark in
+                        let raw = min(1, max(0, (time - plan[index].start) / plan[index].length))
+                        // A hand starts slowly, speeds up, and slows to finish.
+                        let progress = raw * raw * (3 - 2 * raw)
+                        if progress > 0 {
+                            CrayonStroke(path: mark.0.trimmedPath(from: 0, to: progress),
+                                         colour: mark.1.opacity(index < sketch.fills.count ? 0.5 : 1),
+                                         width: mark.2 + 1.5, paper: Palette.scrap)
+                        }
+                    }
+                }
+                .frame(width: 160, height: 120, alignment: .topLeading)
+                .scaleEffect(geometry.size.width / 160, anchor: .topLeading)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
