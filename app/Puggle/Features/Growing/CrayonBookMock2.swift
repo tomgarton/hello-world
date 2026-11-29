@@ -534,7 +534,8 @@ struct HandSketchView: View {
                             if progress > 0, wax { WaxHatch(region: mark.0, progress: raw, colour: mark.1, seed: Double(index) + 0.5) }
                         } else if progress > 0, wax {
                             WaxStroke(path: mark.0, progress: progress, colour: mark.1, width: mark.2 + 2,
-                                      pressure: index < shading + sketch.fills.count ? 0.52 : 0.92, seed: Double(index))
+                                      pressure: index < shading + sketch.fills.count ? 0.52 : 1, seed: Double(index),
+                                      firm: index >= shading + sketch.fills.count)
                         } else if progress > 0 {
                             CrayonStroke(path: mark.0.trimmedPath(from: 0, to: progress),
                                          colour: mark.1.opacity(index < shading + sketch.fills.count ? 0.5 : 1),

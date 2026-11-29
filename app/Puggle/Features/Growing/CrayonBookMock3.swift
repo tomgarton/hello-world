@@ -29,6 +29,8 @@ struct WaxStroke: View {
     var seed: Double = 0
     /// How fine the paper's grain is drawn. Higher where the drawing is scaled up afterwards.
     var tooth: Double = 2.3
+    /// An outline, pressed hard: nearly solid, with only a little crumble at its edges, so shapes read clearly.
+    var firm = false
 
     /// Points along the path, broken where it lifts off the paper and starts somewhere else.
     private func runs() -> [[CGPoint]] {
@@ -76,10 +78,10 @@ struct WaxStroke: View {
                     let fringe = strand == 0 || strand == strands - 1
                     let edge = abs(across) > 0.3
                     // Each strand has its own weight. Wax builds up just inside the edge and thins to nothing beyond it.
-                    let weight = fringe ? 0.3 + 0.2 * chance() : (0.55 + 0.45 * chance() + (edge ? 0.08 : 0))
+                    let weight = fringe ? (firm ? 0.22 : 0.3) + 0.2 * chance() : ((firm ? 0.85 : 0.55) + (firm ? 0.15 : 0.45) * chance() + (edge ? 0.08 : 0))
                     // The strands do not all begin and end together, so the ends of a stroke are ragged.
                     // Small marks, such as her eyes, keep their middle whole so they still read.
-                    let small = width < 6.5
+                    let small = width < 6.5 || firm
                     let late = Int(chance() * (fringe ? 4 : (small ? 0.9 : 2))), early = Int(chance() * (fringe ? 5 : (small ? 0.9 : 3)))
                     var index = late
                     let finish = run.count - 1 - early
@@ -91,8 +93,8 @@ struct WaxStroke: View {
                         let drift = CGFloat(chance() - 0.5) * thin * (fringe ? 1.6 : 0.9)
                         let along = Double(index) / Double(max(1, run.count - 1))
                         // Firm at the start, trailing off over the last tenth.
-                        let taper = min(1, 0.75 + along * 4) * min(1, max(0.35, (1 - along) * 9))
-                        let skip = chance() < (fringe ? 0.42 : (small ? 0.02 : (edge ? 0.16 : 0.08))) + (1 - pressure) * 0.22
+                        let taper = firm ? 1 : min(1, 0.75 + along * 4) * min(1, max(0.35, (1 - along) * 9))
+                        let skip = chance() < (fringe ? (firm ? 0.6 : 0.42) : (small ? 0.02 : (edge ? 0.16 : 0.08))) + (1 - pressure) * 0.22
                         let alpha = skip ? 0 : pressure * weight * taper * (0.8 + 0.2 * chance())
                         if alpha > 0.03 {
                             var piece = Path()
@@ -163,7 +165,7 @@ struct WaxHatch: View {
                     // Short of the edge at one end, a little over at the other, differently each time.
                     let from = span.0 + CGFloat(chance() * 3.4 - 1.4), to = span.1 + CGFloat(chance() * 3.4 - 2)
                     guard to - from > 1.5 else { continue }
-                    let weight = 0.3 + 0.16 * chance()
+                    let weight = 0.25 + 0.14 * chance()
                     for strand in 0..<1 {
                         let side = CGFloat(strand) * 0
                         var piece = Path()
@@ -256,18 +258,18 @@ extension HandSketch {
                       CardTheme.blue, 5 * s))
         lines.append((pencil.loop(cx, headY, 24 * s, 22 * s), CardTheme.brown, 5.5 * s))
         // The bill: wide and flat across the bottom of her face, drawn as an outline so it is not a mask.
-        lines.append((pencil.loop(cx, headY + 13 * s, 14 * s, 6.5 * s), CardTheme.blue, 3 * s))
+        lines.append((pencil.loop(cx, headY + 13 * s, 14 * s, 6.5 * s), CardTheme.blue, 3.4 * s))
         // At this size she has no nostrils, as in the small version on her model sheet: they read as eyes.
         switch eyes {
         case .open:
-            var dots = pencil.dot(cx - 9 * s, headY - 5 * s, 2.2 * s)
-            dots.addPath(pencil.dot(cx + 9 * s, headY - 5 * s, 2.2 * s))
-            lines.append((dots, Palette.fixedInk, 5 * s))
+            var dots = pencil.dot(cx - 9 * s, headY - 5 * s, 2.6 * s)
+            dots.addPath(pencil.dot(cx + 9 * s, headY - 5 * s, 2.6 * s))
+            lines.append((dots, Palette.fixedInk, 3.2 * s))
         case .happy:
             // Closed in a smile: two little arches.
-            var arches = pencil.line([(cx - 15 * s, headY - 1 * s), (cx - 9 * s, headY - 9 * s), (cx - 3 * s, headY - 1 * s)], wobble: 0.8)
-            arches.addPath(pencil.line([(cx + 3 * s, headY - 1 * s), (cx + 9 * s, headY - 9 * s), (cx + 15 * s, headY - 1 * s)], wobble: 0.8))
-            lines.append((arches, Palette.fixedInk, 4.6 * s))
+            var arches = pencil.line([(cx - 14 * s, headY - 2 * s), (cx - 12 * s, headY - 6.5 * s), (cx - 9 * s, headY - 8 * s), (cx - 6 * s, headY - 6.5 * s), (cx - 4 * s, headY - 2 * s)], wobble: 0.4)
+            arches.addPath(pencil.line([(cx + 4 * s, headY - 2 * s), (cx + 6 * s, headY - 6.5 * s), (cx + 9 * s, headY - 8 * s), (cx + 12 * s, headY - 6.5 * s), (cx + 14 * s, headY - 2 * s)], wobble: 0.4))
+            lines.append((arches, Palette.fixedInk, 2.6 * s))
         }
         // Her clip: four red lobes and a yellow middle, up on one side.
         var clip = Path()
@@ -318,9 +320,9 @@ extension HandSketch {
             sketch.fills.append((pencil.scribble(26, 74, 7, 5, rows: 3), CardTheme.pink, 4))
             sketch.lines.append((pencil.loop(46, 70, 21, 19), CardTheme.brown, 5.5))
             sketch.lines.append((pencil.loop(42, 82, 12, 5.5), CardTheme.blue, 3))
-            var eyes = pencil.dot(38, 66, 1.9)
-            eyes.addPath(pencil.dot(54, 66, 1.9))
-            sketch.lines.append((eyes, Palette.fixedInk, 4))
+            var eyes = pencil.dot(38, 66, 2.4)
+            eyes.addPath(pencil.dot(54, 66, 2.4))
+            sketch.lines.append((eyes, Palette.fixedInk, 3))
             var clip = Path()
             for lobe in 0..<4 {
                 let angle = Double(lobe) / 4 * 2 * .pi + .pi / 4
