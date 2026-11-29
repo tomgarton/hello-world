@@ -347,6 +347,8 @@ struct PuggleHeader: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.puggleNight) private var night
     @State private var nod: CGFloat = 0
+    /// Counts saves: each one sets off a few sparkles round her.
+    @State private var sparkles = 0
     @State private var appeared = false
     @Environment(\.splashing) private var splashing
     @Environment(\.scenePhase) private var scenePhase
@@ -459,6 +461,7 @@ struct PuggleHeader: View {
         .onChange(of: store.lastSaved?.id) { _, id in
             guard id != nil, !reduceMotion else { return }
             controller.setEnergy(night ? 0.5 : 1)
+            sparkles += 1
             let events = store.lastSaved?.events ?? []
             if events.contains(where: { $0.kind == .milestone }) {
                 controller.celebrate()
@@ -564,7 +567,7 @@ struct PuggleHeader: View {
                           holding: $holding, justWalked: $justWalked, shadowNight: room == nil && isNight,
                           outfit: room?.outfit ?? weather.outfit(night: isNight),
                           warmLight: room.map { dim ? $0.lamp : nil } ?? PuggleScene.lamp(for: .today, night: isNight),
-                          lift: lift, tilt: tilt, nod: nod, drop: drop, lying: room == .bedroom && bed == .asleep ? Self.lying : 0,
+                          lift: lift, tilt: tilt, nod: nod, sparkles: sparkles, drop: drop, lying: room == .bedroom && bed == .asleep ? Self.lying : 0,
                           onTap: tapped, onPutDown: { walkedTo = $0; land() })
                 // At a bare tea table she sits on her chair, her knees and feet showing under it.
                 .environment(\.seat, room == .dining && TeaTable.current == .bare && !holding ? "sitting" : "standing")
@@ -929,6 +932,8 @@ private struct CarriedPuggle: View {
     let lift: CGFloat
     let tilt: Double
     let nod: CGFloat
+    /// Goes up by one at each save.
+    var sparkles = 0
     /// How far down from standing: behind the tea table, or in bed.
     var drop: CGFloat = 0
     /// Asleep in bed, her head laid over on the pillow by this many degrees and her body under the quilt.
@@ -972,6 +977,13 @@ private struct CarriedPuggle: View {
             // Not dimmed while pressed: she is held for as long as she is carried, and stays herself.
             .buttonStyle(Undimmed())
             .simultaneousGesture(carrying)
+            // A few sparkles round her head as she answers a save. Fewer and fainter at night or with a child
+            // asleep. Outside the button, so the quilt's mask never clips them.
+            .overlay(alignment: .top) {
+                ParticleBurst(kind: .sparkle, trigger: sparkles, quiet: quiet || shadowNight, delay: 0.12)
+                    .frame(width: 260, height: 220)
+                    .offset(y: -70 + drop)
+            }
         }
         .offset(x: x)
         .accessibilityElement(children: .combine)

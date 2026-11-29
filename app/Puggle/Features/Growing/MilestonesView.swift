@@ -110,6 +110,9 @@ private struct Hooray: View {
                     .opacity(burst ? 1 : 0)
                     .accessibilityHidden(true)
             }
+            // Confetti goes up from behind her as she lets go, and falls past the words.
+            ParticleBurst(kind: .confetti, trigger: burst, from: UnitPoint(x: 0.5, y: 0.52))
+                .ignoresSafeArea()
             VStack(spacing: 10) {
                 PuggleStanding(height: 170)
                     .scaleEffect(burst ? 1 : (wound ? 0.72 : 0.85), anchor: .bottom)
