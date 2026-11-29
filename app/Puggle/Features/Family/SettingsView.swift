@@ -216,6 +216,7 @@ struct SettingsView: View {
     }
 
     @State private var readingBook = false
+    @AppStorage("slidingTabBar") private var slidingTabBar = false
 
     @ViewBuilder private var testSection: some View {
         if TesterDetail.on {
@@ -231,6 +232,10 @@ struct SettingsView: View {
                     named("Board book", "One Boot, as a rough storyboard. Turn the pages and lift the flaps.")
                 }
                 .fullScreenCover(isPresented: $readingBook) { BoardBookView(book: .oneBoot) }
+                // A trial of Puggle's own bar at the bottom (Tom, 28 November 2026).
+                Toggle(isOn: $slidingTabBar) {
+                    named("Sliding bar", "A trial. Rest a finger on the bar at the bottom and slide to change page.")
+                }
                 #if DEBUG
                 NavigationLink("Developer") { DeveloperView() }
                 #endif

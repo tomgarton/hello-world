@@ -358,15 +358,15 @@ struct RootView: View {
             .onAppear { inFirstRun = true }
         } else {
             TabView(selection: $tab) {
-                TodayView().modifier(PageFade(showing: tab == 0)).modifier(OwnBar(on: Self.slidingBar))
+                TodayView().modifier(PageFade(showing: tab == 0)).modifier(OwnBar(on: slidingBar))
                     .tabItem { Label("Today", systemImage: "house") }.tag(0)
-                HistoryView().modifier(PageFade(showing: tab == 1)).modifier(OwnBar(on: Self.slidingBar))
+                HistoryView().modifier(PageFade(showing: tab == 1)).modifier(OwnBar(on: slidingBar))
                     .tabItem { Label("History", systemImage: "calendar") }.tag(1)
                 if !justLog {
-                    InsightsView().modifier(PageFade(showing: tab == 2)).modifier(OwnBar(on: Self.slidingBar))
+                    InsightsView().modifier(PageFade(showing: tab == 2)).modifier(OwnBar(on: slidingBar))
                         .tabItem { Label("Insights", systemImage: "chart.bar") }.tag(2)
                 }
-                FamilyView().modifier(PageFade(showing: tab == 3)).modifier(OwnBar(on: Self.slidingBar))
+                FamilyView().modifier(PageFade(showing: tab == 3)).modifier(OwnBar(on: slidingBar))
                     .tabItem { Label("Family", systemImage: "person.2") }.tag(3)
             }
             .overlay {
@@ -387,7 +387,7 @@ struct RootView: View {
             }
             .animation(.easeOut(duration: 0.2), value: sliding)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if Self.slidingBar {
+                if slidingBar {
                     SlidingTabBar(items: barItems, selection: $tab, sliding: $sliding)
                 }
             }
@@ -395,7 +395,9 @@ struct RootView: View {
     }
 
     /// A trial of Puggle's own bar, where a finger can slide between pages: "-debugTabBar slide".
-    private static let slidingBar = UserDefaults.standard.string(forKey: "debugTabBar") == "slide"
+    /// It is switched on under Settings, Test builds only.
+    @AppStorage("slidingTabBar") private var slidingSetting = false
+    private var slidingBar: Bool { slidingSetting || UserDefaults.standard.string(forKey: "debugTabBar") == "slide" }
     private var barItems: [SlidingTabBar.Item] {
         [.init(id: 0, name: "Today", symbol: "house"), .init(id: 1, name: "History", symbol: "calendar"),
          .init(id: 2, name: "Insights", symbol: "chart.bar"), .init(id: 3, name: "Family", symbol: "person.2")]
