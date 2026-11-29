@@ -101,7 +101,7 @@ static float waxNoise(float2 p) {
     height = clamp((height - 0.5) * 1.7 + 0.5, 0.0, 1.0);
     // Wax lands where the pressure beats the height of the paper there. The edge is sharp: wax is hard.
     float reach = pressure * 1.12;
-    float cover = smoothstep(height - 0.05, height + 0.03, reach);
+    float cover = smoothstep(height - 0.10, height + 0.06, reach);
     // Pressed hard, the wax is thick and nearly hides the paper; lightly, it is thin and see-through.
     float thick = mix(0.8, 1.0, smoothstep(0.35, 0.85, pressure));
     // Wax itself is uneven: small pale flecks where it skipped.

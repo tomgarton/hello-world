@@ -58,8 +58,11 @@ struct WaxStroke: View {
                 state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
                 return Double(state >> 11) / Double(1 << 53)
             }
-            let strands = max(3, Int(width / 1.15))
-            let thin = width / CGFloat(strands)
+            // Two more strands than fit the width: the outermost pair lie just outside it, faint and broken, so the
+            // edge of a stroke crumbles into the paper and is never a clean line.
+            let inner = max(3, Int(width / 1.15))
+            let strands = inner + 2
+            let thin = width / CGFloat(inner)
             for run in runs() {
                 // Which way is sideways at each point.
                 let normals: [CGPoint] = run.indices.map { index in
@@ -69,20 +72,27 @@ struct WaxStroke: View {
                     return CGPoint(x: -dy / length, y: dx / length)
                 }
                 for strand in 0..<strands {
-                    let across = (CGFloat(strand) + 0.5) / CGFloat(strands) - 0.5
-                    let edge = abs(across) > 0.36
-                    // Each strand has its own weight, and drifts sideways a little as it goes.
-                    let weight = 0.55 + 0.45 * chance() + (edge ? 0.12 : 0)
-                    let drift = CGFloat(chance() - 0.5) * thin * 0.8
-                    var index = 0
-                    while index < run.count - 1 {
+                    let across = (CGFloat(strand) - 0.5) / CGFloat(inner) - 0.5
+                    let fringe = strand == 0 || strand == strands - 1
+                    let edge = abs(across) > 0.3
+                    // Each strand has its own weight. Wax builds up just inside the edge and thins to nothing beyond it.
+                    let weight = fringe ? 0.3 + 0.2 * chance() : (0.55 + 0.45 * chance() + (edge ? 0.08 : 0))
+                    // The strands do not all begin and end together, so the ends of a stroke are ragged.
+                    // Small marks, such as her eyes, keep their middle whole so they still read.
+                    let small = width < 6.5
+                    let late = Int(chance() * (fringe ? 4 : (small ? 0.9 : 2))), early = Int(chance() * (fringe ? 5 : (small ? 0.9 : 3)))
+                    var index = late
+                    let finish = run.count - 1 - early
+                    while index < finish {
                         // A stretch of a few points pressed the same, then it changes. Now and then the strand skips.
                         let stretch = 2 + Int(chance() * 5)
-                        let last = min(run.count - 1, index + stretch)
+                        let last = min(finish, index + stretch)
+                        // It wanders sideways as it goes, a different amount on each stretch.
+                        let drift = CGFloat(chance() - 0.5) * thin * (fringe ? 1.6 : 0.9)
                         let along = Double(index) / Double(max(1, run.count - 1))
                         // Firm at the start, trailing off over the last tenth.
                         let taper = min(1, 0.75 + along * 4) * min(1, max(0.35, (1 - along) * 9))
-                        let skip = chance() < (edge ? 0.2 : 0.09) + (1 - pressure) * 0.22
+                        let skip = chance() < (fringe ? 0.42 : (small ? 0.02 : (edge ? 0.16 : 0.08))) + (1 - pressure) * 0.22
                         let alpha = skip ? 0 : pressure * weight * taper * (0.8 + 0.2 * chance())
                         if alpha > 0.03 {
                             var piece = Path()
@@ -92,14 +102,14 @@ struct WaxStroke: View {
                                 if step == index { piece.move(to: point) } else { piece.addLine(to: point) }
                             }
                             context.stroke(piece, with: .color(colour.opacity(min(1, alpha))),
-                                           style: StrokeStyle(lineWidth: thin * 1.25, lineCap: .round, lineJoin: .round))
+                                           style: StrokeStyle(lineWidth: thin * (fringe ? 1.5 : 1.3), lineCap: .butt, lineJoin: .round))
                         }
                         index = last
                     }
                 }
             }
         }
-        .blur(radius: 0.35)
+        .blur(radius: 0.75)
         .colorEffect(ShaderLibrary.crayonWax(.float(tooth), .float(seed)))
         .accessibilityHidden(true)
     }
