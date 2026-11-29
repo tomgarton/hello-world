@@ -93,7 +93,7 @@ struct WaxStroke: View {
                         let drift = CGFloat(chance() - 0.5) * thin * (fringe ? 1.6 : 0.9)
                         let along = Double(index) / Double(max(1, run.count - 1))
                         // Firm at the start, trailing off over the last tenth.
-                        let taper = firm ? 1 : min(1, 0.75 + along * 4) * min(1, max(0.35, (1 - along) * 9))
+                        let taper = firm ? (0.84 + 0.16 * sin(along * 9 + seed * 2.1)) * min(1, max(0.6, (1 - along) * 12)) : min(1, 0.75 + along * 4) * min(1, max(0.35, (1 - along) * 9))
                         let skip = chance() < (fringe ? (firm ? 0.6 : 0.42) : (small ? 0.02 : (edge ? 0.16 : 0.08))) + (1 - pressure) * 0.22
                         let alpha = skip ? 0 : pressure * weight * taper * (0.8 + 0.2 * chance())
                         if alpha > 0.03 {
@@ -143,7 +143,7 @@ struct WaxHatch: View {
             let along = CGPoint(x: cos(angle), y: sin(angle)), across = CGPoint(x: -sin(angle), y: cos(angle))
             let centre = CGPoint(x: box.midX, y: box.midY)
             let reach = hypot(box.width, box.height) / 2 + 2
-            let gap: CGFloat = 3.1
+            let gap: CGFloat = 4.3
             let rows = Int(reach * 2 / gap)
             let shown = Int(Double(rows) * progress)
             for row in 0..<max(0, shown) {
@@ -163,9 +163,9 @@ struct WaxHatch: View {
                 if let from = start { spans.append((from, reach)) }
                 for span in spans {
                     // Short of the edge at one end, a little over at the other, differently each time.
-                    let from = span.0 + CGFloat(chance() * 3.4 - 1.4), to = span.1 + CGFloat(chance() * 3.4 - 2)
+                    let from = span.0 + CGFloat(chance() * 5 - 1.6), to = span.1 + CGFloat(chance() * 5 - 3.2)
                     guard to - from > 1.5 else { continue }
-                    let weight = 0.25 + 0.14 * chance()
+                    let weight = 0.4 + 0.22 * chance()
                     for strand in 0..<1 {
                         let side = CGFloat(strand) * 0
                         var piece = Path()
@@ -177,12 +177,12 @@ struct WaxHatch: View {
                         piece.move(to: a)
                         piece.addQuadCurve(to: b, control: CGPoint(x: (a.x + b.x) / 2 + across.x * bow, y: (a.y + b.y) / 2 + across.y * bow))
                         context.stroke(piece, with: .color(colour.opacity(weight * (0.8 + 0.3 * chance()))),
-                                       style: StrokeStyle(lineWidth: 2.3, lineCap: .butt))
+                                       style: StrokeStyle(lineWidth: 2.9, lineCap: .round))
                     }
                 }
             }
         }
-        .blur(radius: 0.7)
+        .blur(radius: 0.45)
         .colorEffect(ShaderLibrary.crayonWax(.float(tooth), .float(seed)))
         .accessibilityHidden(true)
     }
@@ -214,71 +214,126 @@ struct CrayonCompareMock: View {
 
 // MARK: Puggle in the drawings
 
+extension Pencil {
+    /// Her head: round, but left open along the bottom where the bill sits, so no line crosses the bill.
+    /// (A line there would read as a mouth, and she has none.)
+    mutating func openHead(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
+        let from = 2.36, to = 2 * Double.pi + 0.78
+        let steps = 16
+        let points = (0...steps).map { step -> CGPoint in
+            let angle = from + (to - from) * Double(step) / Double(steps)
+            return point(cx + CGFloat(cos(angle)) * rx, cy + CGFloat(sin(angle)) * ry, min(1.6, rx * 0.06))
+        }
+        return Pencil.smooth(points)
+    }
+}
+
+/// The book's own box of eight crayons: brighter than the stamp cards' colours, as wax crayons are.
+enum Crayon {
+    static let red = Color(light: 0xE8362A, dark: 0xFF8D76, night: 0xE07E6A)
+    static let blue = Color(light: 0x1F63D6, dark: 0x8DBBFF, night: 0x7DA6E3)
+    static let green = Color(light: 0x1FA256, dark: 0x7FE39C, night: 0x70C98A)
+    static let yellow = Color(light: 0xF7B500, dark: 0xFFD666, night: 0xE3BE5B)
+    static let pink = Color(light: 0xF2688C, dark: 0xFFA3C2, night: 0xE391AD)
+    static let brown = Color(light: 0x8E4F28, dark: 0xD9A27A, night: 0xBF8E6B)
+    /// Her bill.
+    static let slate = Color(light: 0x5F7C99, dark: 0xA9C0D6, night: 0x93A8BC)
+    static let orange = Color(light: 0xF27A1A, dark: 0xFFB070, night: 0xE39C63)
+}
+
 extension HandSketch {
     enum Eyes { case open, happy }
     enum Arms { case down, up, out }
 
-    /// Puggle as she is drawn in crayon: round head, wide flat bill, flower clip, triangle dress, stick legs and a
-    /// tail. No mouth, ever: she is happy with her eyes. `top` is the top of her head; she is about 92 tall at scale 1.
+    /// Puggle as she is drawn in crayon, checked against her model sheet (PuggleStill): a head wider than it is tall
+    /// and about half her height, a slate bill two thirds the width of her head sitting on its bottom edge, eyes wide
+    /// apart just above the bill, a curl of hair, her red clip, a blue dress with a pocket, sleeves ending in round
+    /// brown hands, and a fat tail. No mouth, ever: she is happy with her eyes. `top` is the top of her head; she is
+    /// about 92 tall at scale 1.
     mutating func puggle(_ pencil: inout Pencil, _ cx: CGFloat, _ top: CGFloat, _ s: CGFloat = 1,
                          eyes: Eyes = .open, arms: Arms = .down, legsApart: Bool = false) {
-        let headY = top + 23 * s
+        let headY = top + 25 * s
         // Coloured in first, lightly: her brown head (leaving the bill), her bill and her dress.
-        let bill = Path(ellipseIn: CGRect(x: cx - 14 * s, y: headY + 6.5 * s, width: 28 * s, height: 13 * s))
-        var face = Path(ellipseIn: CGRect(x: cx - 24 * s, y: headY - 22 * s, width: 48 * s, height: 44 * s))
+        let bill = Path(ellipseIn: CGRect(x: cx - 20 * s, y: headY + 10 * s, width: 40 * s, height: 16 * s))
+        var face = Path(ellipseIn: CGRect(x: cx - 30 * s, y: headY - 25 * s, width: 60 * s, height: 50 * s))
         face.addPath(bill)
-        hatches.append((face, CardTheme.brown))
-        hatches.append((bill, CardTheme.blue))
+        hatches.append((face, Crayon.brown))
+        hatches.append((bill, Crayon.slate))
         var dress = Path()
-        dress.addLines([CGPoint(x: cx - 9 * s, y: top + 47 * s), CGPoint(x: cx + 9 * s, y: top + 47 * s),
-                        CGPoint(x: cx + 19 * s, y: top + 79 * s), CGPoint(x: cx - 19 * s, y: top + 79 * s)])
+        dress.addLines([CGPoint(x: cx - 11 * s, y: top + 49 * s), CGPoint(x: cx + 11 * s, y: top + 49 * s),
+                        CGPoint(x: cx + 21 * s, y: top + 82 * s), CGPoint(x: cx - 21 * s, y: top + 82 * s)])
         dress.closeSubpath()
-        hatches.append((dress, CardTheme.blue))
-        fills.append((pencil.scribble(cx - 22 * s, headY + 2 * s, 6 * s, 5 * s, rows: 3), CardTheme.pink, 3.5 * s))
-        fills.append((pencil.scribble(cx + 16 * s, headY + 2 * s, 6 * s, 5 * s, rows: 3), CardTheme.pink, 3.5 * s))
-        // Tail, legs and arms go on before the dress, so the dress sits over them.
-        lines.append((pencil.line([(cx + 15 * s, top + 74 * s), (cx + 29 * s, top + 67 * s), (cx + 36 * s, top + 75 * s)], wobble: 1.4),
-                      CardTheme.brown, 5 * s))
+        hatches.append((dress, Crayon.blue))
+        fills.append((pencil.scribble(cx - 26 * s, headY + 8 * s, 6 * s, 5 * s, rows: 3), Crayon.pink, 3.5 * s))
+        fills.append((pencil.scribble(cx + 20 * s, headY + 8 * s, 6 * s, 5 * s, rows: 3), Crayon.pink, 3.5 * s))
+        // Tail and legs go on before the dress, so the dress sits over them.
+        lines.append((pencil.loop(cx + 28 * s, top + 75 * s, 10 * s, 5.5 * s), Crayon.brown, 4.5 * s))
         let spread: CGFloat = legsApart ? 7 * s : 0
-        lines.append((pencil.line([(cx - 7 * s, top + 79 * s), (cx - 8 * s - spread, top + 91 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
-        lines.append((pencil.line([(cx + 7 * s, top + 79 * s), (cx + 8 * s + spread, top + 91 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+        lines.append((pencil.line([(cx - 8 * s, top + 82 * s), (cx - 9 * s - spread, top + 92 * s)], wobble: 1.0), Crayon.brown, 5 * s))
+        lines.append((pencil.line([(cx + 8 * s, top + 82 * s), (cx + 9 * s + spread, top + 92 * s)], wobble: 1.0), Crayon.brown, 5 * s))
+        lines.append((pencil.line([(cx - 11 * s, top + 49 * s), (cx + 11 * s, top + 49 * s), (cx + 21 * s, top + 82 * s),
+                                   (cx, top + 83 * s), (cx - 21 * s, top + 82 * s), (cx - 11 * s, top + 49 * s)], wobble: 1.2),
+                      Crayon.blue, 5 * s))
+        // Her pocket.
+        lines.append((pencil.line([(cx - 6 * s, top + 63 * s), (cx - 6 * s, top + 70 * s), (cx - 3 * s, top + 73 * s), (cx + 3 * s, top + 73 * s),
+                                   (cx + 6 * s, top + 70 * s), (cx + 6 * s, top + 63 * s)], wobble: 0.4), Crayon.blue, 1.8 * s))
+        // Sleeves, each ending in a round brown hand.
+        let hands: [(CGFloat, CGFloat)]
         switch arms {
-        case .down:
-            lines.append((pencil.line([(cx - 11 * s, top + 53 * s), (cx - 20 * s, top + 66 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
-            lines.append((pencil.line([(cx + 11 * s, top + 53 * s), (cx + 20 * s, top + 66 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
-        case .up:
-            lines.append((pencil.line([(cx - 11 * s, top + 54 * s), (cx - 27 * s, top + 40 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
-            lines.append((pencil.line([(cx + 11 * s, top + 54 * s), (cx + 27 * s, top + 40 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
-        case .out:
-            lines.append((pencil.line([(cx - 11 * s, top + 54 * s), (cx - 30 * s, top + 52 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
-            lines.append((pencil.line([(cx + 11 * s, top + 54 * s), (cx + 30 * s, top + 50 * s)], wobble: 1.2), CardTheme.brown, 4.5 * s))
+        case .down: hands = [(-25, 68), (25, 68)]
+        case .up: hands = [(-29, 41), (29, 41)]
+        case .out: hands = [(-33, 55), (33, 53)]
         }
-        lines.append((pencil.line([(cx - 9 * s, top + 47 * s), (cx + 9 * s, top + 47 * s), (cx + 19 * s, top + 79 * s),
-                                   (cx, top + 80 * s), (cx - 19 * s, top + 79 * s), (cx - 9 * s, top + 47 * s)], wobble: 1.3),
-                      CardTheme.blue, 5 * s))
-        lines.append((pencil.loop(cx, headY, 24 * s, 22 * s), CardTheme.brown, 5.5 * s))
-        // The bill: wide and flat across the bottom of her face, drawn as an outline so it is not a mask.
-        lines.append((pencil.loop(cx, headY + 13 * s, 14 * s, 6.5 * s), CardTheme.blue, 3.4 * s))
+        for hand in hands {
+            let side: CGFloat = hand.0 < 0 ? -1 : 1
+            lines.append((pencil.line([(cx + side * 12 * s, top + 53 * s), (cx + hand.0 * 0.86 * s, top + (53 + (hand.1 - 53) * 0.86) * s)], wobble: 1.0),
+                          Crayon.blue, 5.5 * s))
+            lines.append((pencil.dot(cx + hand.0 * s, top + hand.1 * s, 2.6 * s), Crayon.brown, 4 * s))
+        }
+        lines.append((pencil.openHead(cx, headY, 30 * s, 25 * s), Crayon.brown, 5.5 * s))
+        // The curl of hair on top.
+        lines.append((pencil.line([(cx - 7 * s, top + 1 * s), (cx - 8 * s, top - 6 * s), (cx - 2 * s, top - 8 * s), (cx + 1 * s, top - 4 * s)], wobble: 0.7),
+                      Crayon.brown, 3.6 * s))
+        // The bill: wide and flat, sitting on the bottom edge of her head.
+        lines.append((pencil.loop(cx, headY + 18 * s, 20 * s, 8 * s), Crayon.slate, 3.8 * s))
         // At this size she has no nostrils, as in the small version on her model sheet: they read as eyes.
         switch eyes {
         case .open:
-            var dots = pencil.dot(cx - 9 * s, headY - 5 * s, 2.6 * s)
-            dots.addPath(pencil.dot(cx + 9 * s, headY - 5 * s, 2.6 * s))
-            lines.append((dots, Palette.fixedInk, 3.2 * s))
+            var dots = pencil.dot(cx - 13.5 * s, headY + 3 * s, 2.9 * s)
+            dots.addPath(pencil.dot(cx + 13.5 * s, headY + 3 * s, 2.9 * s))
+            lines.append((dots, Palette.fixedInk, 3.4 * s))
         case .happy:
             // Closed in a smile: two little arches.
-            var arches = pencil.line([(cx - 14 * s, headY - 2 * s), (cx - 12 * s, headY - 6.5 * s), (cx - 9 * s, headY - 8 * s), (cx - 6 * s, headY - 6.5 * s), (cx - 4 * s, headY - 2 * s)], wobble: 0.4)
-            arches.addPath(pencil.line([(cx + 4 * s, headY - 2 * s), (cx + 6 * s, headY - 6.5 * s), (cx + 9 * s, headY - 8 * s), (cx + 12 * s, headY - 6.5 * s), (cx + 14 * s, headY - 2 * s)], wobble: 0.4))
-            lines.append((arches, Palette.fixedInk, 2.6 * s))
+            var arches = pencil.line([(cx - 19 * s, headY + 5 * s), (cx - 17 * s, headY + 0.5 * s), (cx - 13.5 * s, headY - 1 * s),
+                                      (cx - 10 * s, headY + 0.5 * s), (cx - 8 * s, headY + 5 * s)], wobble: 0.4)
+            arches.addPath(pencil.line([(cx + 8 * s, headY + 5 * s), (cx + 10 * s, headY + 0.5 * s), (cx + 13.5 * s, headY - 1 * s),
+                                        (cx + 17 * s, headY + 0.5 * s), (cx + 19 * s, headY + 5 * s)], wobble: 0.4))
+            lines.append((arches, Palette.fixedInk, 2.8 * s))
         }
         // Her clip: four red lobes and a yellow middle, up on one side.
         var clip = Path()
         for lobe in 0..<4 {
             let angle = Double(lobe) / 4 * 2 * .pi + .pi / 4
-            clip.addPath(pencil.dot(cx + 17 * s + CGFloat(cos(angle)) * 5 * s, top + 4 * s + CGFloat(sin(angle)) * 5 * s, 3.2 * s))
+            clip.addPath(pencil.dot(cx + 19 * s + CGFloat(cos(angle)) * 5 * s, top + 3 * s + CGFloat(sin(angle)) * 5 * s, 3.4 * s))
         }
-        lines.append((clip, CardTheme.red, 4 * s))
-        lines.append((pencil.dot(cx + 17 * s, top + 4 * s, 1.4 * s), CardTheme.yellow, 3.5 * s))
+        lines.append((clip, Crayon.red, 4 * s))
+        lines.append((pencil.dot(cx + 19 * s, top + 3 * s, 1.5 * s), Crayon.yellow, 3.5 * s))
+    }
+
+    mutating func brightGround(_ pencil: inout Pencil, _ y: CGFloat) {
+        lines.append((pencil.line([(12, y), (56, y + 2), (104, y - 1), (148, y + 1)]), Crayon.green, 5))
+    }
+
+    mutating func brightStar(_ pencil: inout Pencil, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) {
+        fills.append((pencil.scribble(cx - r * 0.55, cy - r * 0.4, r * 1.1, r * 0.9, rows: 5), Crayon.yellow, max(5, r * 0.2)))
+        var path = Path()
+        for index in 0...10 {
+            let angle = Double(index) / 10 * 2 * .pi - .pi / 2
+            let reach: CGFloat = index.isMultiple(of: 2) ? r : r * 0.44
+            let point = pencil.point(cx + CGFloat(cos(angle)) * reach, cy + CGFloat(sin(angle)) * reach, min(1.8, r * 0.06))
+            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        lines.append((path, Crayon.red, 5))
     }
 
     /// A little four-pointed sparkle: one of her floating marks.
@@ -293,81 +348,83 @@ extension HandSketch {
         var sketch = HandSketch()
         let name = title.lowercased()
         if name.contains("smile") {
-            sketch.puggle(&pencil, 80, 6, 1.16, eyes: .happy)
+            sketch.puggle(&pencil, 80, 10, 1.14, eyes: .happy)
             sketch.sparkle(&pencil, 26, 30, 8)
             sketch.sparkle(&pencil, 138, 52, 6)
             sketch.sparkle(&pencil, 24, 82, 5)
         } else if name.contains("laugh") {
-            sketch.puggle(&pencil, 80, 8, 1.14, eyes: .happy, arms: .up)
+            sketch.puggle(&pencil, 80, 11, 1.12, eyes: .happy, arms: .up)
             var ha = pencil.line([(18, 24), (28, 33)])
             ha.addPath(pencil.line([(10, 48), (25, 49)]))
             ha.addPath(pencil.line([(142, 24), (132, 33)]))
             ha.addPath(pencil.line([(150, 48), (135, 49)]))
-            sketch.lines.append((ha, CardTheme.blue, 4))
+            sketch.lines.append((ha, Crayon.blue, 4))
         } else if name.contains("roll") {
             // On her tummy on a blanket, tail in the air, with the way round she went.
-            sketch.fills.append((pencil.scribble(24, 94, 116, 14, rows: 4), CardTheme.yellow, 8))
-            let lyingBill = Path(ellipseIn: CGRect(x: 30, y: 76.5, width: 24, height: 11))
-            var lyingFace = Path(ellipseIn: CGRect(x: 25, y: 51, width: 42, height: 38))
+            sketch.fills.append((pencil.scribble(24, 94, 116, 14, rows: 4), Crayon.yellow, 8))
+            let lyingBill = Path(ellipseIn: CGRect(x: 26, y: 78, width: 34, height: 14))
+            var lyingFace = Path(ellipseIn: CGRect(x: 18, y: 46, width: 52, height: 44))
             lyingFace.addPath(lyingBill)
-            sketch.hatches.append((lyingFace, CardTheme.brown))
-            sketch.hatches.append((lyingBill, CardTheme.blue))
-            sketch.hatches.append((Path(ellipseIn: CGRect(x: 64, y: 72, width: 56, height: 24)), CardTheme.blue))
-            sketch.lines.append((pencil.line([(118, 80), (134, 64), (143, 72)], wobble: 1.4), CardTheme.brown, 5))
-            sketch.lines.append((pencil.line([(112, 92), (128, 96)], wobble: 1.2), CardTheme.brown, 4.5))
-            sketch.lines.append((pencil.loop(92, 84, 28, 12), CardTheme.blue, 5))
-            sketch.lines.append((pencil.line([(66, 90), (60, 102)], wobble: 1.2), CardTheme.brown, 4.5))
-            sketch.fills.append((pencil.scribble(26, 74, 7, 5, rows: 3), CardTheme.pink, 4))
-            sketch.lines.append((pencil.loop(46, 70, 21, 19), CardTheme.brown, 5.5))
-            sketch.lines.append((pencil.loop(42, 82, 12, 5.5), CardTheme.blue, 3))
-            var eyes = pencil.dot(38, 66, 2.4)
-            eyes.addPath(pencil.dot(54, 66, 2.4))
-            sketch.lines.append((eyes, Palette.fixedInk, 3))
+            sketch.hatches.append((lyingFace, Crayon.brown))
+            sketch.hatches.append((lyingBill, Crayon.slate))
+            sketch.hatches.append((Path(ellipseIn: CGRect(x: 66, y: 70, width: 58, height: 26)), Crayon.blue))
+            sketch.lines.append((pencil.loop(132, 70, 10, 5.5), Crayon.brown, 4.5))
+            sketch.lines.append((pencil.line([(112, 93), (128, 98)], wobble: 1.2), Crayon.brown, 5))
+            sketch.lines.append((pencil.loop(95, 83, 29, 13), Crayon.blue, 5))
+            sketch.lines.append((pencil.line([(72, 90), (64, 100)], wobble: 1.0), Crayon.blue, 5.5))
+            sketch.lines.append((pencil.dot(62, 102, 2.6), Crayon.brown, 4))
+            sketch.fills.append((pencil.scribble(20, 76, 6, 5, rows: 3), Crayon.pink, 3.5))
+            sketch.lines.append((pencil.openHead(44, 68, 26, 22), Crayon.brown, 5.5))
+            sketch.lines.append((pencil.loop(43, 85, 17, 7), Crayon.slate, 3.8))
+            var eyes = pencil.dot(32, 71, 2.7)
+            eyes.addPath(pencil.dot(55, 71, 2.7))
+            sketch.lines.append((eyes, Palette.fixedInk, 3.2))
             var clip = Path()
             for lobe in 0..<4 {
                 let angle = Double(lobe) / 4 * 2 * .pi + .pi / 4
-                clip.addPath(pencil.dot(61 + CGFloat(cos(angle)) * 4.5, 53 + CGFloat(sin(angle)) * 4.5, 3))
+                clip.addPath(pencil.dot(61 + CGFloat(cos(angle)) * 4.6, 49 + CGFloat(sin(angle)) * 4.6, 3.2))
             }
-            sketch.lines.append((clip, CardTheme.red, 4))
-            sketch.lines.append((pencil.line([(48, 36), (74, 16), (104, 14), (128, 30)]), CardTheme.blue, 5))
-            sketch.lines.append((pencil.line([(121, 17), (130, 32), (114, 35)], wobble: 1.2), CardTheme.blue, 5))
-            sketch.ground(&pencil, 111)
+            sketch.lines.append((clip, Crayon.red, 4))
+            sketch.lines.append((pencil.dot(61, 49, 1.4), Crayon.yellow, 3.5))
+            sketch.lines.append((pencil.line([(48, 36), (74, 16), (104, 14), (128, 30)]), Crayon.blue, 5))
+            sketch.lines.append((pencil.line([(121, 17), (130, 32), (114, 35)], wobble: 1.2), Crayon.blue, 5))
+            sketch.brightGround(&pencil, 111)
         } else if name.contains("food") || name.contains("solid") {
-            sketch.fills.append((pencil.scribble(102, 86, 34, 12, rows: 4), CardTheme.yellow, 8))
-            sketch.puggle(&pencil, 54, 18, 0.98, eyes: .happy, arms: .out)
-            sketch.lines.append((pencil.line([(94, 80), (101, 104), (136, 104), (144, 80), (118, 78), (94, 80)], wobble: 1.5), CardTheme.blue, 5))
+            sketch.fills.append((pencil.scribble(102, 86, 34, 12, rows: 4), Crayon.yellow, 8))
+            sketch.puggle(&pencil, 48, 18, 0.98, eyes: .happy, arms: .down)
+            sketch.lines.append((pencil.line([(94, 80), (101, 104), (136, 104), (144, 80), (118, 78), (94, 80)], wobble: 1.5), Crayon.blue, 5))
             // Some of it went on her bill and the table.
-            var splats = pencil.dot(30, 50, 2)
+            var splats = pencil.dot(26, 62, 2)
             splats.addPath(pencil.dot(150, 108, 2.4))
             splats.addPath(pencil.dot(90, 108, 2))
-            sketch.lines.append((splats, CardTheme.yellow, 5))
-            sketch.lines.append((pencil.line([(110, 68), (106, 58), (114, 50), (110, 40)]), CardTheme.pink, 4))
-            sketch.lines.append((pencil.line([(128, 68), (124, 58), (132, 50), (128, 40)]), CardTheme.pink, 4))
+            sketch.lines.append((splats, Crayon.yellow, 5))
+            sketch.lines.append((pencil.line([(110, 68), (106, 58), (114, 50), (110, 40)]), Crayon.pink, 4))
+            sketch.lines.append((pencil.line([(128, 68), (124, 58), (132, 50), (128, 40)]), Crayon.pink, 4))
         } else if name.contains("step") || name.contains("walk") {
-            sketch.puggle(&pencil, 86, 14, 0.98, eyes: .open, arms: .out, legsApart: true)
+            sketch.puggle(&pencil, 86, 12, 1.04, eyes: .open, arms: .out, legsApart: true)
             var prints = pencil.loop(20, 100, 5, 3)
             prints.addPath(pencil.loop(38, 104, 5, 3))
-            sketch.lines.append((prints, CardTheme.pink, 3))
-            sketch.ground(&pencil, 112)
+            sketch.lines.append((prints, Crayon.pink, 3))
+            sketch.brightGround(&pencil, 112)
         } else if name.contains("word") || name.contains("talk") {
-            sketch.puggle(&pencil, 50, 24, 0.95, eyes: .open)
-            sketch.lines.append((pencil.loop(118, 34, 32, 23), CardTheme.blue, 5))
-            sketch.lines.append((pencil.line([(96, 50), (86, 60), (102, 55)], wobble: 1.2), CardTheme.blue, 5))
-            sketch.lines.append((pencil.line([(100, 28), (108, 23), (116, 32), (124, 24), (134, 30)], wobble: 1.4), CardTheme.red, 4))
-            sketch.lines.append((pencil.line([(102, 42), (112, 37), (122, 44)], wobble: 1.4), CardTheme.red, 4))
+            sketch.puggle(&pencil, 46, 26, 0.95, eyes: .open)
+            sketch.lines.append((pencil.loop(118, 34, 32, 23), Crayon.blue, 5))
+            sketch.lines.append((pencil.line([(96, 50), (86, 60), (102, 55)], wobble: 1.2), Crayon.blue, 5))
+            sketch.lines.append((pencil.line([(100, 28), (108, 23), (116, 32), (124, 24), (134, 30)], wobble: 1.4), Crayon.red, 4))
+            sketch.lines.append((pencil.line([(102, 42), (112, 37), (122, 44)], wobble: 1.4), Crayon.red, 4))
         } else if name.contains("potty") || name.contains("wee") || name.contains("poo") {
             // A potty with a high back, and Puggle beside it, pleased.
-            sketch.fills.append((pencil.scribble(98, 74, 34, 22, rows: 5), CardTheme.green, 7))
-            sketch.lines.append((pencil.line([(92, 66), (98, 102), (134, 102), (140, 66)], wobble: 1.5), CardTheme.green, 6))
-            sketch.lines.append((pencil.loop(116, 66, 25, 7), CardTheme.green, 5))
-            sketch.lines.append((pencil.line([(126, 62), (130, 42), (142, 44), (140, 66)], wobble: 1.3), CardTheme.green, 5))
-            sketch.puggle(&pencil, 46, 20, 0.92, eyes: .happy, arms: .up)
+            sketch.fills.append((pencil.scribble(98, 74, 34, 22, rows: 5), Crayon.green, 7))
+            sketch.lines.append((pencil.line([(92, 66), (98, 102), (134, 102), (140, 66)], wobble: 1.5), Crayon.green, 6))
+            sketch.lines.append((pencil.loop(116, 66, 25, 7), Crayon.green, 5))
+            sketch.lines.append((pencil.line([(126, 62), (130, 42), (142, 44), (140, 66)], wobble: 1.3), Crayon.green, 5))
+            sketch.puggle(&pencil, 44, 22, 0.9, eyes: .happy, arms: .up)
             sketch.sparkle(&pencil, 104, 34, 7)
             sketch.sparkle(&pencil, 86, 52, 5)
-            sketch.ground(&pencil, 112)
+            sketch.brightGround(&pencil, 112)
         } else {
-            sketch.puggle(&pencil, 56, 18, 0.95, eyes: .happy, arms: .up)
-            sketch.star(&pencil, 120, 44, 22)
+            sketch.puggle(&pencil, 52, 20, 0.95, eyes: .happy, arms: .up)
+            sketch.brightStar(&pencil, 120, 44, 22)
         }
         return sketch
     }
