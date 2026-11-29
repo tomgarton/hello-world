@@ -10,6 +10,7 @@ Needs Rive's command-line tool on the PATH (`rive`). The steps:
        - a two-bone tail whose outline bends (the path is skinned to the bones);
        - a blink that closes the eyes by squashing them, not by swapping the drawing;
        - an idle loop (breathing, tail sway) and three greets, all with eased curves;
+       - a walk on the spot, played while the "walking" input is on;
        - a state machine: idle, a blink layer, and three triggers: "greet-soft" (quiet, for night and repeats),
          "greet" (everyday) and "greet-bold" (a hop, for the first opening of the day and big moments).
 The rig file stays the one source. scene.rml is written afresh each time; do not edit it by hand.
@@ -155,7 +156,7 @@ def main():
 
     # Idle: two breaths long, so the small things in it do not repeat too soon. Nothing starts or stops with
     # anything else: the eyes go before the head, the flower and the flick of hair come after it.
-    idle = timeline("idle", 432, True, {
+    idle_tracks = {
         "body": {"x": [(0, 0, "io"), (150, 1.2, "io"), (330, -1.0, "io"), (432, 0, "io")],
                  "rotation": [(0, 0, "io"), (156, deg(0.6), "io"), (336, deg(-0.5), "io"), (432, 0, "io")]},
         "upper": {"scaleY": [(0, 1, "io"), (108, 1.018, "io"), (216, 1, "io"), (324, 1.018, "io"), (432, 1, "io")],
@@ -177,7 +178,7 @@ def main():
         # The tip follows the root a little late, so the tail curls as it sways.
         bone2: {"rotation": [(0, deg(-4), "io"), (22, deg(-7), "io"), (130, deg(7), "io"), (238, deg(-5), "io"),
                              (346, deg(8), "io"), (432, deg(-4), "io")]},
-    })
+    }
 
     blink = timeline("blink", 252, True, {
         eye: {"scaleY": [(0, 1, "hold"), (228, 1, "in"), (233, 0.08, "out"), (245, 1, "hold"), (252, 1, "hold")]}
@@ -387,6 +388,49 @@ def main():
     everyday["arm-right"]["opacity"] = [(f, 1 - v, e) for f, v, e in seen]
     greet = timeline("greet", 112, False, everyday)
 
+    # ---- The walk: a waddle on the spot, two steps in two thirds of a second, going round until told to stop.
+    # Every curve is one wave worked out for each second frame, so nothing holds or snaps and the loop has no
+    # seam (Rive's checker warns about keys this close together; the late-running waves do not start on a turn, so
+    # eased keys would hitch once a loop). Her weight goes over the standing foot, the other foot lifts, and the head, arms, flower, hair and tail follow a little late.
+    STEP = 40
+    walk_tracks = {}
+
+    def curve(target, prop, fn):
+        walk_tracks.setdefault(target, {})[prop] = [(f, fn(2 * math.pi * f / STEP), "lin") for f in range(0, STEP + 1, 2)]
+
+    up = lambda p: max(0.0, math.sin(p)) ** 0.8                 # 0 to 1 while the left foot is off the ground
+    drop = lambda p: 2 - 5 * (1 - math.cos(2 * p)) / 2        # hips: low as a foot lands, high as it passes
+    curve("body", "x", lambda p: 3.2 * math.sin(p))
+    curve("body", "rotation", lambda p: deg(4.6) * math.sin(p))
+    curve("upper", "y", drop)
+    curve("upper", "scaleY", lambda p: 1 + 0.02 * math.cos(2 * p - 0.9))
+    curve("upper", "scaleX", lambda p: 1 - 0.012 * math.cos(2 * p - 0.9))
+    for side, lifted in (("left", up), ("right", lambda p: up(p + math.pi))):
+        turn = 1 if side == "left" else -1
+        curve(f"leg-{side}", "y", drop)
+        curve(f"leg-{side}", "scaleY", lambda p, lifted=lifted: (28 - drop(p) - 11 * lifted(p)) / 28)
+        curve(f"leg-{side}", "rotation", lambda p, lifted=lifted, turn=turn: deg(6 * turn) * lifted(p))
+        curve(f"foot-{side}", "scaleY", lambda p, lifted=lifted: 28 / (28 - drop(p) - 11 * lifted(p)))
+        curve(f"foot-{side}", "rotation", lambda p, lifted=lifted, turn=turn: deg(15 * turn) * lifted(p))
+    curve("head", "rotation", lambda p: deg(-4.2) * math.sin(p - 0.5))
+    curve("head", "y", lambda p: 1.4 * math.cos(2 * p - 1.0))
+    for side in ("left", "right"):
+        curve(f"arm-{side}", "rotation", lambda p: deg(-14) * math.sin(p - 0.6))
+        curve(f"forearm-{side}", "rotation", lambda p: deg(-11) * math.sin(p - 1.3))
+    curve("dress", "scaleX", lambda p: 1 + 0.025 * math.cos(2 * p - 1.4))
+    curve("clip", "rotation", lambda p: deg(8) * math.cos(2 * p - 1.3))
+    curve("lick", "rotation", lambda p: deg(12) * math.cos(2 * p - 1.8))
+    curve(bone1, "rotation", lambda p: deg(14) * math.sin(p - 0.9))
+    curve(bone2, "rotation", lambda p: deg(24) * math.sin(p - 1.6))
+    walk = timeline("walk", STEP, True, walk_tracks)
+
+    # The idle names every part the walk moves, at rest, so she is left tidy whenever the walk stops.
+    for target, properties in walk_tracks.items():
+        for prop in properties:
+            if prop not in idle_tracks.setdefault(target, {}):
+                idle_tracks[target][prop] = [(0, 1 if prop in ("scaleX", "scaleY") else 0, "hold")]
+    idle = timeline("idle", 432, True, idle_tracks)
+
     # ---- The state machine. Three greets, each on its own trigger. The app picks one for the moment; a tap in
     # the preview window fires "greet", or the one named in PUGGLE_TAP when making a film.
     machine = ET.SubElement(artboard, "StateMachine", name="Mood", id=ids.new())
@@ -410,9 +454,24 @@ def main():
         back = ET.SubElement(playing, "StateTransition", stateToId=idle_state, duration="380", interpolationType="cubic",
                              enableExitTime="true", exitTimeIsPercetange="true", exitTime="100")
         ease(back)
+    # She walks while "walking" is on.
+    walking = ET.SubElement(machine, "StateMachineBool", name="walking", id=ids.new())
+    walk_state = ids.new()
+    going = ET.SubElement(resting, "StateTransition", stateToId=walk_state, duration="220", interpolationType="cubic")
+    ET.SubElement(going, "TransitionBoolCondition", inputId=walking.get("id"), opValue="equal")
+    ease(going)
+    stepping = ET.SubElement(body_layer, "AnimationState", animationId=walk.get("id"), id=walk_state)
+    back = ET.SubElement(stepping, "StateTransition", stateToId=idle_state, duration="300", interpolationType="cubic")
+    ET.SubElement(back, "TransitionBoolCondition", inputId=walking.get("id"), opValue="notEqual")
+    ease(back)
+
     listener = ET.SubElement(machine, "StateMachineListenerSingle", targetId=hit.get("id"),
                              listenerTypeValue="click", name="tap")
-    ET.SubElement(listener, "ListenerTriggerChange", inputId=triggers[os.environ.get("PUGGLE_TAP", "greet")].get("id"))
+    tap = os.environ.get("PUGGLE_TAP", "greet")
+    if tap == "walk":
+        ET.SubElement(listener, "ListenerBoolChange", inputId=walking.get("id"), value="1")
+    else:
+        ET.SubElement(listener, "ListenerTriggerChange", inputId=triggers[tap].get("id"))
 
     blink_layer = ET.SubElement(machine, "StateMachineLayer", name="blink", id=ids.new())
     blink_state = ids.new()
