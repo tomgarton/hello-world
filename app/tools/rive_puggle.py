@@ -9,11 +9,13 @@ Needs Rive's command-line tool on the PATH (`rive`). The steps:
   3. This script adds what the code rig cannot do, and the movement:
        - a two-bone tail whose outline bends (the path is skinned to the bones);
        - a blink that closes the eyes by squashing them, not by swapping the drawing;
-       - an idle loop (breathing, tail sway) and a greet, both with eased curves;
-       - a state machine: idle, greet on the "greet" trigger (a tap anywhere fires it), a blink layer.
+       - an idle loop (breathing, tail sway) and three greets, all with eased curves;
+       - a state machine: idle, a blink layer, and three triggers: "greet-soft" (quiet, for night and repeats),
+         "greet" (everyday) and "greet-bold" (a hop, for the first opening of the day and big moments).
 The rig file stays the one source. scene.rml is written afresh each time; do not edit it by hand.
 """
 import math
+import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -322,37 +324,95 @@ def main():
         bold[part + "-front"] = dict(bold[part])
     bold["arm-right-front"]["opacity"] = seen
     bold["arm-right"]["opacity"] = [(f, 1 - v, e) for f, v, e in seen]
-    greet = timeline("greet", 150, False, bold)
+    bold_greet = timeline("greet-bold", 150, False, bold)
 
-    # ---- The state machine.
+    # ---- The everyday greet, between the two: no hop. She rises onto her toes, waves twice beside her cheek
+    # and wags her tail. This is the one a plain "greet" plays.
+    upper_y, leg, foot = planted([(0, 0, "io"), (7, 3, "out"), (17, -5, "io"), (28, 0, "io"), (45, 0, "out"), (49, -2, "in"),
+                                  (54, 0, "hold"), (63, 0, "out"), (67, -2, "in"), (72, 0, "hold")])
+    mid1, mid2 = [(0, 0, "hold"), (8, 0, "io")], [(0, 0, "hold"), (11, 0, "io")]
+    for beat, size in enumerate([1, 1, 1, 1, 1, 1, 0.8, 0.6, 0.35, 0.15]):
+        side = 1 if beat % 2 == 0 else -1
+        mid1.append((16 + beat * 8, deg(-10 * min(1, (beat + 1) / 2) * size + 12 * side * size), "io"))
+        mid2.append((19 + beat * 8, deg(24 * side * size), "io"))
+    mid1.append((100, 0, "hold"))
+    mid2.append((104, 0, "hold"))
+    raised = lambda turn: {"opacity": [(0, 0, "hold"), (6, 0, "out"), (11, 1, "hold"), (76, 1, "in"), (88, 0, "hold")],
+                           "y": [(0, 0, "hold"), (6, 0, "out"), (15, -6.2, "io"), (23, -5, "hold")],
+                           "rotation": [(0, 0, "hold"), (6, 0, "out"), (15, deg(turn * 1.3), "io"), (23, deg(turn), "hold")]}
+    shut = [(0, 1, "hold"), (18, 1, "lin"), (22, 0, "hold"), (76, 0, "lin"), (81, 1, "hold")]
+    glad = [(0, 1, "hold"), (18, 1, "back"), (30, 1.17, "hold"), (76, 1.17, "io"), (90, 1, "hold")]
+    wave = [(40, -70, -5), (49, -80, -50), (58, -70, -5), (67, -78, -44)]
+    reach = [(0, 1, "hold"), (10, 1, "io"), (22, 1.18, "hold"), (70, 1.18, "io"), (90, 1, "hold")]
+    everyday = {
+        "body": {"rotation": [(0, 0, "hold"), (8, 0, "io"), (22, deg(2.5), "io"), (40, deg(0.8), "io"), (49, deg(3), "io"),
+                              (58, deg(0.8), "io"), (67, deg(2.8), "io"), (86, deg(-0.6), "io"), (98, 0, "hold")]},
+        "upper": {"y": upper_y["y"],
+                  "scaleY": [(0, 1, "io"), (7, 0.95, "out"), (17, 1.045, "io"), (27, 0.99, "io"), (36, 1, "hold")],
+                  "scaleX": [(0, 1, "io"), (7, 1.035, "out"), (17, 0.975, "io"), (27, 1.006, "io"), (36, 1, "hold")]},
+        "leg-right": leg, "leg-left": leg, "foot-right": foot, "foot-left": foot,
+        "head": {"rotation": [(0, 0, "hold"), (2, 0, "io"), (8, deg(3), "io"), (21, deg(-8.5), "io"), (30, deg(-6), "io"),
+                              (43, deg(-5), "io"), (52, deg(-8), "io"), (61, deg(-5), "io"), (70, deg(-7.5), "io"),
+                              (90, deg(1.5), "io"), (102, 0, "hold")]},
+        "arm-right": {"rotation": [(0, 0, "hold"), (3, 0, "io"), (9, deg(12), "out"), (21, deg(-86), "io"), (30, deg(-72), "io")]
+                      + [(f, deg(a), "io") for f, a, _ in wave] + [(92, deg(6), "io"), (104, 0, "hold")],
+                      "scaleX": reach, "scaleY": reach},
+        "forearm-right": {"rotation": [(0, 0, "hold"), (6, 0, "io"), (12, deg(12), "out"), (25, deg(-54), "io"),
+                                       (34, deg(-16), "io")]
+                          + [(f + 4, deg(a), "io") for f, _, a in wave] + [(96, deg(8), "io"), (108, 0, "hold")]},
+        "arm-left": {"rotation": [(0, 0, "hold"), (4, 0, "io"), (10, deg(-6), "out"), (22, deg(16), "io"), (34, deg(7), "io"),
+                                  (72, deg(7), "io"), (90, deg(-2), "io"), (100, 0, "hold")]},
+        "clip": {"rotation": [(0, 0, "hold"), (8, 0, "out"), (16, deg(-10), "io"), (27, deg(12), "io"), (36, deg(-6), "io"),
+                              (45, deg(3), "io"), (54, 0, "hold"), (76, 0, "io"), (92, deg(-6), "io"), (102, deg(3), "io"),
+                              (110, 0, "hold")]},
+        "lick": {"rotation": [(0, 0, "hold"), (9, 0, "out"), (18, deg(-14), "io"), (30, deg(15), "io"), (40, deg(-8), "io"),
+                              (49, deg(4), "io"), (58, 0, "hold"), (77, 0, "io"), (94, deg(-8), "io"), (104, deg(3), "io"),
+                              (110, 0, "hold")]},
+        "brow-left": raised(-7),
+        "brow-right": raised(7),
+        "eye-left": {"opacity": shut},
+        "eye-right": {"opacity": shut},
+        "eyes-happy": {"opacity": [(f, 1 - v, e) for f, v, e in shut],
+                       "scaleY": [(0, 0.5, "hold"), (18, 0.5, "back"), (28, 1, "hold")]},
+        "blush": {"scaleX": glad, "scaleY": glad},
+        "bill": {"scaleX": [(f, 1 + (v - 1) * 0.3, e) for f, v, e in glad],
+                 "scaleY": [(f, 1 + (v - 1) * 0.25, e) for f, v, e in glad]},
+        bone1: {"rotation": mid1},
+        bone2: {"rotation": mid2},
+    }
+    seen = [(0, 0, "hold"), (14, 1, "hold"), (84, 0, "hold")]
+    for part in ("arm-right", "forearm-right"):
+        everyday[part + "-front"] = dict(everyday[part])
+    everyday["arm-right-front"]["opacity"] = seen
+    everyday["arm-right"]["opacity"] = [(f, 1 - v, e) for f, v, e in seen]
+    greet = timeline("greet", 112, False, everyday)
+
+    # ---- The state machine. Three greets, each on its own trigger. The app picks one for the moment; a tap in
+    # the preview window fires "greet", or the one named in PUGGLE_TAP when making a film.
     machine = ET.SubElement(artboard, "StateMachine", name="Mood", id=ids.new())
-    trigger = ET.SubElement(machine, "StateMachineTrigger", name="greet", id=ids.new())
-    listener = ET.SubElement(machine, "StateMachineListenerSingle", targetId=hit.get("id"),
-                             listenerTypeValue="click", name="tap")
-    ET.SubElement(listener, "ListenerTriggerChange", inputId=trigger.get("id"))
-
     body_layer = ET.SubElement(machine, "StateMachineLayer", name="body", id=ids.new())
-    idle_state, greet_state = ids.new(), ids.new()
+    idle_state = ids.new()
     entry = ET.SubElement(body_layer, "EntryState")
     ET.SubElement(entry, "StateTransition", stateToId=idle_state)
     resting = ET.SubElement(body_layer, "AnimationState", animationId=idle.get("id"), id=idle_state)
-    to_greet = ET.SubElement(resting, "StateTransition", stateToId=greet_state, duration="180", interpolationType="cubic")
-    ET.SubElement(to_greet, "TransitionTriggerCondition", inputId=trigger.get("id"))
-    ET.SubElement(to_greet, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
-    greeting = ET.SubElement(body_layer, "AnimationState", animationId=greet.get("id"), id=greet_state)
-    to_idle = ET.SubElement(greeting, "StateTransition", stateToId=idle_state, duration="380", interpolationType="cubic",
-                            enableExitTime="true", exitTimeIsPercetange="true", exitTime="100")
-    ET.SubElement(to_idle, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
-    # The quiet greet stays playable: the "greet-soft" trigger.
-    soft_trigger = ET.SubElement(machine, "StateMachineTrigger", name="greet-soft", id=ids.new())
-    soft_state = ids.new()
-    to_soft = ET.SubElement(resting, "StateTransition", stateToId=soft_state, duration="180", interpolationType="cubic")
-    ET.SubElement(to_soft, "TransitionTriggerCondition", inputId=soft_trigger.get("id"))
-    ET.SubElement(to_soft, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
-    quiet = ET.SubElement(body_layer, "AnimationState", animationId=soft.get("id"), id=soft_state)
-    from_soft = ET.SubElement(quiet, "StateTransition", stateToId=idle_state, duration="380", interpolationType="cubic",
-                              enableExitTime="true", exitTimeIsPercetange="true", exitTime="100")
-    ET.SubElement(from_soft, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
+
+    def ease(transition):
+        ET.SubElement(transition, "CubicEaseInterpolator", x1="0.42", y1="0", x2="0.58", y2="1")
+
+    triggers = {}
+    for name, animation in (("greet", greet), ("greet-soft", soft), ("greet-bold", bold_greet)):
+        triggers[name] = ET.SubElement(machine, "StateMachineTrigger", name=name, id=ids.new())
+        state = ids.new()
+        going = ET.SubElement(resting, "StateTransition", stateToId=state, duration="180", interpolationType="cubic")
+        ET.SubElement(going, "TransitionTriggerCondition", inputId=triggers[name].get("id"))
+        ease(going)
+        playing = ET.SubElement(body_layer, "AnimationState", animationId=animation.get("id"), id=state)
+        back = ET.SubElement(playing, "StateTransition", stateToId=idle_state, duration="380", interpolationType="cubic",
+                             enableExitTime="true", exitTimeIsPercetange="true", exitTime="100")
+        ease(back)
+    listener = ET.SubElement(machine, "StateMachineListenerSingle", targetId=hit.get("id"),
+                             listenerTypeValue="click", name="tap")
+    ET.SubElement(listener, "ListenerTriggerChange", inputId=triggers[os.environ.get("PUGGLE_TAP", "greet")].get("id"))
 
     blink_layer = ET.SubElement(machine, "StateMachineLayer", name="blink", id=ids.new())
     blink_state = ids.new()
