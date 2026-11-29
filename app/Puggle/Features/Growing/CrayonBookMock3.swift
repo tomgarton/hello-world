@@ -138,47 +138,67 @@ struct WaxHatch: View {
             }
             let box = region.boundingRect
             guard box.width > 1, box.height > 1 else { return }
-            // Up and to the right, as a right hand colours.
-            let angle = -1.02 + (chance() - 0.5) * 0.12
-            let along = CGPoint(x: cos(angle), y: sin(angle)), across = CGPoint(x: -sin(angle), y: cos(angle))
+            // Mostly up and to the right, as a right hand colours, but never evenly. The hand works in a few patches
+            // and shifts its angle for each; it goes back and forth without lifting, so strokes join at their ends;
+            // the gaps between them vary; some are pressed hard and some hardly at all; and it goes back over a bit.
+            let base = -1.02 + (chance() - 0.5) * 0.3
             let centre = CGPoint(x: box.midX, y: box.midY)
             let reach = hypot(box.width, box.height) / 2 + 2
-            let gap: CGFloat = 4.3
-            let rows = Int(reach * 2 / gap)
-            let shown = Int(Double(rows) * progress)
+            let patches = 2 + Int(chance() * 2)
+            let turns = (0..<patches).map { _ in (chance() - 0.5) * 0.7 }
+            let across = CGPoint(x: -sin(base), y: cos(base))
+            // Where each stroke sits across the shape: uneven steps.
+            var offsets: [CGFloat] = []
+            var offset = -reach
+            while offset < reach {
+                offsets.append(offset)
+                offset += CGFloat(2.0 + chance() * 3.2)
+                // Now and then the hand goes back over where it has just been.
+                if chance() < 0.14 { offset -= CGFloat(1.5 + chance() * 2) }
+            }
+            let shown = Int(Double(offsets.count) * progress)
+            var previous: CGPoint?
             for row in 0..<max(0, shown) {
-                let offset = -reach + CGFloat(row) * gap + CGFloat(chance() - 0.5) * 1.1
-                let tilt = CGFloat(chance() - 0.5) * 0.06
-                // Walk along the row and find where it is inside the shape.
+                let part = Double(row) / Double(max(1, offsets.count))
+                let angle = base + turns[min(patches - 1, Int(part * Double(patches)))] + (chance() - 0.5) * 0.16
+                let along = CGPoint(x: cos(angle), y: sin(angle))
+                let origin = CGPoint(x: centre.x + across.x * offsets[row], y: centre.y + across.y * offsets[row])
+                // Walk along the stroke's own direction and find where it is inside the shape.
                 var start: CGFloat?
                 var spans: [(CGFloat, CGFloat)] = []
                 var t = -reach
                 while t <= reach {
-                    let point = CGPoint(x: centre.x + across.x * offset + along.x * t, y: centre.y + across.y * offset + along.y * t)
+                    let point = CGPoint(x: origin.x + along.x * t, y: origin.y + along.y * t)
                     let inside = region.contains(point, eoFill: true)
                     if inside, start == nil { start = t }
                     if !inside, let from = start { spans.append((from, t)); start = nil }
                     t += 1.2
                 }
                 if let from = start { spans.append((from, reach)) }
+                if spans.isEmpty { previous = nil }
                 for span in spans {
-                    // Short of the edge at one end, a little over at the other, differently each time.
-                    let from = span.0 + CGFloat(chance() * 5 - 1.6), to = span.1 + CGFloat(chance() * 5 - 3.2)
+                    // Short of the edge at one end, over it at the other; sometimes it gives up halfway.
+                    var from = span.0 + CGFloat(chance() * 6 - 2), to = span.1 + CGFloat(chance() * 6 - 3.6)
+                    if chance() < 0.12 { to = from + (to - from) * CGFloat(0.45 + chance() * 0.3) }
                     guard to - from > 1.5 else { continue }
-                    let weight = 0.4 + 0.22 * chance()
-                    for strand in 0..<1 {
-                        let side = CGFloat(strand) * 0
-                        var piece = Path()
-                        let bow = CGFloat(chance() - 0.5) * 1.6
-                        let a = CGPoint(x: centre.x + across.x * (offset + side) + along.x * from,
-                                        y: centre.y + across.y * (offset + side) + along.y * from)
-                        let b = CGPoint(x: centre.x + across.x * (offset + side + tilt * (to - from)) + along.x * to,
-                                        y: centre.y + across.y * (offset + side + tilt * (to - from)) + along.y * to)
+                    // Back and forth: every other stroke runs the other way.
+                    if !row.isMultiple(of: 2) { swap(&from, &to) }
+                    let weight = 0.26 + 0.2 * chance() * chance() + 0.12 * chance()
+                    let bow = CGFloat(chance() - 0.5) * 3.2
+                    let a = CGPoint(x: origin.x + along.x * from, y: origin.y + along.y * from)
+                    let b = CGPoint(x: origin.x + along.x * to, y: origin.y + along.y * to)
+                    var piece = Path()
+                    // Joined to the one before, where the hand did not lift.
+                    if let last = previous, hypot(last.x - a.x, last.y - a.y) < 9, chance() < 0.6 {
+                        piece.move(to: last)
+                        piece.addLine(to: a)
+                    } else {
                         piece.move(to: a)
-                        piece.addQuadCurve(to: b, control: CGPoint(x: (a.x + b.x) / 2 + across.x * bow, y: (a.y + b.y) / 2 + across.y * bow))
-                        context.stroke(piece, with: .color(colour.opacity(weight * (0.8 + 0.3 * chance()))),
-                                       style: StrokeStyle(lineWidth: 2.9, lineCap: .round))
                     }
+                    piece.addQuadCurve(to: b, control: CGPoint(x: (a.x + b.x) / 2 - along.y * bow, y: (a.y + b.y) / 2 + along.x * bow))
+                    context.stroke(piece, with: .color(colour.opacity(min(0.56, weight))),
+                                   style: StrokeStyle(lineWidth: CGFloat(2.0 + chance() * 1.2), lineCap: .round, lineJoin: .round))
+                    previous = b
                 }
             }
         }
