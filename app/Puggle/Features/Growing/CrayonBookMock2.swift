@@ -14,10 +14,22 @@ struct CrayonBookMock2: View {
     private let page = UserDefaults.standard.integer(forKey: "debugBookPage")
     private let turns = UserDefaults.standard.string(forKey: "debugBookTurn") == "1"
     /// The third version: Puggle herself in the drawings, bill and all, in the more accurate wax crayon.
-    private let third = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon3"
+    private let third = ["crayon3", "crayon4"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
+    /// The fourth version: the page around the drawing (CrayonBookMock4).
+    private let fourth = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon4"
     @State private var turn: Double = 0
 
-    private static let turnAfter = 6.4
+    /// When the page turns. The fourth book waits for its own drawing and sticker; the earlier ones keep their fixed time.
+    private var turnAfter: Double {
+        let firsts = store.milestones(for: child)
+        guard fourth, page > 0, !firsts.isEmpty else { return 6.4 }
+        let title = firsts[min(page, firsts.count) - 1].detail ?? "A first"
+        return 0.5 + HandSketchView.seconds(for: title, seed: Self.seed(title), puggle: true) + 0.25 + 0.36 + 1.3
+    }
+
+    private static func seed(_ title: String) -> UInt64 {
+        title.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
+    }
 
     var body: some View {
         let firsts = store.milestones(for: child)
@@ -30,7 +42,7 @@ struct CrayonBookMock2: View {
                     let index = min(page, firsts.count) - 1
                     ZStack {
                         if turns, index + 1 < firsts.count {
-                            sheet(firsts[index + 1], number: index + 2, of: firsts.count, startAfter: Self.turnAfter + 0.6)
+                            sheet(firsts[index + 1], number: index + 2, of: firsts.count, startAfter: turnAfter + 0.6)
                         }
                         sheet(firsts[index], number: index + 1, of: firsts.count, startAfter: 0.5)
                             .modifier(PageFlip(turn: turn, back: blankSheet))
@@ -45,7 +57,7 @@ struct CrayonBookMock2: View {
         .foregroundStyle(Palette.ink)
         .task {
             guard turns, !reduceMotion else { return }
-            try? await Task.sleep(for: .seconds(Self.turnAfter))
+            try? await Task.sleep(for: .seconds(turnAfter))
             withAnimation(.easeInOut(duration: 1.0)) { turn = 1 }
         }
     }
@@ -103,7 +115,68 @@ struct CrayonBookMock2: View {
 
     // MARK: A page
 
-    private func sheet(_ event: Event, number: Int, of count: Int, startAfter: Double) -> some View {
+    @ViewBuilder private func sheet(_ event: Event, number: Int, of count: Int, startAfter: Double) -> some View {
+        if fourth {
+            sheet4(event, number: number, of: count, startAfter: startAfter)
+        } else {
+            sheet3(event, number: number, of: count, startAfter: startAfter)
+        }
+    }
+
+    /// The fourth page: drawing, stamped title on a taped label, then the date stamp and the sticker side by side.
+    private func sheet4(_ event: Event, number: Int, of count: Int, startAfter: Double) -> some View {
+        let title = event.detail ?? "A first"
+        let seed = Self.seed(title)
+        let even = number.isMultiple(of: 2)
+        let tilt: Double = even ? 1.6 : -1.8
+        let drawing = HandSketchView.seconds(for: title, seed: seed, puggle: true)
+        let sticker = PressedSticker(style: .forFirst(title), size: 122, tilt: even ? -10 : 11, at: startAfter + drawing + 0.25)
+        let when = VStack(alignment: .leading, spacing: 10) {
+            if let at = event.startedAt {
+                DateStamp(date: at, tilt: even ? 3 : -4)
+                let age = child.ageText(at: at)
+                if !age.isEmpty {
+                    Text("At \(age)").font(.subheadline).foregroundStyle(Palette.muted).padding(.leading, 6)
+                }
+            }
+        }
+        return stacked(
+            ZStack {
+                paper
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    HandSketchView(title: title, seed: seed, startAfter: startAfter, puggle: true, wax: true)
+                        .aspectRatio(160 / 120, contentMode: .fit)
+                        .rotationEffect(.degrees(-tilt))
+                        .padding(.horizontal, 2)
+                    StampedWords(text: title, size: 30, seed: seed)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                        .background {
+                            Rectangle().fill(Color(light: 0xFFFDF6, dark: 0x3A322B))
+                                .shadow(color: .black.opacity(0.16), radius: 1.5, y: 1)
+                        }
+                        .overlay(alignment: .topLeading) { tape.rotationEffect(.degrees(-38)).offset(x: -14, y: -6) }
+                        .overlay(alignment: .bottomTrailing) { tape.rotationEffect(.degrees(-32)).offset(x: 14, y: 6) }
+                        .rotationEffect(.degrees(tilt))
+                        .padding(.top, 22)
+                    HStack(alignment: .center, spacing: 10) {
+                        if even { sticker; Spacer(minLength: 0); when } else { when; Spacer(minLength: 0); sticker }
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.top, 30)
+                    Spacer(minLength: 0)
+                    Text("\(number) of \(count)").font(.footnote).monospacedDigit().foregroundStyle(Palette.muted)
+                }
+                .padding(.leading, 34)
+                .padding(.trailing, 16)
+                .padding(.vertical, 20)
+            }
+            .overlay(alignment: .leading) { spine }
+        )
+    }
+
+    private func sheet3(_ event: Event, number: Int, of count: Int, startAfter: Double) -> some View {
         let title = event.detail ?? "A first"
         let seed = title.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
         let tilt: Double = number.isMultiple(of: 2) ? 1.6 : -1.8

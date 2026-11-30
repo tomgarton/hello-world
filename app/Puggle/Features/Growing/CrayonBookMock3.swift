@@ -300,12 +300,18 @@ extension HandSketch {
         // Sleeves, each ending in a round brown hand.
         let hands: [(CGFloat, CGFloat)]
         switch arms {
-        case .down: hands = [(-25, 68), (25, 68)]
+        case .down: hands = Self.shapedSleeves ? [(-29, 69), (29, 69)] : [(-25, 68), (25, 68)]
         case .up: hands = [(-29, 41), (29, 41)]
         case .out: hands = [(-33, 55), (33, 53)]
         }
         for hand in hands {
             let side: CGFloat = hand.0 < 0 ? -1 : 1
+            if Self.shapedSleeves {
+                sleeve(&pencil, from: CGPoint(x: cx + side * 12 * s, y: top + 53 * s),
+                       to: CGPoint(x: cx + hand.0 * 0.84 * s, y: top + (53 + (hand.1 - 53) * 0.84) * s), s: s)
+                lines.append((pencil.dot(cx + hand.0 * s, top + hand.1 * s, 2.6 * s), Crayon.brown, 4 * s))
+                continue
+            }
             lines.append((pencil.line([(cx + side * 12 * s, top + 53 * s), (cx + hand.0 * 0.86 * s, top + (53 + (hand.1 - 53) * 0.86) * s)], wobble: 1.0),
                           Crayon.blue, 5.5 * s))
             lines.append((pencil.dot(cx + hand.0 * s, top + hand.1 * s, 2.6 * s), Crayon.brown, 4 * s))
