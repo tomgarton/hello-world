@@ -3095,3 +3095,9 @@ to adjust it earlier." He was asked, and chose each of these.
   A meal is saved without its food, which can be added on the iPhone. In the sample family that is Bea.
 - **For checking:** `-previewSheet` takes `potty`, `meal` and `earlier` as well; `-previewWhen 6` opens the
   time six clicks back; `-previewAwake 1` has Bea awake; `-previewUndo 1` shows Undo and leaves it up.
+
+**TestFlight, 30 November 2026, 17:16 ACDT:** an upload of 0.1.0 from the Watch branch, `claude/watch-9e2c52`
+at `e5846ff`, pushed to GitHub first. App Store Connect gives it its number. It carries 27 November's Watch
+work: the day view holding at each event, earlier times over the day strip, Start earlier, double tap, Undo,
+and meals and the potty for a toddler. To feel for on the Watch: the stops while turning the crown on Sleep
+today, the crown going back in the "When?" strip, double tap starting and ending a sleep, and Undo.
