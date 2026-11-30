@@ -212,7 +212,7 @@ struct CrayonBookMock2: View {
                         .padding(.top, 54)
                     if fifth, let at = event.startedAt {
                         // Stamped under the label, towards the side the sticker is not on.
-                        FirstStamp(mark: FirstStamp.look(for: title).mark, ink: FirstStamp.look(for: title).ink, date: at, age: child.ageText(at: at), tilt: number.isMultiple(of: 2) ? -6 : 5, seed: Double(seed % 8999))
+                        FirstStamp(mark: FirstStamp.look(for: title).mark, ink: FirstStamp.look(for: title).ink, frame: FirstStamp.look(for: title).frame, date: at, age: child.ageText(at: at), tilt: number.isMultiple(of: 2) ? -6 : 5, seed: Double(seed % 8999))
                             .offset(x: number.isMultiple(of: 2) ? 44 : -40)
                             .padding(.top, 20)
                     } else if let at = event.startedAt {

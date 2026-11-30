@@ -130,76 +130,223 @@ struct FirstStamp: View {
     /// toddler can name, with a clear outline and any detail cut out to the paper; ink from the app's own pads;
     /// drawn large; and worn the way a real impression is (StampWear). Where a potty stamp already has the picture
     /// (star, moon) the same art is used.
-    static func look(for title: String) -> (mark: CutMark?, ink: Ink) {
+    static func look(for title: String) -> (mark: CutMark?, ink: Ink, frame: StampFrame) {
         let name = title.lowercased()
         func has(_ words: String...) -> Bool { words.contains { name.contains($0) } }
-        if has("smile") { return (.face, .red) }
-        if has("laugh", "giggle") { return (.star, .pink) }
-        if has("roll", "tummy", "crawl", "sat", "sit") { return (.ball, .purple) }
-        if has("food", "solid") { return (.apple, .green) }
-        if has("step", "walk", "stood", "stand") { return (.foot, .blue) }
-        if has("word", "talk") { return (.bubble, .teal) }
-        if has("potty", "wee", "poo") { return (.drop, .blue) }
-        if has("tooth", "teeth") { return (.tooth, .teal) }
-        if has("haircut", "hair cut") { return (.flower, .purple) }
-        if has("sleep", "night") { return (.moon, .purple) }
-        if has("bath", "swim") { return (.bubbles, .teal) }
-        return (nil, .red)
+        if has("smile") { return (.face, .red, .rect) }
+        if has("laugh", "giggle") { return (.star, .pink, .oval) }
+        if has("roll", "tummy", "crawl", "sat", "sit") { return (.ball, .purple, .ticket) }
+        if has("food", "solid") { return (.apple, .green, .scallop) }
+        if has("step", "walk", "stood", "stand") { return (.foot, .blue, .round) }
+        if has("word", "talk") { return (.bubble, .teal, .pill) }
+        if has("potty", "wee", "poo") { return (.drop, .blue, .banner) }
+        if has("tooth", "teeth") { return (.tooth, .teal, .oval) }
+        if has("haircut", "hair cut") { return (.flower, .purple, .scallop) }
+        if has("sleep", "night") { return (.moon, .purple, .round) }
+        if has("bath", "swim") { return (.bubbles, .teal, .ticket) }
+        return (nil, .red, .rect)
     }
 
     var mark: CutMark?
     var ink = Ink.red
+    /// The shape of the stamp and the kind of line round it (Tom, 30 November 2026).
+    var frame = StampFrame.rect
     let date: Date
     var age = ""
     var tilt: Double = -7
     var seed: Double = 41
 
+    private var picture: some View {
+        Group {
+            if let art = mark?.art {
+                Image(art).resizable().scaledToFit().frame(width: 34, height: 34)
+            } else if let mark {
+                CutMarkShape(mark: mark).frame(width: 33, height: 33)
+            } else {
+                ZStack {
+                    Quatrefoil().frame(width: 30, height: 30)
+                    Quatrefoil().fill(Palette.scrap).frame(width: 11, height: 11).blendMode(.destinationOut)
+                }
+                .compositingGroup()
+            }
+        }
+    }
+
     var body: some View {
         let wear = StampWear(seed: UInt64(abs(seed)) &* 2_654_435_761 &+ 11, gentle: true)
-        HStack(spacing: 9) {
-            Group {
-                if let art = mark?.art {
-                    Image(art).resizable().scaledToFit().frame(width: 34, height: 34)
-                } else if let mark {
-                    CutMarkShape(mark: mark).frame(width: 33, height: 33)
-                } else {
-                    ZStack {
-                        Quatrefoil().frame(width: 30, height: 30)
-                        Quatrefoil().fill(Palette.scrap).frame(width: 11, height: 11).blendMode(.destinationOut)
+        let day = date.formatted(.dateTime.day().month(.abbreviated).year()).uppercased()
+        // The words are left whole: wear that bit into the letters made the date hard to read.
+        Group {
+            if frame == .round {
+                // A round stamp stacks: picture, date, age.
+                VStack(spacing: 1) {
+                    picture.scaleEffect(0.82).frame(height: 28).mask { StampWearMask(wear: wear) }
+                    Text(day).font(.system(.caption, design: .rounded).weight(.heavy)).tracking(0.6)
+                    if !age.isEmpty {
+                        Text("AT \(age.uppercased())").font(.system(.caption2, design: .rounded).weight(.bold)).tracking(1.0)
                     }
-                    .compositingGroup()
                 }
-            }
-            .mask { StampWearMask(wear: wear) }
-            // The words are left whole: wear that bit into the letters made the date hard to read.
-            VStack(alignment: .leading, spacing: 1) {
-                Text(date.formatted(.dateTime.day().month(.abbreviated).year()).uppercased())
-                    .font(.system(.callout, design: .rounded).weight(.heavy))
-                    .tracking(1.0)
-                if !age.isEmpty {
-                    Text("AT \(age.uppercased())")
-                        .font(.system(.caption2, design: .rounded).weight(.bold))
-                        .tracking(1.6)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 14).frame(width: 122, height: 122)
+            } else {
+                HStack(spacing: 9) {
+                    picture.mask { StampWearMask(wear: wear) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(day).font(.system(.callout, design: .rounded).weight(.heavy)).tracking(1.0)
+                        if !age.isEmpty {
+                            Text("AT \(age.uppercased())").font(.system(.caption2, design: .rounded).weight(.bold)).tracking(1.6)
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 }
+                .padding(.leading, 10 + frame.extra.width)
+                .padding(.trailing, 14 + frame.extra.width)
+                .padding(.vertical, 8 + frame.extra.height)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 14)
-        .padding(.vertical, 8)
         .background {
             // The frame is worn as the potty stamps are, in the gentle way.
             ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(lineWidth: 2.4)
-                RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(lineWidth: 1).padding(3.6)
+                frame.outline.stroke(style: StrokeStyle(lineWidth: frame.weight, lineCap: .round, lineJoin: .round))
+                if let line = frame.innerLine {
+                    frame.inner.stroke(style: line).padding(frame.gap)
+                }
             }
-            .mask { StampWearMask(wear: wear) }
+            .mask { StampWearMask(wear: wear).padding(-4) }
         }
         .foregroundStyle(ink.colour)
         .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(date.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
+    }
+}
+
+/// The shape of a stamp and the line round it.
+enum StampFrame {
+    case rect, oval, ticket, scallop, round, pill, banner
+
+    var outline: AnyShape {
+        switch self {
+        case .rect: AnyShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        case .oval: AnyShape(Ellipse())
+        case .ticket: AnyShape(TicketShape(notch: 9))
+        case .scallop: AnyShape(ScallopEdge(bump: 8))
+        case .round: AnyShape(Circle())
+        case .pill: AnyShape(Capsule())
+        case .banner: AnyShape(BannerShape())
+        }
+    }
+
+    /// The second line, inside the first.
+    var inner: AnyShape {
+        switch self {
+        case .scallop: AnyShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+        case .ticket: AnyShape(TicketShape(notch: 7))
+        default: outline
+        }
+    }
+
+    /// How heavy the outer line is.
+    var weight: CGFloat {
+        switch self {
+        case .oval, .pill: 3
+        case .scallop: 2
+        default: 2.4
+        }
+    }
+
+    /// Solid, dashed, dotted, or none.
+    var innerLine: StrokeStyle? {
+        switch self {
+        case .rect, .round, .banner: StrokeStyle(lineWidth: 1)
+        case .oval: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [0.1, 4.2])
+        case .pill: StrokeStyle(lineWidth: 1.1, lineCap: .round, dash: [5, 3.5])
+        case .scallop: StrokeStyle(lineWidth: 1)
+        case .ticket: nil
+        }
+    }
+
+    var gap: CGFloat {
+        switch self {
+        case .oval, .pill: 5
+        case .scallop: 5.5
+        default: 3.6
+        }
+    }
+
+    /// More room round the words, for shapes that cut in at the corners or ends.
+    var extra: CGSize {
+        switch self {
+        case .oval: CGSize(width: 16, height: 11)
+        case .pill: CGSize(width: 9, height: 3)
+        case .banner: CGSize(width: 15, height: 1)
+        case .scallop: CGSize(width: 4, height: 4)
+        case .ticket: CGSize(width: 5, height: 2)
+        default: .zero
+        }
+    }
+}
+
+/// A ticket: a rectangle with its corners bitten out.
+struct TicketShape: Shape {
+    var notch: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let r = min(notch, rect.height / 3)
+        path.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        path.addArc(center: CGPoint(x: rect.maxX, y: rect.minY), radius: r, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        path.addArc(center: CGPoint(x: rect.maxX, y: rect.maxY), radius: r, startAngle: .degrees(270), endAngle: .degrees(180), clockwise: true)
+        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        path.addArc(center: CGPoint(x: rect.minX, y: rect.maxY), radius: r, startAngle: .degrees(360), endAngle: .degrees(270), clockwise: true)
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        path.addArc(center: CGPoint(x: rect.minX, y: rect.minY), radius: r, startAngle: .degrees(90), endAngle: .degrees(0), clockwise: true)
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// A rectangle with a scalloped edge, like the edge of a postage stamp turned outwards.
+struct ScallopEdge: Shape {
+    var bump: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let across = max(3, Int((rect.width / bump).rounded())), down = max(2, Int((rect.height / bump).rounded()))
+        let corners = [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                       CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY)]
+        let outward = [CGPoint(x: 0, y: -1), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: 1), CGPoint(x: -1, y: 0)]
+        path.move(to: corners[0])
+        for side in 0..<4 {
+            let from = corners[side], to = corners[(side + 1) % 4]
+            let count = side.isMultiple(of: 2) ? across : down
+            for step in 1...count {
+                let a = CGFloat(step - 1) / CGFloat(count), b = CGFloat(step) / CGFloat(count), m = (a + b) / 2
+                let end = CGPoint(x: from.x + (to.x - from.x) * b, y: from.y + (to.y - from.y) * b)
+                let middle = CGPoint(x: from.x + (to.x - from.x) * m + outward[side].x * bump * 0.62,
+                                     y: from.y + (to.y - from.y) * m + outward[side].y * bump * 0.62)
+                path.addQuadCurve(to: end, control: middle)
+            }
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// A label with pointed ends.
+struct BannerShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let point = rect.height * 0.3
+        path.addLines([CGPoint(x: rect.minX + point, y: rect.minY), CGPoint(x: rect.maxX - point, y: rect.minY),
+                       CGPoint(x: rect.maxX, y: rect.midY), CGPoint(x: rect.maxX - point, y: rect.maxY),
+                       CGPoint(x: rect.minX + point, y: rect.maxY), CGPoint(x: rect.minX, y: rect.midY)])
+        path.closeSubpath()
+        return path
     }
 }
 
