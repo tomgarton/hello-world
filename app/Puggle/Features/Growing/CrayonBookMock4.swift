@@ -122,9 +122,11 @@ struct DateStamp: View {
 /// A rubber stamp with more to it (Tom, 30 November 2026): a double-ruled frame, the app's quatrefoil as its mark,
 /// the date large and the age small under it, inked unevenly and stamped at an angle. "-debugBookStyle crayon5".
 struct FirstStamp: View {
+    /// A simple shape, the kind cut into a child's rubber stamp. The detailed pictures are left to the stickers
+    /// (Tom, 30 November 2026).
     /// The picture cut into the stamp and the colour of its ink pad, by the kind of first (Tom, 30 November 2026).
     /// Anything not known keeps the quatrefoil in red.
-    static func look(for title: String) -> (mark: String?, ink: Color) {
+    static func look(for title: String) -> (mark: CutMark?, ink: Color) {
         let name = title.lowercased()
         func has(_ words: String...) -> Bool { words.contains { name.contains($0) } }
         let red = DateStamp.ink
@@ -133,21 +135,21 @@ struct FirstStamp: View {
         let purple = Color(light: 0x6A3A9A, dark: 0xD3B4F5)
         let teal = Color(light: 0x0F6670, dark: 0x86D8E0)
         let brown = Color(light: 0x8A4B14, dark: 0xEDB988)
-        if has("smile") { return ("icon-milestone-plain", red) }
-        if has("laugh", "giggle") { return ("icon-play-plain", purple) }
-        if has("roll", "tummy", "crawl", "sat", "sit") { return ("icon-tummy-time-plain", teal) }
-        if has("food", "solid") { return ("icon-solids-plain", brown) }
-        if has("step", "walk", "stood", "stand") { return ("icon-walk-plain", green) }
-        if has("word", "talk") { return ("icon-note-plain", blue) }
-        if has("potty", "wee", "poo") { return ("icon-potty-plain", green) }
-        if has("tooth", "teeth") { return ("icon-teeth-plain", teal) }
-        if has("haircut", "hair cut") { return ("icon-scissors-plain", purple) }
-        if has("sleep", "night") { return ("icon-sleep-plain", blue) }
-        if has("bath", "swim") { return ("icon-bath-plain", teal) }
+        if has("smile") { return (.sun, red) }
+        if has("laugh", "giggle") { return (.star, purple) }
+        if has("roll", "tummy", "crawl", "sat", "sit") { return (.spiral, teal) }
+        if has("food", "solid") { return (.apple, brown) }
+        if has("step", "walk", "stood", "stand") { return (.foot, green) }
+        if has("word", "talk") { return (.bubble, blue) }
+        if has("potty", "wee", "poo") { return (.drop, green) }
+        if has("tooth", "teeth") { return (.diamond, teal) }
+        if has("haircut", "hair cut") { return (.flower, purple) }
+        if has("sleep", "night") { return (.moon, blue) }
+        if has("bath", "swim") { return (.bubbles, teal) }
         return (nil, red)
     }
 
-    var mark: String?
+    var mark: CutMark?
     var ink = DateStamp.ink
     let date: Date
     var age = ""
@@ -157,7 +159,7 @@ struct FirstStamp: View {
     var body: some View {
         HStack(spacing: 9) {
             if let mark {
-                Image(mark).resizable().scaledToFit().frame(width: 30, height: 30)
+                CutMarkShape(mark: mark).frame(width: 28, height: 28)
             } else {
                 ZStack {
                     Quatrefoil().frame(width: 30, height: 30)
@@ -219,5 +221,84 @@ extension HandSketch {
         var edge = Path()
         edge.addLines((corners + [corners[0]]).map { pencil.point($0.x, $0.y, 0.5) })
         lines.append((edge, Crayon.blue, 1.6 * s))
+    }
+}
+
+/// The shapes a stamp can carry.
+enum CutMark { case sun, star, spiral, apple, foot, bubble, drop, diamond, flower, moon, bubbles }
+
+/// A cut shape, drawn in a unit square and fitted to the frame.
+struct CutMarkShape: Shape {
+    let mark: CutMark
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) { path.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
+        func ring(_ count: Int, _ outer: CGFloat, _ inner: CGFloat, turn: Double = -.pi / 2) {
+            var points: [CGPoint] = []
+            for index in 0..<(count * 2) {
+                let angle = turn + Double(index) / Double(count * 2) * 2 * .pi
+                let reach = index.isMultiple(of: 2) ? outer : inner
+                points.append(CGPoint(x: 0.5 + CGFloat(cos(angle)) * reach, y: 0.5 + CGFloat(sin(angle)) * reach))
+            }
+            path.addLines(points)
+            path.closeSubpath()
+        }
+        switch mark {
+        case .sun:
+            circle(0.5, 0.5, 0.24)
+            for ray in 0..<8 {
+                let angle = Double(ray) / 8 * 2 * .pi
+                var beam = Path(roundedRect: CGRect(x: 0.34, y: -0.045, width: 0.15, height: 0.09), cornerRadius: 0.045)
+                beam = beam.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: 0.5, y: 0.5))
+                path.addPath(beam)
+            }
+        case .star:
+            ring(5, 0.5, 0.23)
+        case .diamond:
+            ring(4, 0.5, 0.17)
+        case .flower:
+            for petal in 0..<5 {
+                let angle = Double(petal) / 5 * 2 * .pi - .pi / 2
+                circle(0.5 + CGFloat(cos(angle)) * 0.27, 0.5 + CGFloat(sin(angle)) * 0.27, 0.2)
+            }
+        case .spiral:
+            var line = Path()
+            for step in 0...60 {
+                let part = Double(step) / 60
+                let angle = part * 2.4 * 2 * .pi
+                let point = CGPoint(x: 0.5 + CGFloat(cos(angle) * part) * 0.42, y: 0.5 + CGFloat(sin(angle) * part) * 0.42)
+                if step == 0 { line.move(to: point) } else { line.addLine(to: point) }
+            }
+            path = line.strokedPath(StrokeStyle(lineWidth: 0.11, lineCap: .round, lineJoin: .round))
+        case .apple:
+            circle(0.36, 0.6, 0.27)
+            circle(0.64, 0.6, 0.27)
+            path.addEllipse(in: CGRect(x: 0.52, y: 0.06, width: 0.3, height: 0.16))
+            path.addRoundedRect(in: CGRect(x: 0.46, y: 0.12, width: 0.08, height: 0.24), cornerSize: CGSize(width: 0.04, height: 0.04))
+        case .foot:
+            path.addEllipse(in: CGRect(x: 0.26, y: 0.36, width: 0.44, height: 0.62))
+            circle(0.22, 0.2, 0.1)
+            circle(0.42, 0.11, 0.09)
+            circle(0.6, 0.13, 0.08)
+            circle(0.75, 0.22, 0.07)
+        case .bubble:
+            path.addRoundedRect(in: CGRect(x: 0.04, y: 0.1, width: 0.92, height: 0.6), cornerSize: CGSize(width: 0.24, height: 0.24))
+            path.addLines([CGPoint(x: 0.24, y: 0.66), CGPoint(x: 0.2, y: 0.96), CGPoint(x: 0.5, y: 0.68)])
+            path.closeSubpath()
+        case .drop:
+            path.move(to: CGPoint(x: 0.5, y: 0.02))
+            path.addCurve(to: CGPoint(x: 0.5, y: 0.98), control1: CGPoint(x: 0.5, y: 0.3), control2: CGPoint(x: 0.94, y: 0.98))
+            path.addCurve(to: CGPoint(x: 0.5, y: 0.02), control1: CGPoint(x: 0.06, y: 0.98), control2: CGPoint(x: 0.5, y: 0.3))
+        case .moon:
+            let full = Path(ellipseIn: CGRect(x: 0.06, y: 0.06, width: 0.88, height: 0.88))
+            let bite = Path(ellipseIn: CGRect(x: 0.34, y: 0.0, width: 0.74, height: 0.74))
+            path = full.subtracting(bite)
+        case .bubbles:
+            circle(0.34, 0.64, 0.3)
+            circle(0.74, 0.34, 0.2)
+            circle(0.3, 0.16, 0.12)
+        }
+        return path.applying(CGAffineTransform(scaleX: rect.width, y: rect.height)).offsetBy(dx: rect.minX, dy: rect.minY)
     }
 }
