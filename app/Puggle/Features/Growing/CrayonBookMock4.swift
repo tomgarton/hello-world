@@ -268,6 +268,8 @@ struct FirstStamp: View {
             .mask { StampWearMask(wear: wear).padding(-frame.reach) }
         }
         .foregroundStyle(ink.colour)
+        // A stamp is one size, as a real one is. At large text sizes the date is written out under it (StampedDate).
+        .dynamicTypeSize(.large)
         .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(date.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
@@ -753,5 +755,45 @@ struct StampSheetMock: View {
             .padding(.vertical, 8)
         }
         .background(Color(light: 0xFFFDF6, dark: 0x3A322B).ignoresSafeArea())
+    }
+}
+
+/// A first's stamp on its page. The stamp does not grow with the text size, so past the ordinary sizes the date and
+/// age are also written in plain text under it (Tom, 30 November 2026).
+struct StampedDate: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let title: String
+    let date: Date
+    var age = ""
+    var tilt: Double = -6
+    var seed: Double = 41
+    /// How far the stamp sits to one side.
+    var shift: CGFloat = 0
+
+    var body: some View {
+        let look = FirstStamp.look(for: title)
+        // At the very largest sizes the stamp gives up some room to the words.
+        let small = textSize.isAccessibilitySize
+        VStack(spacing: small ? 2 : 12) {
+            FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: date, age: age, tilt: tilt, seed: seed)
+                .scaleEffect(small ? 0.7 : 1)
+                .padding(.vertical, small ? -14 : 0)
+                .offset(x: shift)
+                .accessibilityHidden(textSize > .xLarge)
+            if textSize > .xLarge {
+                VStack(spacing: 0) {
+                    Text(date.formatted(.dateTime.day().month(.wide).year()))
+                    if !age.isEmpty { Text("At \(age)") }
+                }
+                .font(.subheadline)
+                .foregroundStyle(Palette.muted)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
