@@ -166,7 +166,7 @@ struct ChildBookMockHook: ViewModifier {
                     BookCoverGallery(child: child)
                 } else if style == "crayoncompare" {
                     CrayonCompareMock()
-                } else if style == "crayon2" || style == "crayon3" || style == "crayon4" {
+                } else if style == "crayon2" || style == "crayon3" || style == "crayon4" || style == "crayon5" {
                     CrayonBookMock2(child: child)
                 } else if UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon" {
                     CrayonBookMock(child: child)

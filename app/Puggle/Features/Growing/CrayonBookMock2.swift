@@ -14,15 +14,17 @@ struct CrayonBookMock2: View {
     private let page = UserDefaults.standard.integer(forKey: "debugBookPage")
     private let turns = UserDefaults.standard.string(forKey: "debugBookTurn") == "1"
     /// The third version: Puggle herself in the drawings, bill and all, in the more accurate wax crayon.
-    private let third = ["crayon3", "crayon4"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
+    private let third = ["crayon3", "crayon4", "crayon5"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
     /// The fourth version: the page around the drawing (CrayonBookMock4).
     private let fourth = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon4"
+    /// The fifth version: the older layout again, with a sticker per first and a rubber stamp with more to it.
+    private let fifth = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon5"
     @State private var turn: Double = 0
 
     /// When the page turns. The fourth book waits for its own drawing and sticker; the earlier ones keep their fixed time.
     private var turnAfter: Double {
         let firsts = store.milestones(for: child)
-        guard fourth, page > 0, !firsts.isEmpty else { return 6.4 }
+        guard fourth || fifth, page > 0, !firsts.isEmpty else { return 6.4 }
         let title = firsts[min(page, firsts.count) - 1].detail ?? "A first"
         return 0.5 + HandSketchView.seconds(for: title, seed: Self.seed(title), puggle: true) + 0.25 + 0.36 + 1.3
     }
@@ -191,7 +193,7 @@ struct CrayonBookMock2: View {
                         .rotationEffect(.degrees(-tilt))
                         .padding(.horizontal, 6)
                         .overlay(alignment: number.isMultiple(of: 2) ? .bottomLeading : .bottomTrailing) {
-                            PressedSticker(style: StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"),
+                            PressedSticker(style: fifth ? .forFirst(title) : StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"),
                                            size: 104, tilt: number.isMultiple(of: 2) ? -11 : 12, at: startAfter + drawing + 0.25)
                                 .offset(x: number.isMultiple(of: 2) ? -2 : 6, y: 30)
                         }
@@ -208,7 +210,12 @@ struct CrayonBookMock2: View {
                         .overlay(alignment: .bottomTrailing) { tape.rotationEffect(.degrees(-32)).offset(x: 14, y: 6) }
                         .rotationEffect(.degrees(tilt))
                         .padding(.top, 54)
-                    if let at = event.startedAt {
+                    if fifth, let at = event.startedAt {
+                        // Stamped under the label, towards the side the sticker is not on.
+                        FirstStamp(date: at, age: child.ageText(at: at), tilt: number.isMultiple(of: 2) ? -6 : 5, seed: Double(seed % 89))
+                            .offset(x: number.isMultiple(of: 2) ? 44 : -40)
+                            .padding(.top, 20)
+                    } else if let at = event.startedAt {
                         let age = child.ageText(at: at)
                         Text(at.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
                             .font(.subheadline)

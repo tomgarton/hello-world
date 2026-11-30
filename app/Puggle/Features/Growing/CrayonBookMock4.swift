@@ -119,9 +119,58 @@ struct DateStamp: View {
     }
 }
 
+/// A rubber stamp with more to it (Tom, 30 November 2026): a double-ruled frame, the app's quatrefoil as its mark,
+/// the date large and the age small under it, inked unevenly and stamped at an angle. "-debugBookStyle crayon5".
+struct FirstStamp: View {
+    let date: Date
+    var age = ""
+    var tilt: Double = -7
+    var seed: Double = 41
+
+    var body: some View {
+        HStack(spacing: 9) {
+            ZStack {
+                Quatrefoil().frame(width: 30, height: 30)
+                Quatrefoil().fill(Palette.scrap).frame(width: 11, height: 11).blendMode(.destinationOut)
+            }
+            .compositingGroup()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(date.formatted(.dateTime.day().month(.abbreviated).year()).uppercased())
+                    .font(.system(.callout, design: .rounded).weight(.heavy))
+                    .tracking(1.0)
+                if !age.isEmpty {
+                    Text("AT \(age.uppercased())")
+                        .font(.system(.caption2, design: .rounded).weight(.bold))
+                        .tracking(1.6)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 14)
+        .padding(.vertical, 8)
+        .background {
+            ZStack {
+                RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(lineWidth: 2.4)
+                RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(lineWidth: 1).padding(3.6)
+            }
+        }
+        .foregroundStyle(DateStamp.ink)
+        // Ink is heavier where the stamp was pressed and thin at the far corner.
+        .mask {
+            LinearGradient(colors: [.black, .black, .black.opacity(0.62)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        .modifier(Inked(seed: seed))
+        .rotationEffect(.degrees(tilt))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(date.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
+    }
+}
+
 extension HandSketch {
-    /// On for the fourth book only, so the third stays as it was.
-    static let shapedSleeves = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon4"
+    /// On for the fourth and fifth books only, so the third stays as it was.
+    static let shapedSleeves = ["crayon4", "crayon5"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
 
     /// A sleeve from shoulder to wrist: coloured in and given its own thin outline, so it shows against the dress.
     mutating func sleeve(_ pencil: inout Pencil, from shoulder: CGPoint, to wrist: CGPoint, s: CGFloat) {
