@@ -135,7 +135,7 @@ struct FirstStamp: View {
         let purple = Color(light: 0x6A3A9A, dark: 0xD3B4F5)
         let teal = Color(light: 0x0F6670, dark: 0x86D8E0)
         let brown = Color(light: 0x8A4B14, dark: 0xEDB988)
-        if has("smile") { return (.sun, red) }
+        if has("smile") { return (.face, red) }
         if has("laugh", "giggle") { return (.star, purple) }
         if has("roll", "tummy", "crawl", "sat", "sit") { return (.spiral, teal) }
         if has("food", "solid") { return (.apple, brown) }
@@ -159,7 +159,7 @@ struct FirstStamp: View {
     var body: some View {
         HStack(spacing: 9) {
             if let mark {
-                CutMarkShape(mark: mark).frame(width: 28, height: 28)
+                CutMarkShape(mark: mark).frame(width: 31, height: 31)
             } else {
                 ZStack {
                     Quatrefoil().frame(width: 30, height: 30)
@@ -225,7 +225,7 @@ extension HandSketch {
 }
 
 /// The shapes a stamp can carry.
-enum CutMark { case sun, star, spiral, apple, foot, bubble, drop, diamond, flower, moon, bubbles }
+enum CutMark { case face, sun, star, spiral, apple, foot, bubble, drop, diamond, flower, moon, bubbles }
 
 /// A cut shape, drawn in a unit square and fitted to the frame.
 struct CutMarkShape: Shape {
@@ -245,6 +245,14 @@ struct CutMarkShape: Shape {
             path.closeSubpath()
         }
         switch mark {
+        case .face:
+            // A happy face, as on any child's stamp. (Not Puggle: she has no mouth.)
+            var smile = Path()
+            smile.addArc(center: CGPoint(x: 0.5, y: 0.47), radius: 0.27, startAngle: .degrees(22), endAngle: .degrees(158), clockwise: false)
+            var holes = smile.strokedPath(StrokeStyle(lineWidth: 0.085, lineCap: .round))
+            holes.addEllipse(in: CGRect(x: 0.27, y: 0.27, width: 0.13, height: 0.17))
+            holes.addEllipse(in: CGRect(x: 0.60, y: 0.27, width: 0.13, height: 0.17))
+            path = Path(ellipseIn: CGRect(x: 0.02, y: 0.02, width: 0.96, height: 0.96)).subtracting(holes)
         case .sun:
             circle(0.5, 0.5, 0.24)
             for ray in 0..<8 {
@@ -272,16 +280,34 @@ struct CutMarkShape: Shape {
             }
             path = line.strokedPath(StrokeStyle(lineWidth: 0.11, lineCap: .round, lineJoin: .round))
         case .apple:
-            circle(0.36, 0.6, 0.27)
-            circle(0.64, 0.6, 0.27)
-            path.addEllipse(in: CGRect(x: 0.52, y: 0.06, width: 0.3, height: 0.16))
-            path.addRoundedRect(in: CGRect(x: 0.46, y: 0.12, width: 0.08, height: 0.24), cornerSize: CGSize(width: 0.04, height: 0.04))
+            path.move(to: CGPoint(x: 0.5, y: 0.31))
+            path.addCurve(to: CGPoint(x: 0.92, y: 0.5), control1: CGPoint(x: 0.62, y: 0.2), control2: CGPoint(x: 0.92, y: 0.22))
+            path.addCurve(to: CGPoint(x: 0.63, y: 0.98), control1: CGPoint(x: 0.92, y: 0.76), control2: CGPoint(x: 0.78, y: 0.98))
+            path.addCurve(to: CGPoint(x: 0.5, y: 0.93), control1: CGPoint(x: 0.57, y: 0.98), control2: CGPoint(x: 0.55, y: 0.93))
+            path.addCurve(to: CGPoint(x: 0.37, y: 0.98), control1: CGPoint(x: 0.45, y: 0.93), control2: CGPoint(x: 0.43, y: 0.98))
+            path.addCurve(to: CGPoint(x: 0.08, y: 0.5), control1: CGPoint(x: 0.22, y: 0.98), control2: CGPoint(x: 0.08, y: 0.76))
+            path.addCurve(to: CGPoint(x: 0.5, y: 0.31), control1: CGPoint(x: 0.08, y: 0.22), control2: CGPoint(x: 0.38, y: 0.2))
+            var stem = Path()
+            stem.move(to: CGPoint(x: 0.5, y: 0.34))
+            stem.addQuadCurve(to: CGPoint(x: 0.44, y: 0.05), control: CGPoint(x: 0.5, y: 0.16))
+            path.addPath(stem.strokedPath(StrokeStyle(lineWidth: 0.07, lineCap: .round)))
+            path.move(to: CGPoint(x: 0.56, y: 0.2))
+            path.addQuadCurve(to: CGPoint(x: 0.9, y: 0.04), control: CGPoint(x: 0.62, y: 0.0))
+            path.addQuadCurve(to: CGPoint(x: 0.56, y: 0.2), control: CGPoint(x: 0.84, y: 0.24))
         case .foot:
-            path.addEllipse(in: CGRect(x: 0.26, y: 0.36, width: 0.44, height: 0.62))
-            circle(0.22, 0.2, 0.1)
-            circle(0.42, 0.11, 0.09)
-            circle(0.6, 0.13, 0.08)
-            circle(0.75, 0.22, 0.07)
+            // A baby's footprint: a wide ball, a narrow heel, the big toe on the inside.
+            path.move(to: CGPoint(x: 0.42, y: 0.99))
+            path.addCurve(to: CGPoint(x: 0.24, y: 0.72), control1: CGPoint(x: 0.28, y: 0.99), control2: CGPoint(x: 0.22, y: 0.87))
+            path.addCurve(to: CGPoint(x: 0.19, y: 0.44), control1: CGPoint(x: 0.26, y: 0.6), control2: CGPoint(x: 0.16, y: 0.55))
+            path.addCurve(to: CGPoint(x: 0.5, y: 0.3), control1: CGPoint(x: 0.22, y: 0.31), control2: CGPoint(x: 0.38, y: 0.27))
+            path.addCurve(to: CGPoint(x: 0.74, y: 0.48), control1: CGPoint(x: 0.65, y: 0.33), control2: CGPoint(x: 0.76, y: 0.38))
+            path.addCurve(to: CGPoint(x: 0.61, y: 0.76), control1: CGPoint(x: 0.72, y: 0.6), control2: CGPoint(x: 0.61, y: 0.64))
+            path.addCurve(to: CGPoint(x: 0.42, y: 0.99), control1: CGPoint(x: 0.61, y: 0.9), control2: CGPoint(x: 0.55, y: 0.99))
+            circle(0.72, 0.18, 0.105)
+            circle(0.53, 0.11, 0.075)
+            circle(0.38, 0.12, 0.064)
+            circle(0.25, 0.18, 0.056)
+            circle(0.14, 0.27, 0.05)
         case .bubble:
             path.addRoundedRect(in: CGRect(x: 0.04, y: 0.1, width: 0.92, height: 0.6), cornerSize: CGSize(width: 0.24, height: 0.24))
             path.addLines([CGPoint(x: 0.24, y: 0.66), CGPoint(x: 0.2, y: 0.96), CGPoint(x: 0.5, y: 0.68)])
