@@ -133,17 +133,33 @@ struct FirstStamp: View {
     static func look(for title: String) -> (mark: CutMark?, ink: Ink, frame: StampFrame) {
         let name = title.lowercased()
         func has(_ words: String...) -> Bool { words.contains { name.contains($0) } }
-        if has("smile") { return (.face, .red, .rect) }
-        if has("laugh", "giggle") { return (.star, .pink, .oval) }
-        if has("roll", "tummy", "crawl", "sat", "sit") { return (.ball, .purple, .ticket) }
-        if has("food", "solid") { return (.apple, .green, .scallop) }
-        if has("step", "walk", "stood", "stand") { return (.foot, .blue, .round) }
-        if has("word", "talk") { return (.bubble, .teal, .pill) }
-        if has("potty", "wee", "poo") { return (.drop, .blue, .banner) }
+        // The first set of shapes (commit 4f957f11) is kept: "-debugStampFrames first".
+        if UserDefaults.standard.string(forKey: "debugStampFrames") == "first" {
+            if has("smile") { return (.face, .red, .rect) }
+            if has("laugh", "giggle") { return (.star, .pink, .oval) }
+            if has("roll", "tummy", "crawl", "sat", "sit") { return (.ball, .purple, .ticket) }
+            if has("food", "solid") { return (.apple, .green, .scallop) }
+            if has("step", "walk", "stood", "stand") { return (.foot, .blue, .round) }
+            if has("word", "talk") { return (.bubble, .teal, .pill) }
+            if has("potty", "wee", "poo") { return (.drop, .blue, .banner) }
+            if has("tooth", "teeth") { return (.tooth, .teal, .oval) }
+            if has("haircut", "hair cut") { return (.flower, .purple, .scallop) }
+            if has("sleep", "night") { return (.moon, .purple, .round) }
+            if has("bath", "swim") { return (.bubbles, .teal, .ticket) }
+            return (nil, .red, .rect)
+        }
+        // Pushed further (Tom, 30 November 2026): each shape belongs to its first.
+        if has("smile") { return (.face, .red, .cell) }
+        if has("laugh", "giggle") { return (.star, .pink, .burst) }
+        if has("roll", "tummy", "crawl", "sat", "sit") { return (.ball, .purple, .stub) }
+        if has("food", "solid") { return (.apple, .green, .cookie) }
+        if has("step", "walk", "stood", "stand") { return (.foot, .blue, .postmark) }
+        if has("word", "talk") { return (.heart, .teal, .bubble) }
+        if has("potty", "wee", "poo") { return (.drop, .blue, .ribbon) }
         if has("tooth", "teeth") { return (.tooth, .teal, .oval) }
-        if has("haircut", "hair cut") { return (.flower, .purple, .scallop) }
-        if has("sleep", "night") { return (.moon, .purple, .round) }
-        if has("bath", "swim") { return (.bubbles, .teal, .ticket) }
+        if has("haircut", "hair cut") { return (.flower, .purple, .pinked) }
+        if has("sleep", "night") { return (.moon, .purple, .cloud) }
+        if has("bath", "swim") { return (.bubbles, .teal, .waves) }
         return (nil, .red, .rect)
     }
 
@@ -172,12 +188,37 @@ struct FirstStamp: View {
         }
     }
 
+    /// Letters set round the rim, as the potty stamps set their date.
+    private func rim(_ words: String, size: CGFloat, step: Double, top: Bool) -> some View {
+        let letters = Array(words)
+        return ZStack {
+            ForEach(Array(letters.enumerated()), id: \.offset) { index, letter in
+                let angle = (Double(index) - Double(letters.count - 1) / 2) * step
+                let radians = angle * .pi / 180
+                let reach: CGFloat = top ? 53 : 54
+                Text(String(letter))
+                    .font(.system(size: size, weight: .heavy, design: .rounded))
+                    .rotationEffect(.degrees(top ? angle : -angle))
+                    .offset(x: CGFloat(sin(radians)) * reach, y: CGFloat(cos(radians)) * reach * (top ? -1 : 1))
+            }
+        }
+    }
+
     var body: some View {
         let wear = StampWear(seed: UInt64(abs(seed)) &* 2_654_435_761 &+ 11, gentle: true)
         let day = date.formatted(.dateTime.day().month(.abbreviated).year()).uppercased()
         // The words are left whole: wear that bit into the letters made the date hard to read.
         Group {
-            if frame == .round {
+            switch frame.layout {
+            case .rim:
+                // A postmark: the date round the top, the age round the bottom, the picture large in the middle.
+                ZStack {
+                    picture.scaleEffect(1.25).mask { StampWearMask(wear: wear) }
+                    rim(day, size: 12.5, step: 9.6, top: true)
+                    if !age.isEmpty { rim("AT \(age.uppercased())", size: 9.5, step: 7.6, top: false) }
+                }
+                .frame(width: 126, height: 126)
+            case .stacked:
                 // A round stamp stacks: picture, date, age.
                 VStack(spacing: 1) {
                     picture.scaleEffect(0.82).frame(height: 28).mask { StampWearMask(wear: wear) }
@@ -189,9 +230,18 @@ struct FirstStamp: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 14).frame(width: 122, height: 122)
-            } else {
+            case .row:
                 HStack(spacing: 9) {
                     picture.mask { StampWearMask(wear: wear) }
+                    if let rule = frame.divider {
+                        // A line between the picture and the words: a rule, or a ticket's perforation.
+                        let tall = 34 + 2 * (8 + frame.extra.height) - 2 * frame.dividerInset
+                        Path { $0.move(to: CGPoint(x: 0.5, y: 0)); $0.addLine(to: CGPoint(x: 0.5, y: tall)) }
+                            .stroke(style: rule)
+                            .frame(width: 1, height: tall)
+                            .padding(.vertical, -(tall - 34) / 2)
+                            .mask { StampWearMask(wear: wear).padding(-3) }
+                    }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(day).font(.system(.callout, design: .rounded).weight(.heavy)).tracking(1.0)
                         if !age.isEmpty {
@@ -203,7 +253,8 @@ struct FirstStamp: View {
                 }
                 .padding(.leading, 10 + frame.extra.width)
                 .padding(.trailing, 14 + frame.extra.width)
-                .padding(.vertical, 8 + frame.extra.height)
+                .padding(.top, 8 + frame.extra.height + frame.lift)
+                .padding(.bottom, 8 + frame.extra.height)
             }
         }
         .background {
@@ -214,7 +265,7 @@ struct FirstStamp: View {
                     frame.inner.stroke(style: line).padding(frame.gap)
                 }
             }
-            .mask { StampWearMask(wear: wear).padding(-4) }
+            .mask { StampWearMask(wear: wear).padding(-frame.reach) }
         }
         .foregroundStyle(ink.colour)
         .rotationEffect(.degrees(tilt))
@@ -225,25 +276,50 @@ struct FirstStamp: View {
 
 /// The shape of a stamp and the line round it.
 enum StampFrame {
+    /// The first set.
     case rect, oval, ticket, scallop, round, pill, banner
+    /// Pushed further: a boxed picture, a starburst, a ticket stub, a biscuit, a postmark, a speech bubble,
+    /// a ribbon, a pinked edge, a cloud, a wavy edge.
+    case cell, burst, stub, cookie, postmark, bubble, ribbon, pinked, cloud, waves
+
+    enum Layout { case row, stacked, rim }
+
+    var layout: Layout {
+        switch self {
+        case .postmark: .rim
+        case .round, .burst, .cookie: .stacked
+        default: .row
+        }
+    }
 
     var outline: AnyShape {
         switch self {
-        case .rect: AnyShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        case .rect, .cell: AnyShape(RoundedRectangle(cornerRadius: self == .cell ? 4 : 9, style: .continuous))
         case .oval: AnyShape(Ellipse())
-        case .ticket: AnyShape(TicketShape(notch: 9))
+        case .ticket, .stub: AnyShape(TicketShape(notch: 9))
         case .scallop: AnyShape(ScallopEdge(bump: 8))
         case .round: AnyShape(Circle())
         case .pill: AnyShape(Capsule())
         case .banner: AnyShape(BannerShape())
+        case .burst: AnyShape(RoundEdge(count: 20, reach: 8, pointed: true))
+        case .cookie: AnyShape(RoundEdge(count: 14, reach: 7, pointed: false))
+        case .postmark: AnyShape(PostmarkShape())
+        case .bubble: AnyShape(SpeechBubbleShape())
+        case .ribbon: AnyShape(RibbonShape())
+        case .pinked: AnyShape(ScallopEdge(bump: 7, kind: .zigzag))
+        case .cloud: AnyShape(StampCloudShape())
+        case .waves: AnyShape(ScallopEdge(bump: 11, kind: .wave))
         }
     }
 
     /// The second line, inside the first.
     var inner: AnyShape {
         switch self {
-        case .scallop: AnyShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+        case .scallop, .pinked, .waves: AnyShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
         case .ticket: AnyShape(TicketShape(notch: 7))
+        case .burst, .cookie: AnyShape(Circle())
+        case .postmark: AnyShape(Circle().inset(by: 19))
+        case .ribbon: AnyShape(RibbonRules())
         default: outline
         }
     }
@@ -251,8 +327,9 @@ enum StampFrame {
     /// How heavy the outer line is.
     var weight: CGFloat {
         switch self {
-        case .oval, .pill: 3
-        case .scallop: 2
+        case .oval, .pill, .bubble, .cloud: 3
+        case .scallop, .pinked, .burst: 2
+        case .cell: 3.2
         default: 2.4
         }
     }
@@ -260,18 +337,22 @@ enum StampFrame {
     /// Solid, dashed, dotted, or none.
     var innerLine: StrokeStyle? {
         switch self {
-        case .rect, .round, .banner: StrokeStyle(lineWidth: 1)
-        case .oval: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [0.1, 4.2])
-        case .pill: StrokeStyle(lineWidth: 1.1, lineCap: .round, dash: [5, 3.5])
-        case .scallop: StrokeStyle(lineWidth: 1)
-        case .ticket: nil
+        case .rect, .round, .banner, .scallop, .postmark, .ribbon, .burst: StrokeStyle(lineWidth: 1)
+        case .cell: StrokeStyle(lineWidth: 0.9)
+        case .oval, .waves: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [0.1, 4.2])
+        case .pill, .cookie: StrokeStyle(lineWidth: 1.1, lineCap: .round, dash: [5, 3.5])
+        case .pinked: StrokeStyle(lineWidth: 1.1, lineCap: .round, dash: [2.5, 3])
+        case .ticket, .stub, .bubble, .cloud: nil
         }
     }
 
     var gap: CGFloat {
         switch self {
         case .oval, .pill: 5
-        case .scallop: 5.5
+        case .scallop, .pinked, .waves: 5.5
+        case .burst, .cookie: 4
+        case .cell: 4.6
+        case .postmark, .ribbon: 0
         default: 3.6
         }
     }
@@ -282,10 +363,137 @@ enum StampFrame {
         case .oval: CGSize(width: 16, height: 11)
         case .pill: CGSize(width: 9, height: 3)
         case .banner: CGSize(width: 15, height: 1)
-        case .scallop: CGSize(width: 4, height: 4)
-        case .ticket: CGSize(width: 5, height: 2)
+        case .scallop, .pinked, .waves: CGSize(width: 4, height: 4)
+        case .ticket, .stub: CGSize(width: 5, height: 2)
+        case .ribbon: CGSize(width: 13, height: 2)
+        case .bubble: CGSize(width: 3, height: 2)
+        case .cloud: CGSize(width: 6, height: 1)
+        case .cell: CGSize(width: 2, height: 2)
         default: .zero
         }
+    }
+
+    /// Room above the words for a shape that rises there (the cloud's bumps).
+    var lift: CGFloat { self == .cloud ? 14 : 0 }
+
+    /// How far the shape reaches outside its box, so the wear covers all of it.
+    var reach: CGFloat {
+        switch self {
+        case .postmark: 64
+        case .bubble: 18
+        case .burst, .cookie, .waves: 10
+        default: 4
+        }
+    }
+
+    /// The line between the picture and the words.
+    var divider: StrokeStyle? {
+        switch self {
+        case .cell: StrokeStyle(lineWidth: 1.6)
+        case .stub: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [0.1, 4.4])
+        default: nil
+        }
+    }
+
+    var dividerInset: CGFloat { self == .cell ? 5.5 : 3 }
+}
+
+/// A round stamp with points (a starburst) or bumps (a biscuit) all the way round. The dips touch the box.
+struct RoundEdge: Shape {
+    var count: Int
+    var reach: CGFloat
+    var pointed: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let centre = CGPoint(x: rect.midX, y: rect.midY), radius = min(rect.width, rect.height) / 2
+        func at(_ turn: Double, _ r: CGFloat) -> CGPoint {
+            CGPoint(x: centre.x + CGFloat(cos(turn)) * r, y: centre.y + CGFloat(sin(turn)) * r)
+        }
+        path.move(to: at(0, radius))
+        for index in 0..<count {
+            let middle = (Double(index) + 0.5) / Double(count) * 2 * .pi, end = Double(index + 1) / Double(count) * 2 * .pi
+            if pointed {
+                path.addLine(to: at(middle, radius + reach))
+                path.addLine(to: at(end, radius))
+            } else {
+                path.addQuadCurve(to: at(end, radius), control: at(middle, radius + reach * 1.9))
+            }
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// A postmark: a ring, with the wavy lines that cancel the stamp running off to one side.
+struct PostmarkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path(ellipseIn: rect)
+        for row in -2...2 {
+            let y = rect.midY + CGFloat(row) * 11
+            let inside = (pow(rect.width / 2, 2) - pow(CGFloat(row) * 11, 2)).squareRoot()
+            var x = rect.midX + inside + 5
+            path.move(to: CGPoint(x: x, y: y))
+            for wave in 0..<4 {
+                let up: CGFloat = wave.isMultiple(of: 2) ? -5 : 5
+                path.addQuadCurve(to: CGPoint(x: x + 13, y: y), control: CGPoint(x: x + 6.5, y: y + up))
+                x += 13
+            }
+        }
+        return path
+    }
+}
+
+/// A speech bubble: the tail hangs below the box.
+struct SpeechBubbleShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let body = Path(roundedRect: rect, cornerRadius: min(20, rect.height / 2.4), style: .continuous)
+        var tail = Path()
+        tail.addLines([CGPoint(x: rect.minX + 26, y: rect.maxY - 3), CGPoint(x: rect.minX + 20, y: rect.maxY + 15),
+                       CGPoint(x: rect.minX + 46, y: rect.maxY - 3)])
+        tail.closeSubpath()
+        return body.union(tail)
+    }
+}
+
+/// A ribbon: a strip with a V cut out of each end.
+struct RibbonShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let cut = rect.height * 0.3
+        path.addLines([CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                       CGPoint(x: rect.maxX - cut, y: rect.midY), CGPoint(x: rect.maxX, y: rect.maxY),
+                       CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.minX + cut, y: rect.midY)])
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The ribbon's second line: a rule along the top and one along the bottom.
+struct RibbonRules: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let cut = rect.height * 0.3
+        for y in [rect.minY + 4.5, rect.maxY - 4.5] {
+            path.move(to: CGPoint(x: rect.minX + cut * 0.7, y: y))
+            path.addLine(to: CGPoint(x: rect.maxX - cut * 0.7, y: y))
+        }
+        return path
+    }
+}
+
+/// A cloud: a flat-bottomed body with three bumps along the top.
+struct StampCloudShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let top = rect.minY + 16
+        var path = Path(roundedRect: CGRect(x: rect.minX, y: top, width: rect.width, height: rect.maxY - top),
+                        cornerRadius: (rect.maxY - top) / 2, style: .continuous)
+        for (x, r) in [(0.27, 0.2), (0.55, 0.27), (0.8, 0.17)] as [(CGFloat, CGFloat)] {
+            let radius = rect.width * r * 0.62
+            path = path.union(Path(ellipseIn: CGRect(x: rect.minX + rect.width * x - radius, y: top + 8 - radius * 0.86,
+                                                     width: radius * 2, height: radius * 1.72)))
+        }
+        return path
     }
 }
 
@@ -312,7 +520,11 @@ struct TicketShape: Shape {
 
 /// A rectangle with a scalloped edge, like the edge of a postage stamp turned outwards.
 struct ScallopEdge: Shape {
+    enum Kind { case scallop, zigzag, wave }
+
     var bump: CGFloat
+    /// Round bumps, the points pinking shears leave, or a wave that goes in as well as out.
+    var kind = Kind.scallop
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -329,7 +541,14 @@ struct ScallopEdge: Shape {
                 let end = CGPoint(x: from.x + (to.x - from.x) * b, y: from.y + (to.y - from.y) * b)
                 let middle = CGPoint(x: from.x + (to.x - from.x) * m + outward[side].x * bump * 0.62,
                                      y: from.y + (to.y - from.y) * m + outward[side].y * bump * 0.62)
-                path.addQuadCurve(to: end, control: middle)
+                switch kind {
+                case .scallop: path.addQuadCurve(to: end, control: middle)
+                case .zigzag: path.addLine(to: middle); path.addLine(to: end)
+                case .wave:
+                    let turn: CGFloat = step.isMultiple(of: 2) ? -0.9 : 1.6
+                    path.addQuadCurve(to: end, control: CGPoint(x: from.x + (to.x - from.x) * m + outward[side].x * bump * 0.62 * turn,
+                                                                y: from.y + (to.y - from.y) * m + outward[side].y * bump * 0.62 * turn))
+                }
             }
         }
         path.closeSubpath()
@@ -375,7 +594,7 @@ extension HandSketch {
 
 /// The shapes a stamp can carry.
 enum CutMark {
-    case face, sun, star, spiral, ball, apple, foot, bubble, drop, diamond, tooth, flower, moon, bubbles
+    case face, sun, star, spiral, ball, apple, foot, bubble, drop, diamond, tooth, flower, moon, bubbles, heart
 
     /// The potty stamps' own art, where they already have this picture.
     var art: String? {
@@ -383,6 +602,7 @@ enum CutMark {
         case .star: "stamp-star"
         case .moon: "stamp-moon"
         case .sun: "stamp-sun"
+        case .heart: "stamp-heart"
         default: nil
         }
     }
@@ -441,14 +661,14 @@ struct CutMarkShape: Shape {
             }
             path = line.strokedPath(StrokeStyle(lineWidth: 0.11, lineCap: .round, lineJoin: .round))
         case .ball:
-            // A beach ball: solid, with its seams cut out.
+            // A ball: solid, with one wide band cut across it and a spot on top.
             var seams = Path()
-            for bend in [-0.34, 0.0, 0.34] as [CGFloat] {
-                seams.move(to: CGPoint(x: 0.5, y: 0.02))
-                seams.addQuadCurve(to: CGPoint(x: 0.5, y: 0.98), control: CGPoint(x: 0.5 + bend * 2, y: 0.5))
-            }
+            seams.move(to: CGPoint(x: 0.0, y: 0.5))
+            seams.addQuadCurve(to: CGPoint(x: 1.0, y: 0.42), control: CGPoint(x: 0.5, y: 0.78))
+            seams.move(to: CGPoint(x: 0.04, y: 0.22))
+            seams.addQuadCurve(to: CGPoint(x: 0.92, y: 0.16), control: CGPoint(x: 0.5, y: 0.5))
             path = Path(ellipseIn: CGRect(x: 0.02, y: 0.02, width: 0.96, height: 0.96))
-                .subtracting(seams.strokedPath(StrokeStyle(lineWidth: 0.06, lineCap: .round)))
+                .subtracting(seams.strokedPath(StrokeStyle(lineWidth: 0.07, lineCap: .round)))
         case .tooth:
             path.move(to: CGPoint(x: 0.5, y: 0.16))
             path.addCurve(to: CGPoint(x: 0.9, y: 0.3), control1: CGPoint(x: 0.64, y: 0.02), control2: CGPoint(x: 0.9, y: 0.04))
@@ -498,11 +718,40 @@ struct CutMarkShape: Shape {
             let full = Path(ellipseIn: CGRect(x: 0.06, y: 0.06, width: 0.88, height: 0.88))
             let bite = Path(ellipseIn: CGRect(x: 0.34, y: 0.0, width: 0.74, height: 0.74))
             path = full.subtracting(bite)
+        case .heart:
+            break
         case .bubbles:
             circle(0.34, 0.64, 0.3)
             circle(0.74, 0.34, 0.2)
             circle(0.3, 0.16, 0.12)
         }
         return path.applying(CGAffineTransform(scaleX: rect.width, y: rect.height)).offsetBy(dx: rect.minX, dy: rect.minY)
+    }
+}
+
+/// Every stamp on one sheet, to look them over: "-debugBookStyle stamps".
+struct StampSheetMock: View {
+    private let firsts = ["First smile", "First laugh", "Rolled over", "First food", "First steps", "First word",
+                          "First wee on the potty", "First tooth", "First haircut", "Slept all night", "First bath", "Something else"]
+
+    var body: some View {
+        let day = Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 14)) ?? .now
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                ForEach(Array(firsts.enumerated()), id: \.offset) { index, title in
+                    let look = FirstStamp.look(for: title)
+                    VStack(spacing: 6) {
+                        FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: day, age: "5 months",
+                                   tilt: index.isMultiple(of: 2) ? -5 : 4, seed: Double(index * 37 + 5))
+                            .fixedSize()
+                            .scaleEffect(look.frame.layout == .row ? 0.8 : 0.7)
+                            .frame(width: 180, height: 92)
+                        Text(title).font(.caption).foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+            .padding(.vertical, 8)
+        }
+        .background(Color(light: 0xFFFDF6, dark: 0x3A322B).ignoresSafeArea())
     }
 }
