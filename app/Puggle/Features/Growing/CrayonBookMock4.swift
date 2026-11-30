@@ -122,6 +122,33 @@ struct DateStamp: View {
 /// A rubber stamp with more to it (Tom, 30 November 2026): a double-ruled frame, the app's quatrefoil as its mark,
 /// the date large and the age small under it, inked unevenly and stamped at an angle. "-debugBookStyle crayon5".
 struct FirstStamp: View {
+    /// The picture cut into the stamp and the colour of its ink pad, by the kind of first (Tom, 30 November 2026).
+    /// Anything not known keeps the quatrefoil in red.
+    static func look(for title: String) -> (mark: String?, ink: Color) {
+        let name = title.lowercased()
+        func has(_ words: String...) -> Bool { words.contains { name.contains($0) } }
+        let red = DateStamp.ink
+        let blue = Color(light: 0x27407F, dark: 0xC6D4FF)
+        let green = Color(light: 0x1F6B3A, dark: 0x8FE0A8)
+        let purple = Color(light: 0x6A3A9A, dark: 0xD3B4F5)
+        let teal = Color(light: 0x0F6670, dark: 0x86D8E0)
+        let brown = Color(light: 0x8A4B14, dark: 0xEDB988)
+        if has("smile") { return ("icon-milestone-plain", red) }
+        if has("laugh", "giggle") { return ("icon-play-plain", purple) }
+        if has("roll", "tummy", "crawl", "sat", "sit") { return ("icon-tummy-time-plain", teal) }
+        if has("food", "solid") { return ("icon-solids-plain", brown) }
+        if has("step", "walk", "stood", "stand") { return ("icon-walk-plain", green) }
+        if has("word", "talk") { return ("icon-note-plain", blue) }
+        if has("potty", "wee", "poo") { return ("icon-potty-plain", green) }
+        if has("tooth", "teeth") { return ("icon-teeth-plain", teal) }
+        if has("haircut", "hair cut") { return ("icon-scissors-plain", purple) }
+        if has("sleep", "night") { return ("icon-sleep-plain", blue) }
+        if has("bath", "swim") { return ("icon-bath-plain", teal) }
+        return (nil, red)
+    }
+
+    var mark: String?
+    var ink = DateStamp.ink
     let date: Date
     var age = ""
     var tilt: Double = -7
@@ -129,11 +156,15 @@ struct FirstStamp: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            ZStack {
-                Quatrefoil().frame(width: 30, height: 30)
-                Quatrefoil().fill(Palette.scrap).frame(width: 11, height: 11).blendMode(.destinationOut)
+            if let mark {
+                Image(mark).resizable().scaledToFit().frame(width: 30, height: 30)
+            } else {
+                ZStack {
+                    Quatrefoil().frame(width: 30, height: 30)
+                    Quatrefoil().fill(Palette.scrap).frame(width: 11, height: 11).blendMode(.destinationOut)
+                }
+                .compositingGroup()
             }
-            .compositingGroup()
             VStack(alignment: .leading, spacing: 1) {
                 Text(date.formatted(.dateTime.day().month(.abbreviated).year()).uppercased())
                     .font(.system(.callout, design: .rounded).weight(.heavy))
@@ -156,7 +187,7 @@ struct FirstStamp: View {
                 RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(lineWidth: 1).padding(3.6)
             }
         }
-        .foregroundStyle(DateStamp.ink)
+        .foregroundStyle(ink)
         // Ink is heavier where the stamp was pressed and thin at the far corner.
         .mask {
             LinearGradient(colors: [.black, .black, .black.opacity(0.62)], startPoint: .topLeading, endPoint: .bottomTrailing)
