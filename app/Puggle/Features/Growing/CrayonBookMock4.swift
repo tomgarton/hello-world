@@ -126,47 +126,52 @@ struct FirstStamp: View {
     /// (Tom, 30 November 2026).
     /// The picture cut into the stamp and the colour of its ink pad, by the kind of first (Tom, 30 November 2026).
     /// Anything not known keeps the quatrefoil in red.
-    static func look(for title: String) -> (mark: CutMark?, ink: Color) {
+    /// It follows the rules the potty stamps already keep (Stamps.swift): a solid one-colour picture of something a
+    /// toddler can name, with a clear outline and any detail cut out to the paper; ink from the app's own pads;
+    /// drawn large; and worn the way a real impression is (StampWear). Where a potty stamp already has the picture
+    /// (star, moon) the same art is used.
+    static func look(for title: String) -> (mark: CutMark?, ink: Ink) {
         let name = title.lowercased()
         func has(_ words: String...) -> Bool { words.contains { name.contains($0) } }
-        let red = DateStamp.ink
-        let blue = Color(light: 0x27407F, dark: 0xC6D4FF)
-        let green = Color(light: 0x1F6B3A, dark: 0x8FE0A8)
-        let purple = Color(light: 0x6A3A9A, dark: 0xD3B4F5)
-        let teal = Color(light: 0x0F6670, dark: 0x86D8E0)
-        let brown = Color(light: 0x8A4B14, dark: 0xEDB988)
-        if has("smile") { return (.face, red) }
-        if has("laugh", "giggle") { return (.star, purple) }
-        if has("roll", "tummy", "crawl", "sat", "sit") { return (.spiral, teal) }
-        if has("food", "solid") { return (.apple, brown) }
-        if has("step", "walk", "stood", "stand") { return (.foot, green) }
-        if has("word", "talk") { return (.bubble, blue) }
-        if has("potty", "wee", "poo") { return (.drop, green) }
-        if has("tooth", "teeth") { return (.diamond, teal) }
-        if has("haircut", "hair cut") { return (.flower, purple) }
-        if has("sleep", "night") { return (.moon, blue) }
-        if has("bath", "swim") { return (.bubbles, teal) }
-        return (nil, red)
+        if has("smile") { return (.face, .red) }
+        if has("laugh", "giggle") { return (.star, .pink) }
+        if has("roll", "tummy", "crawl", "sat", "sit") { return (.ball, .purple) }
+        if has("food", "solid") { return (.apple, .green) }
+        if has("step", "walk", "stood", "stand") { return (.foot, .blue) }
+        if has("word", "talk") { return (.bubble, .teal) }
+        if has("potty", "wee", "poo") { return (.drop, .blue) }
+        if has("tooth", "teeth") { return (.tooth, .teal) }
+        if has("haircut", "hair cut") { return (.flower, .purple) }
+        if has("sleep", "night") { return (.moon, .purple) }
+        if has("bath", "swim") { return (.bubbles, .teal) }
+        return (nil, .red)
     }
 
     var mark: CutMark?
-    var ink = DateStamp.ink
+    var ink = Ink.red
     let date: Date
     var age = ""
     var tilt: Double = -7
     var seed: Double = 41
 
     var body: some View {
+        let wear = StampWear(seed: UInt64(abs(seed)) &* 2_654_435_761 &+ 11, gentle: true)
         HStack(spacing: 9) {
-            if let mark {
-                CutMarkShape(mark: mark).frame(width: 31, height: 31)
-            } else {
-                ZStack {
-                    Quatrefoil().frame(width: 30, height: 30)
-                    Quatrefoil().fill(Palette.scrap).frame(width: 11, height: 11).blendMode(.destinationOut)
+            Group {
+                if let art = mark?.art {
+                    Image(art).resizable().scaledToFit().frame(width: 34, height: 34)
+                } else if let mark {
+                    CutMarkShape(mark: mark).frame(width: 33, height: 33)
+                } else {
+                    ZStack {
+                        Quatrefoil().frame(width: 30, height: 30)
+                        Quatrefoil().fill(Palette.scrap).frame(width: 11, height: 11).blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
                 }
-                .compositingGroup()
             }
+            .mask { StampWearMask(wear: wear) }
+            // The words are left whole: wear that bit into the letters made the date hard to read.
             VStack(alignment: .leading, spacing: 1) {
                 Text(date.formatted(.dateTime.day().month(.abbreviated).year()).uppercased())
                     .font(.system(.callout, design: .rounded).weight(.heavy))
@@ -184,17 +189,14 @@ struct FirstStamp: View {
         .padding(.trailing, 14)
         .padding(.vertical, 8)
         .background {
+            // The frame is worn as the potty stamps are, in the gentle way.
             ZStack {
                 RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(lineWidth: 2.4)
                 RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(lineWidth: 1).padding(3.6)
             }
+            .mask { StampWearMask(wear: wear) }
         }
-        .foregroundStyle(ink)
-        // Ink is heavier where the stamp was pressed and thin at the far corner.
-        .mask {
-            LinearGradient(colors: [.black, .black, .black.opacity(0.62)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
-        .modifier(Inked(seed: seed))
+        .foregroundStyle(ink.colour)
         .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(date.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
@@ -225,7 +227,19 @@ extension HandSketch {
 }
 
 /// The shapes a stamp can carry.
-enum CutMark { case face, sun, star, spiral, apple, foot, bubble, drop, diamond, flower, moon, bubbles }
+enum CutMark {
+    case face, sun, star, spiral, ball, apple, foot, bubble, drop, diamond, tooth, flower, moon, bubbles
+
+    /// The potty stamps' own art, where they already have this picture.
+    var art: String? {
+        switch self {
+        case .star: "stamp-star"
+        case .moon: "stamp-moon"
+        case .sun: "stamp-sun"
+        default: nil
+        }
+    }
+}
 
 /// A cut shape, drawn in a unit square and fitted to the frame.
 struct CutMarkShape: Shape {
@@ -279,6 +293,23 @@ struct CutMarkShape: Shape {
                 if step == 0 { line.move(to: point) } else { line.addLine(to: point) }
             }
             path = line.strokedPath(StrokeStyle(lineWidth: 0.11, lineCap: .round, lineJoin: .round))
+        case .ball:
+            // A beach ball: solid, with its seams cut out.
+            var seams = Path()
+            for bend in [-0.34, 0.0, 0.34] as [CGFloat] {
+                seams.move(to: CGPoint(x: 0.5, y: 0.02))
+                seams.addQuadCurve(to: CGPoint(x: 0.5, y: 0.98), control: CGPoint(x: 0.5 + bend * 2, y: 0.5))
+            }
+            path = Path(ellipseIn: CGRect(x: 0.02, y: 0.02, width: 0.96, height: 0.96))
+                .subtracting(seams.strokedPath(StrokeStyle(lineWidth: 0.06, lineCap: .round)))
+        case .tooth:
+            path.move(to: CGPoint(x: 0.5, y: 0.16))
+            path.addCurve(to: CGPoint(x: 0.9, y: 0.3), control1: CGPoint(x: 0.64, y: 0.02), control2: CGPoint(x: 0.9, y: 0.04))
+            path.addCurve(to: CGPoint(x: 0.7, y: 0.97), control1: CGPoint(x: 0.9, y: 0.56), control2: CGPoint(x: 0.82, y: 0.97))
+            path.addCurve(to: CGPoint(x: 0.5, y: 0.62), control1: CGPoint(x: 0.6, y: 0.97), control2: CGPoint(x: 0.62, y: 0.62))
+            path.addCurve(to: CGPoint(x: 0.3, y: 0.97), control1: CGPoint(x: 0.38, y: 0.62), control2: CGPoint(x: 0.4, y: 0.97))
+            path.addCurve(to: CGPoint(x: 0.1, y: 0.3), control1: CGPoint(x: 0.18, y: 0.97), control2: CGPoint(x: 0.1, y: 0.56))
+            path.addCurve(to: CGPoint(x: 0.5, y: 0.16), control1: CGPoint(x: 0.1, y: 0.04), control2: CGPoint(x: 0.36, y: 0.02))
         case .apple:
             path.move(to: CGPoint(x: 0.5, y: 0.31))
             path.addCurve(to: CGPoint(x: 0.92, y: 0.5), control1: CGPoint(x: 0.62, y: 0.2), control2: CGPoint(x: 0.92, y: 0.22))

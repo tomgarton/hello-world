@@ -32,6 +32,10 @@ an ink stamp, stickers and tape**. If it could not be made that way, it does not
     promises one in exchange for doing something.
 11. **Movement is short and can be skipped.** Drawing on, the line's wobble, the sticker pressing down and the page
     turn are each brief. With Reduce Motion the page is simply there.
+13. **A stamp in the book is one of the app's stamps.** It keeps the rules the potty stamps keep: a solid one-colour
+    picture of something a toddler can name, with a clear outline and details cut out to the paper; ink from the
+    app's own pads; drawn large; worn the way a real impression is. A picture a potty stamp already has is reused
+    (Tom, 30 November 2026). The detailed pictures belong to the stickers.
 12. **Quiet by default.** Few sounds, soft ones, and none at night. (No sound is built yet.)
 
 ## Not decided
