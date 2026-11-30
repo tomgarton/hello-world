@@ -183,6 +183,9 @@ struct CrayonBookMock2: View {
         let seed = title.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
         let tilt: Double = number.isMultiple(of: 2) ? 1.6 : -1.8
         let drawing = HandSketchView.seconds(for: title, seed: seed, puggle: third)
+        // Ways to use the space left under the stamp (Tom, 30 November 2026), each kept: "-debugBookSpace big" draws
+        // the picture larger, "spread" shares the space out between the three things, "low" stamps larger and lower.
+        let space = fifth ? (UserDefaults.standard.string(forKey: "debugBookSpace") ?? "") : ""
         return stacked(
             ZStack {
                 paper
@@ -192,11 +195,14 @@ struct CrayonBookMock2: View {
                         .aspectRatio(160 / 120, contentMode: .fit)
                         .rotationEffect(.degrees(-tilt))
                         .padding(.horizontal, 6)
+                        .scaleEffect(space == "big" ? 1.2 : 1)
+                        .padding(.vertical, space == "big" ? 26 : 0)
                         .overlay(alignment: number.isMultiple(of: 2) ? .bottomLeading : .bottomTrailing) {
                             PressedSticker(style: fifth ? .forFirst(title) : StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"),
                                            size: 104, tilt: number.isMultiple(of: 2) ? -11 : 12, at: startAfter + drawing + 0.25)
                                 .offset(x: number.isMultiple(of: 2) ? -2 : 6, y: 30)
                         }
+                    if space == "spread" { Spacer(minLength: 0) }
                     // A paper label, taped on.
                     Text(title).displayFont(30)
                         .multilineTextAlignment(.center)
@@ -210,11 +216,13 @@ struct CrayonBookMock2: View {
                         .overlay(alignment: .bottomTrailing) { tape.rotationEffect(.degrees(-32)).offset(x: 14, y: 6) }
                         .rotationEffect(.degrees(tilt))
                         .padding(.top, 54)
+                    if space == "spread" || space == "low" { Spacer(minLength: 0) }
                     if fifth, let at = event.startedAt {
                         // Stamped under the label, towards the side the sticker is not on.
                         StampedDate(title: title, date: at, age: child.ageText(at: at), tilt: number.isMultiple(of: 2) ? -6 : 5,
                                     seed: Double(seed % 8999), shift: number.isMultiple(of: 2) ? 44 : -40)
-                            .padding(.top, 20)
+                            .scaleEffect(space == "low" ? 1.22 : 1, anchor: number.isMultiple(of: 2) ? .bottomTrailing : .bottomLeading)
+                            .padding(.top, space == "low" ? 34 : 20)
                     } else if let at = event.startedAt {
                         let age = child.ageText(at: at)
                         Text(at.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
@@ -222,7 +230,7 @@ struct CrayonBookMock2: View {
                             .foregroundStyle(Palette.muted)
                             .padding(.top, 14)
                     }
-                    Spacer(minLength: 0)
+                    if space == "low" { Color.clear.frame(height: 18) } else { Spacer(minLength: 0) }
                     Text("\(number) of \(count)").font(.footnote).monospacedDigit().foregroundStyle(Palette.muted)
                 }
                 .padding(.leading, 34)
