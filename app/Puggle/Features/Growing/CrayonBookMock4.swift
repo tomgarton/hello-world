@@ -1215,9 +1215,9 @@ enum Guilloche {
     ///     the whole thing is turned.
     /// A child's medallion is the same on every phone in the family, since all of this is stored and shared.
     /// With nothing given it is a plain one. The first go is kept: "-debugMedallionCurves first".
-    struct Medallion: Equatable {
+    struct Medallion: Equatable, Codable {
         /// The four kinds of even curve.
-        enum Kind: Int { case weave, star, loops, circles }
+        enum Kind: Int, Codable { case weave, star, loops, circles }
 
         // The first go's measures, still used by "-debugMedallionCurves first".
         var ring = 27.0, petals = 9.0, turns = 7, middle = 6.0
@@ -1710,7 +1710,12 @@ struct MedallionWelcomeMock: View {
             context.stroke(path.trimmedPath(from: 0, to: drawn), with: .color(colour.opacity(opacity)), style: fine)
         }
         line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.5, taking: dotted ? 1.4 : 1.2)
-        line(petals, Crayon.blue, night ? 0.85 : 0.7, from: dotted ? 2.7 : 3.0, taking: dotted ? 1.6 : 2.6)
+        if UserDefaults.standard.string(forKey: "debugMedallionInk") == "child" {
+            let drawn = ease((time - 3.0) / 2.6)
+            if drawn > 0 { MedallionInk.stroke(petals.trimmedPath(from: 0, to: drawn), in: context, colour: child.colourIndex, style: fine) }
+        } else {
+            line(petals, Crayon.blue, night ? 0.85 : 0.7, from: dotted ? 2.7 : 3.0, taking: dotted ? 1.6 : 2.6)
+        }
         line(middle, Crayon.slate, night ? 0.9 : 0.75, from: dotted ? 3.1 : 4.9, taking: dotted ? 1.2 : 1.0)
         if !dotted { time -= 1.7 }
 
@@ -1841,17 +1846,41 @@ struct MedallionWelcomeMock: View {
 }
 
 extension Child {
-    /// This child's medallion: from their birthday, their own record number, and their place among the
-    /// family's children by when they were added.
+    /// This child's medallion. Once it has been written down (`fixMedallion`) it is read back as it was, so a
+    /// corrected name or birthday, or a phone in another time zone, never redraws it. Until then it is worked out.
     var medallion: Guilloche.Medallion {
+        if let data = medallionRecipe?.data(using: .utf8), let fixed = try? JSONDecoder().decode(Guilloche.Medallion.self, from: data) {
+            return fixed
+        }
+        return workedOutMedallion
+    }
+
+    /// From their birthday, their name, their own record number, and their place among the family's children
+    /// by when they were added.
+    var workedOutMedallion: Guilloche.Medallion {
         let siblings = (family?.children ?? []).sorted { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") < ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
         return Guilloche.Medallion(born: birthDate, id: id, family: family?.id, order: siblings.firstIndex(of: self), name: name ?? "")
     }
+
+    /// Writes the medallion down, once. Does nothing if it is already written.
+    func fixMedallion() {
+        guard medallionRecipe == nil, let data = try? JSONEncoder().encode(workedOutMedallion) else { return }
+        medallionRecipe = String(data: data, encoding: .utf8)
+    }
 }
 
-/// A sheet of medallions for made-up children, to judge how different they come out: three families of four,
-/// one family to a row. Shown with "-debugBook Ollie -debugBookStyle medallions".
+/// A sheet of medallions for made-up children, to see how names and birthdays come out (Tom, 3 December 2026).
+/// Each row asks one question:
+///   1. three children of one family, with different names and birthdays;
+///   2. triplets: one family, one birthday, three names;
+///   3. one name, three birthdays, in three families;
+///   4. one name and one birthday, in three families: only the children's own numbers differ.
+/// "-debugMedallionInk child" draws each main band in a child's colour. "-debugMedallionSeed 2" deals other numbers.
+/// The first sheet, twelve at random with no names, is kept: "-debugMedallionSheet random".
+/// Shown with "-debugBook Ollie -debugBookStyle medallions".
 struct MedallionSheetMock: View {
+    private struct Entry { var name: String; var born: Date?; var mark: Guilloche.Medallion; var colour: Int16 }
+
     var body: some View {
         var random = SeededRandom(UInt64(UserDefaults.standard.integer(forKey: "debugMedallionSeed")) &+ 31)
         func number() -> UUID {
@@ -1860,30 +1889,84 @@ struct MedallionSheetMock: View {
             return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
                                bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
         }
-        var marks: [Guilloche.Medallion] = []
-        for _ in 0..<4 {
-            let family = number()
-            for order in 0..<3 {
-                let born = Calendar.current.date(from: DateComponents(year: 2024, month: Int(random.range(1, 13)), day: Int(random.range(1, 29))))
-                marks.append(Guilloche.Medallion(born: born, id: number(), family: family, order: order))
-            }
-        }
-        return ZStack {
-            Palette.sand.ignoresSafeArea()
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 14) {
-                ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
-                    Canvas { context, size in
-                        let centre = CGPoint(x: size.width / 2, y: size.height / 2), radius = min(size.width, size.height) / 2 - 2
-                        let fine = StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round)
-                        context.stroke(mark.ring(centre, radius), with: .color(Crayon.slate.opacity(0.8)), style: fine)
-                        context.stroke(mark.petals(centre, radius * 0.84), with: .color(Crayon.blue.opacity(0.7)), style: fine)
-                        context.stroke(mark.middle(centre, radius * 0.39), with: .color(Crayon.slate.opacity(0.75)), style: fine)
-                    }
-                    .aspectRatio(1, contentMode: .fit)
+        func day(_ day: Int, _ month: Int, _ year: Int) -> Date? { Calendar.current.date(from: DateComponents(year: year, month: month, day: day)) }
+        var entries: [Entry] = []
+        let named = UserDefaults.standard.string(forKey: "debugMedallionSheet") != "random"
+        if !named {
+            for _ in 0..<4 {
+                let family = number()
+                for order in 0..<3 {
+                    let born = day(Int(random.range(1, 29)), Int(random.range(1, 13)), 2024)
+                    entries.append(Entry(name: "", born: born, mark: Guilloche.Medallion(born: born, id: number(), family: family, order: order), colour: Int16(order)))
                 }
             }
-            .padding(.horizontal, 10)
+        } else {
+            // The sample family's names only.
+            let rows: [[(String, Date?)]] = [
+                [("Ollie", day(24, 6, 2026)), ("Bea", day(29, 4, 2024)), ("Kit", day(3, 1, 2025))],
+                [("Alex", day(12, 9, 2025)), ("Robin", day(12, 9, 2025)), ("Nan", day(12, 9, 2025))],
+                [("Kit", day(1, 3, 2025)), ("Kit", day(14, 8, 2025)), ("Kit", day(30, 12, 2025))],
+                [("Bea", day(7, 5, 2025)), ("Bea", day(7, 5, 2025)), ("Bea", day(7, 5, 2025))],
+            ]
+            for (index, row) in rows.enumerated() {
+                let together: UUID? = index < 2 ? number() : nil
+                for (order, child) in row.enumerated() {
+                    let mark = Guilloche.Medallion(born: child.1, id: number(), family: together ?? number(), order: together == nil ? 0 : order, name: child.0)
+                    entries.append(Entry(name: child.0, born: child.1, mark: mark, colour: Int16((index * 3 + order) % 8)))
+                }
+            }
+        }
+        let inChildColour = UserDefaults.standard.string(forKey: "debugMedallionInk") == "child"
+        let titles = ["One family", "Triplets: one family, one birthday", "One name, three birthdays", "One name and birthday, three families"]
+        return ZStack {
+            Palette.sand.ignoresSafeArea()
+            VStack(spacing: 8) {
+                ForEach(0..<4, id: \.self) { row in
+                    VStack(spacing: 3) {
+                        if named {
+                            Text(titles[row]).font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        HStack(spacing: 8) {
+                            ForEach(0..<3, id: \.self) { column in
+                                let entry = entries[row * 3 + column]
+                                VStack(spacing: 2) {
+                                    Canvas { context, size in
+                                        let centre = CGPoint(x: size.width / 2, y: size.height / 2), radius = min(size.width, size.height) / 2 - 2
+                                        let fine = StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round)
+                                        context.stroke(entry.mark.ring(centre, radius), with: .color(Crayon.slate.opacity(0.8)), style: fine)
+                                        let main = entry.mark.petals(centre, radius * 0.84)
+                                        if inChildColour {
+                                            MedallionInk.stroke(main, in: context, colour: entry.colour, style: fine)
+                                        } else {
+                                            context.stroke(main, with: .color(Crayon.blue.opacity(0.7)), style: fine)
+                                        }
+                                        context.stroke(entry.mark.middle(centre, radius * 0.39), with: .color(Crayon.slate.opacity(0.75)), style: fine)
+                                    }
+                                    .aspectRatio(1, contentMode: .fit)
+                                    if named {
+                                        Text(entry.name + (entry.born.map { ", " + $0.formatted(.dateTime.day().month(.abbreviated)) } ?? ""))
+                                            .font(.caption2).foregroundStyle(Palette.ink)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 50)
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// The main band in a child's own colour, a trial ("-debugMedallionInk child"). The colours children are given
+/// are pale, made to sit behind words, so a line in one alone is too faint: it is drawn in the colour, a little
+/// wider, and then again thinly in ink, which deepens it and keeps it that child's.
+enum MedallionInk {
+    static func stroke(_ path: Path, in context: GraphicsContext, colour: Int16, style: StrokeStyle) {
+        context.stroke(path, with: .color(Palette.childColour(colour)), style: StrokeStyle(lineWidth: style.lineWidth + 0.6, lineCap: .round, lineJoin: .round))
+        context.stroke(path, with: .color(Palette.ink.opacity(0.4)), style: style)
     }
 }

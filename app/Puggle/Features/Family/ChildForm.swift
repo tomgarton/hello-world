@@ -382,6 +382,8 @@ struct ChildDetailView: View {
     }
 
     private func save() {
+        // A child from before medallions were written down has theirs fixed as it is now, before any change here.
+        child.fixMedallion()
         child.name = draft.trimmedName
         child.birthDate = draft.birthDate
         child.colourIndex = Int16(draft.colour)

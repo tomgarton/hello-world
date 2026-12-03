@@ -26,6 +26,7 @@ struct FamilySnapshot: Codable {
         var birthMinutes: Int?
         var birthPlace: String?
         var birthWeight: Double?
+        var medallionRecipe: String?
     }
 
     struct EventCopy: Codable {
@@ -179,7 +180,7 @@ extension FamilyStore {
                              createdAt: child.createdAt, feedingRaw: child.feedingRaw,
                              pottyTraining: child.pottyTraining, archived: child.archived,
                              birthMinutes: child.birthMinutes?.intValue, birthPlace: child.birthPlace,
-                             birthWeight: child.birthWeight?.doubleValue)
+                             birthWeight: child.birthWeight?.doubleValue, medallionRecipe: child.medallionRecipe)
             },
             events: events.compactMap { event in
                 guard let id = event.id else { return nil }
@@ -252,6 +253,7 @@ extension FamilyStore {
             child.birthMinutes = saved.birthMinutes.map { NSNumber(value: $0) }
             child.birthPlace = saved.birthPlace
             child.birthWeight = saved.birthWeight.map { NSNumber(value: $0) }
+            child.medallionRecipe = saved.medallionRecipe
             child.family = family
             childByID[saved.id] = child
             result.children += 1

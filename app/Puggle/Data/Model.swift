@@ -88,6 +88,9 @@ final class Child: NSManagedObject, Identifiable {
     @NSManaged var birthMinutes: NSNumber?
     @NSManaged var birthPlace: String?
     @NSManaged var birthWeight: NSNumber?
+    /// The child's medallion, written down when it is first made, so it stays theirs as it was even if their
+    /// name or birthday is corrected later (3 December 2026). Nil until then; see `Child.medallion`.
+    @NSManaged var medallionRecipe: String?
     @NSManaged var family: Family?
     @NSManaged var events: Set<Event>?
 }
@@ -596,6 +599,7 @@ enum PuggleModel {
             attribute("birthMinutes", .integer16AttributeType),
             attribute("birthPlace", .stringAttributeType),
             attribute("birthWeight", .doubleAttributeType),
+            attribute("medallionRecipe", .stringAttributeType),
             childFamily, childEvents,
         ]
         event.properties = [

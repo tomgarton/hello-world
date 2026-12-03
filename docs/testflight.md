@@ -60,4 +60,4 @@ Uploaded with `zsh tools/testflight.sh` from `93454e9d` and accepted for process
 
 ## Before the next build: schema deploy needed (3 December 2026)
 
-Three optional fields were added to a child: `birthMinutes`, `birthPlace` and `birthWeight`. Before the next TestFlight build, run an Xcode build once so iCloud's Development side learns them, then in the CloudKit Console choose Deploy Schema Changes, to Production (Tom). Without that, a TestFlight build cannot sync a child who has them.
+Four optional fields were added to a child: `birthMinutes`, `birthPlace`, `birthWeight` and `medallionRecipe` (the child's rosette, written down when first made). Before the next TestFlight build, run an Xcode build once so iCloud's Development side learns them, then in the CloudKit Console choose Deploy Schema Changes, to Production (Tom). Without that, a TestFlight build cannot sync a child who has them.

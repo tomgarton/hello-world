@@ -203,6 +203,8 @@ final class FamilyStore: ObservableObject {
         child.feeding = feeding
         child.pottyTraining = pottyTraining
         child.family = family
+        // Their medallion is made now and written down, so it never changes under them.
+        child.fixMedallion()
         persistence.save()
         return child
     }
