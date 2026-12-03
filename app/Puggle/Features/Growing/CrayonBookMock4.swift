@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreMotion
 
 // Mock-ups, not features (30 November 2026). The page around the drawing, tried on top of the third crayon book:
 //   1. The lower part of the page is used: the date is stamped on in ink and the sticker sits beside it.
@@ -935,68 +936,76 @@ struct PassportBackdrop: View {
     /// Which place: 0 the bay, 1 the round hill.
     var scene = 0
     var number = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StateObject private var tilt = TiltReader()
+    private let style = UserDefaults.standard.string(forKey: "debugGuilloche") ?? ""
+    private let sweep = UserDefaults.standard.string(forKey: "debugTilt") == "sweep"
 
     var body: some View {
         let night = scheme == .dark
+        let quiet = style == "quiet"
         ZStack(alignment: .bottomLeading) {
             Canvas { context, size in
                 let w = size.width, h = size.height
                 let horizon = h * 0.44
                 func fill(_ path: Path, _ colour: Color, _ opacity: Double) { context.fill(path, with: .color(colour.opacity(opacity))) }
                 // Guilloche (Tom, 3 December 2026): thin curved lines repeated by rule, as security printing has them.
-                // A family of waves across the sky, a rosette in it, a small rosette under the page number, and a
-                // braided border round the page. Dark lines on the light page; light lines on the dark one.
-                let fine = StrokeStyle(lineWidth: 0.6, lineCap: .round, lineJoin: .round)
-                func rosette(_ centre: CGPoint, _ radius: CGFloat, petals: Double, turns: Int, _ colour: Color, _ opacity: Double) {
-                    var path = Path()
-                    for turn in 0..<turns {
-                        let phase = Double(turn) / Double(turns) * 2 * .pi / petals
-                        for step in 0...240 {
-                            let t = Double(step) / 240 * 2 * .pi
-                            let r = radius * CGFloat(0.6 + 0.4 * cos(petals * (t + phase)))
-                            let point = CGPoint(x: centre.x + r * CGFloat(cos(t)), y: centre.y + r * CGFloat(sin(t)))
-                            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                        }
-                    }
-                    context.stroke(path, with: .color(colour.opacity(opacity)), style: fine)
-                }
-                var waves = Path()
-                for line in 0..<22 {
-                    let base = h * 0.08 + CGFloat(line) * 6.5
-                    var x: CGFloat = 0
-                    waves.move(to: CGPoint(x: 0, y: base + 7 * CGFloat(sin(Double(line) * 0.32))))
-                    while x <= w {
-                        x += 4
-                        let y = base + 7 * CGFloat(sin(Double(x) / 34 + Double(line) * 0.32)) + 3 * CGFloat(sin(Double(x) / 11 - Double(line) * 0.5))
-                        waves.addLine(to: CGPoint(x: x, y: y))
-                    }
-                }
-                context.stroke(waves, with: .linearGradient(Gradient(colors: [Crayon.slate.opacity(night ? 0.34 : 0.3), Crayon.slate.opacity(0)]),
-                                                            startPoint: CGPoint(x: 0, y: h * 0.06), endPoint: CGPoint(x: 0, y: h * 0.3)), style: fine)
-                rosette(CGPoint(x: w * 0.25, y: h * 0.25), 62, petals: 9, turns: 7, Crayon.blue, night ? 0.4 : 0.3)
-                rosette(CGPoint(x: w * 0.25, y: h * 0.25), 30, petals: 6, turns: 5, Crayon.pink, night ? 0.4 : 0.3)
-                rosette(CGPoint(x: 28, y: h - 30), 34, petals: 8, turns: 6, Crayon.orange, night ? 0.5 : 0.42)
-                var braid = Path()
-                for strand in 0..<3 {
-                    let shift = Double(strand) / 3 * 2 * .pi
-                    for edge in 0..<4 {
-                        let length = edge.isMultiple(of: 2) ? w - 14 : h - 14
-                        var along: CGFloat = 0
-                        var first = true
-                        while along <= length {
-                            let out = 2.6 * CGFloat(sin(Double(along) / 5.2 + shift))
-                            let point: CGPoint = switch edge {
-                            case 0: CGPoint(x: 7 + along, y: 7 + out)
-                            case 1: CGPoint(x: w - 7 + out, y: 7 + along)
-                            case 2: CGPoint(x: w - 7 - along, y: h - 7 + out)
-                            default: CGPoint(x: 7 + out, y: h - 7 - along)
+                // Dark lines on the light page; light lines on the dark one. The lines themselves are in Guilloche.
+                if !quiet { Guilloche.draw(Guilloche.layers(size), in: context, night: night) }
+                // Guilloche (Tom, 3 December 2026): the first, quieter line work, kept: "-debugGuilloche quiet".
+                if quiet {
+                    let fine = StrokeStyle(lineWidth: 0.6, lineCap: .round, lineJoin: .round)
+                    func rosette(_ centre: CGPoint, _ radius: CGFloat, petals: Double, turns: Int, _ colour: Color, _ opacity: Double) {
+                        var path = Path()
+                        for turn in 0..<turns {
+                            let phase = Double(turn) / Double(turns) * 2 * .pi / petals
+                            for step in 0...240 {
+                                let t = Double(step) / 240 * 2 * .pi
+                                let r = radius * CGFloat(0.6 + 0.4 * cos(petals * (t + phase)))
+                                let point = CGPoint(x: centre.x + r * CGFloat(cos(t)), y: centre.y + r * CGFloat(sin(t)))
+                                if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
                             }
-                            if first { braid.move(to: point); first = false } else { braid.addLine(to: point) }
-                            along += 1.6
+                        }
+                        context.stroke(path, with: .color(colour.opacity(opacity)), style: fine)
+                    }
+                    var waves = Path()
+                    for line in 0..<22 {
+                        let base = h * 0.08 + CGFloat(line) * 6.5
+                        var x: CGFloat = 0
+                        waves.move(to: CGPoint(x: 0, y: base + 7 * CGFloat(sin(Double(line) * 0.32))))
+                        while x <= w {
+                            x += 4
+                            let y = base + 7 * CGFloat(sin(Double(x) / 34 + Double(line) * 0.32)) + 3 * CGFloat(sin(Double(x) / 11 - Double(line) * 0.5))
+                            waves.addLine(to: CGPoint(x: x, y: y))
                         }
                     }
+                    context.stroke(waves, with: .linearGradient(Gradient(colors: [Crayon.slate.opacity(night ? 0.34 : 0.3), Crayon.slate.opacity(0)]),
+                                                                startPoint: CGPoint(x: 0, y: h * 0.06), endPoint: CGPoint(x: 0, y: h * 0.3)), style: fine)
+                    rosette(CGPoint(x: w * 0.25, y: h * 0.25), 62, petals: 9, turns: 7, Crayon.blue, night ? 0.4 : 0.3)
+                    rosette(CGPoint(x: w * 0.25, y: h * 0.25), 30, petals: 6, turns: 5, Crayon.pink, night ? 0.4 : 0.3)
+                    rosette(CGPoint(x: 28, y: h - 30), 34, petals: 8, turns: 6, Crayon.orange, night ? 0.5 : 0.42)
+                    var braid = Path()
+                    for strand in 0..<3 {
+                        let shift = Double(strand) / 3 * 2 * .pi
+                        for edge in 0..<4 {
+                            let length = edge.isMultiple(of: 2) ? w - 14 : h - 14
+                            var along: CGFloat = 0
+                            var first = true
+                            while along <= length {
+                                let out = 2.6 * CGFloat(sin(Double(along) / 5.2 + shift))
+                                let point: CGPoint = switch edge {
+                                case 0: CGPoint(x: 7 + along, y: 7 + out)
+                                case 1: CGPoint(x: w - 7 + out, y: 7 + along)
+                                case 2: CGPoint(x: w - 7 - along, y: h - 7 + out)
+                                default: CGPoint(x: 7 + out, y: h - 7 - along)
+                                }
+                                if first { braid.move(to: point); first = false } else { braid.addLine(to: point) }
+                                along += 1.6
+                            }
+                        }
+                    }
+                    context.stroke(braid, with: .color(Crayon.slate.opacity(night ? 0.45 : 0.38)), style: fine)
                 }
-                context.stroke(braid, with: .color(Crayon.slate.opacity(night ? 0.45 : 0.38)), style: fine)
                 // Sky, down to the horizon.
                 context.fill(Path(CGRect(x: 0, y: h * 0.16, width: w, height: horizon - h * 0.16)),
                              with: .linearGradient(Gradient(colors: [Crayon.blue.opacity(0), Crayon.blue.opacity(night ? 0.22 : 0.13)]),
@@ -1078,11 +1087,194 @@ struct PassportBackdrop: View {
                 LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.66),
                                        .init(color: .black.opacity(0.4), location: 1)], startPoint: .top, endPoint: .bottom)
             }
+            // The line work catches the light as the phone is tilted (Tom, 3 December 2026), as the shiny inks
+            // on a passport page do. With Reduce Motion the band of light stays where it is.
+            if !quiet && style != "matt" {
+                if sweep && !reduceMotion {
+                    TimelineView(.animation) { timeline in
+                        let t = timeline.date.timeIntervalSinceReferenceDate
+                        GuillocheShine(lean: CGSize(width: sin(t * 1.3), height: 0.5 * sin(t * 0.8)), number: number)
+                    }
+                } else {
+                    GuillocheShine(lean: reduceMotion ? .zero : tilt.lean, number: number)
+                }
+            }
             Text("\(number)")
                 .font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(Crayon.orange.opacity(night ? 0.5 : 0.38))
+                .foregroundStyle(Crayon.orange.opacity(night ? 0.75 : 0.7))
                 .padding(.leading, 18).padding(.bottom, 12)
         }
         .accessibilityHidden(true)
+        .onAppear { if !reduceMotion && !sweep { tilt.start() } }
+        .onDisappear { tilt.stop() }
+    }
+}
+
+/// The guilloche on the passport page: every line is drawn by a rule, none by hand.
+enum Guilloche {
+    struct Layer {
+        var path: Path
+        var colour: Color
+        var opacity: Double
+        /// Full strength at the first height, gone by the second.
+        var fade: (from: CGFloat, to: CGFloat)? = nil
+    }
+
+    /// A rosette: one wavy ring, turned a little and drawn again, until the rings weave.
+    static func rosette(_ centre: CGPoint, _ radius: CGFloat, petals: Double, turns: Int, depth: Double = 0.4) -> Path {
+        var path = Path()
+        for turn in 0..<turns {
+            let phase = Double(turn) / Double(turns) * 2 * .pi / petals
+            for step in 0...300 {
+                let t = Double(step) / 300 * 2 * .pi
+                let r = radius * CGFloat(1 - depth + depth * cos(petals * (t + phase)))
+                let point = CGPoint(x: centre.x + r * CGFloat(cos(t)), y: centre.y + r * CGFloat(sin(t)))
+                if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+        }
+        return path
+    }
+
+    /// A band of strands that cross one another, along a straight run.
+    static func band(from start: CGPoint, length: CGFloat, strands: Int, swing: CGFloat, wave: Double, upright: Bool = false) -> Path {
+        var path = Path()
+        for strand in 0..<strands {
+            let shift = Double(strand) / Double(strands) * 2 * .pi
+            var along: CGFloat = 0
+            while along <= length {
+                let out = swing * CGFloat(sin(Double(along) / wave + shift))
+                let point = upright ? CGPoint(x: start.x + out, y: start.y + along) : CGPoint(x: start.x + along, y: start.y + out)
+                if along == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                along += 1.5
+            }
+        }
+        return path
+    }
+
+    static func layers(_ size: CGSize) -> [Layer] {
+        let w = size.width, h = size.height
+        var layers: [Layer] = []
+        // Two families of waves across the sky, running against each other.
+        var waves = Path(), counter = Path()
+        for line in 0..<30 {
+            let base = 70 + CGFloat(line) * 6.5
+            var x: CGFloat = 0
+            waves.move(to: CGPoint(x: 0, y: base + 7 * CGFloat(sin(Double(line) * 0.32))))
+            while x <= w {
+                x += 4
+                let y = base + 7 * CGFloat(sin(Double(x) / 34 + Double(line) * 0.32)) + 3 * CGFloat(sin(Double(x) / 11 - Double(line) * 0.5))
+                waves.addLine(to: CGPoint(x: x, y: y))
+            }
+        }
+        for line in 0..<15 {
+            let base = 74 + CGFloat(line) * 13
+            var x: CGFloat = 0
+            counter.move(to: CGPoint(x: 0, y: base + 10 * CGFloat(sin(Double(line) * 0.6))))
+            while x <= w {
+                x += 4
+                counter.addLine(to: CGPoint(x: x, y: base + 10 * CGFloat(sin(-Double(x) / 26 + Double(line) * 0.6))))
+            }
+        }
+        layers.append(Layer(path: waves, colour: Crayon.slate, opacity: 0.55, fade: (60, h * 0.42)))
+        layers.append(Layer(path: counter, colour: Crayon.blue, opacity: 0.34, fade: (60, h * 0.42)))
+        // The medallion in the sky: a rosette in a rosette, in a fine ring.
+        let sky = CGPoint(x: w * 0.25, y: h * 0.25)
+        layers.append(Layer(path: rosette(sky, 80, petals: 27, turns: 3, depth: 0.07), colour: Crayon.slate, opacity: 0.5))
+        layers.append(Layer(path: rosette(sky, 64, petals: 9, turns: 7), colour: Crayon.blue, opacity: 0.5))
+        layers.append(Layer(path: rosette(sky, 31, petals: 6, turns: 5), colour: Crayon.pink, opacity: 0.55))
+        // A second one low on the far side, and the one the page number sits on.
+        let low = CGPoint(x: w * 0.84, y: h * 0.62)
+        layers.append(Layer(path: rosette(low, 56, petals: 21, turns: 3, depth: 0.08), colour: Crayon.slate, opacity: 0.36))
+        layers.append(Layer(path: rosette(low, 44, petals: 7, turns: 6), colour: Crayon.green, opacity: 0.4))
+        layers.append(Layer(path: rosette(CGPoint(x: 28, y: h - 30), 37, petals: 8, turns: 6), colour: Crayon.orange, opacity: 0.6))
+        // A woven band under the page's name.
+        layers.append(Layer(path: band(from: CGPoint(x: w * 0.3, y: 60), length: w * 0.7 - 16, strands: 5, swing: 4.5, wave: 6.5),
+                            colour: Crayon.slate, opacity: 0.5))
+        // The border: a braid round the page with a hairline inside it.
+        var border = Path()
+        border.addPath(band(from: CGPoint(x: 8, y: 8), length: w - 16, strands: 4, swing: 3.2, wave: 5.2))
+        border.addPath(band(from: CGPoint(x: 8, y: h - 8), length: w - 16, strands: 4, swing: 3.2, wave: 5.2))
+        border.addPath(band(from: CGPoint(x: 8, y: 8), length: h - 16, strands: 4, swing: 3.2, wave: 5.2, upright: true))
+        border.addPath(band(from: CGPoint(x: w - 8, y: 8), length: h - 16, strands: 4, swing: 3.2, wave: 5.2, upright: true))
+        border.addPath(Path(CGRect(x: 14, y: 14, width: w - 28, height: h - 28)))
+        layers.append(Layer(path: border, colour: Crayon.slate, opacity: 0.6))
+        return layers
+    }
+
+    /// Drawn in each layer's own colour, or all in white when `plain` (for the shine to show through).
+    static func draw(_ layers: [Layer], in context: GraphicsContext, night: Bool, plain: Bool = false) {
+        let style = StrokeStyle(lineWidth: plain ? 1 : 0.75, lineCap: .round, lineJoin: .round)
+        for layer in layers {
+            let colour = plain ? Color.white : layer.colour.opacity(min(1, layer.opacity * (night ? 1.15 : 1)))
+            if let fade = layer.fade {
+                context.stroke(layer.path, with: .linearGradient(Gradient(colors: [colour, colour.opacity(0)]),
+                                                                 startPoint: CGPoint(x: 0, y: fade.from), endPoint: CGPoint(x: 0, y: fade.to)), style: style)
+            } else {
+                context.stroke(layer.path, with: .color(colour), style: style)
+            }
+        }
+    }
+}
+
+/// The guilloche lines, in white, for the shine to show through. It takes no tilt,
+/// so it is drawn once and not again as the phone moves.
+private struct GuillocheLines: View {
+    var number: Int
+    var body: some View {
+        Canvas { context, size in Guilloche.draw(Guilloche.layers(size), in: context, night: false, plain: true) }
+    }
+}
+
+/// A band of coloured light that lies across the line work and moves over it as the phone leans.
+struct GuillocheShine: View {
+    @Environment(\.colorScheme) private var scheme
+    /// How far the phone leans from where it was held, each way, from -1 to 1.
+    var lean: CGSize
+    var number: Int
+
+    var body: some View {
+        let night = scheme == .dark
+        let middle = 0.42 + lean.width * 0.62, rise = lean.height * 0.35
+        let strength = night ? 1.0 : 0.95
+        LinearGradient(stops: [.init(color: .clear, location: 0.39),
+                               .init(color: (night ? Color(hex: 0x8FF2E3) : Color(hex: 0x00A7A0)).opacity(strength), location: 0.45),
+                               .init(color: (night ? Color(hex: 0xFFF1A8) : Color(hex: 0xE8A200)).opacity(strength), location: 0.5),
+                               .init(color: (night ? Color(hex: 0xFFB3D9) : Color(hex: 0xE0368A)).opacity(strength), location: 0.55),
+                               .init(color: .clear, location: 0.61)],
+                       startPoint: UnitPoint(x: middle - 0.9, y: 0.25 + rise), endPoint: UnitPoint(x: middle + 0.9, y: 0.75 + rise))
+            .mask { GuillocheLines(number: number) }
+            .allowsHitTesting(false)
+    }
+}
+
+/// Reads how the phone is leaning, from the pull of gravity, measured from the way it is being held.
+/// What counts as "held" drifts slowly to the present lean, so any way of holding the phone works.
+@MainActor
+final class TiltReader: ObservableObject {
+    @Published var lean = CGSize.zero
+    private let manager = CMMotionManager()
+    private var rest: (x: Double, y: Double)?
+
+    func start() {
+        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        manager.deviceMotionUpdateInterval = 1.0 / 30
+        manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
+            guard let gravity = motion?.gravity else { return }
+            let x = gravity.x, y = gravity.y
+            MainActor.assumeIsolated { self?.took(x, y) }
+        }
+    }
+
+    func stop() {
+        manager.stopDeviceMotionUpdates()
+        rest = nil
+    }
+
+    private func took(_ x: Double, _ y: Double) {
+        var held = rest ?? (x, y)
+        held.x += (x - held.x) * 0.004
+        held.y += (y - held.y) * 0.004
+        rest = held
+        lean = CGSize(width: max(-1, min(1, (x - held.x) / 0.4)), height: max(-1, min(1, (y - held.y) / 0.4)))
     }
 }
