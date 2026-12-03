@@ -2237,14 +2237,15 @@ struct PassportLeatherMock: View {
     }
 }
 
-/// The bar at the foot with a Passport tab on it, drawn for the mock-up: the app has no such tab yet.
+/// The bar at the foot, drawn for the moment the mark goes to its book: the add-a-child sheet and first run
+/// cover the real bar, so this stands in for it, with the same five pages.
 struct TabBarMock: View {
     var lit: Bool
     let colour: Color
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Array([("house", "Today"), ("calendar", "History"), ("chart.bar", "Insights"), ("person.2", "Family"), ("book.closed", "Passport")].enumerated()), id: \.offset) { index, tab in
+            ForEach(Array([("house", "Today"), ("calendar", "History"), ("chart.bar", "Insights"), ("person.2", "Family"), (PassportTab.symbol, PassportTab.name)].enumerated()), id: \.offset) { index, tab in
                 VStack(spacing: 3) {
                     Image(systemName: index == 4 && lit ? "book.closed.fill" : tab.0).font(.system(size: 19, weight: .medium))
                     Text(tab.1).font(.system(size: 10, weight: .medium))

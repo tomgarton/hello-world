@@ -370,6 +370,11 @@ struct RootView: View {
                 }
                 FamilyView().modifier(PageFade(showing: tab == 3)).modifier(OwnBar(on: slidingBar))
                     .tabItem { Label("Family", systemImage: "person.2") }.tag(3)
+                // The book of firsts has a page of its own (Tom, 3 December 2026: "we'll need a new tab on the
+                // bottom bar"), so a child's mark has somewhere to go when it is made. It shows the passport
+                // trial as it stands. Its name is not settled: see `PassportTab`.
+                PassportBookTrial(closes: false).modifier(PageFade(showing: tab == 4)).modifier(OwnBar(on: slidingBar))
+                    .tabItem { Label(PassportTab.name, systemImage: PassportTab.symbol) }.tag(4)
             }
             .overlay {
                 // While a finger slides along the bar the page steps back and shows where it would land.
@@ -402,9 +407,17 @@ struct RootView: View {
     private var slidingBar: Bool { slidingSetting || UserDefaults.standard.string(forKey: "debugTabBar") == "slide" }
     private var barItems: [SlidingTabBar.Item] {
         [.init(id: 0, name: "Today", symbol: "house"), .init(id: 1, name: "History", symbol: "calendar"),
-         .init(id: 2, name: "Insights", symbol: "chart.bar"), .init(id: 3, name: "Family", symbol: "person.2")]
+         .init(id: 2, name: "Insights", symbol: "chart.bar"), .init(id: 3, name: "Family", symbol: "person.2"),
+         .init(id: 4, name: PassportTab.name, symbol: PassportTab.symbol)]
             .filter { !(justLog && $0.id == 2) }
     }
+}
+
+/// The book of firsts' place on the bar, named in one spot because the name is not settled (Tom, 3 December
+/// 2026: "is passport the right name for it?").
+enum PassportTab {
+    static let name = "Passport"
+    static let symbol = "book.closed"
 }
 
 /// Puts the system bar away on a page when Puggle's own bar is showing.

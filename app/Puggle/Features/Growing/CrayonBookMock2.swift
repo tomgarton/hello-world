@@ -736,8 +736,11 @@ struct PassportBookTrial: View {
     @Environment(\.dismiss) private var dismiss
     @FetchRequest(sortDescriptors: [SortDescriptor(\Child.createdAt)]) private var allChildren: FetchedResults<Child>
     @State private var chosen: Child?
+    /// False where the book is a page of its own on the bar at the foot, with nothing to close.
+    var closes = true
 
-    init() {
+    init(closes: Bool = true) {
+        self.closes = closes
         // The book reads its style as the mock-ups do. This sets it for this run only, and a launch setting still wins.
         UserDefaults.standard.register(defaults: ["debugBookStyle": "passport"])
     }
@@ -771,10 +774,12 @@ struct PassportBookTrial: View {
                     }
                     .accessibilityLabel("Whose book: \(child.displayName)")
                 }
-                Button { dismiss() } label: {
-                    Text("Close").font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16).frame(minHeight: 44)
-                        .background(Palette.paper, in: Capsule())
+                if closes {
+                    Button { dismiss() } label: {
+                        Text("Close").font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16).frame(minHeight: 44)
+                            .background(Palette.paper, in: Capsule())
+                    }
                 }
             }
             .buttonStyle(.plain)
