@@ -1201,11 +1201,15 @@ enum Guilloche {
         return layers
     }
 
+    /// On the light page the lines are printed paler (Tom, 3 December 2026: the first strong page was too much
+    /// in light). That page is kept: "-debugGuilloche strong".
+    static let lightStrength = UserDefaults.standard.string(forKey: "debugGuilloche") == "strong" ? 1.0 : 0.6
+
     /// Drawn in each layer's own colour, or all in white when `plain` (for the shine to show through).
     static func draw(_ layers: [Layer], in context: GraphicsContext, night: Bool, plain: Bool = false) {
         let style = StrokeStyle(lineWidth: plain ? 1 : 0.75, lineCap: .round, lineJoin: .round)
         for layer in layers {
-            let colour = plain ? Color.white : layer.colour.opacity(min(1, layer.opacity * (night ? 1.15 : 1)))
+            let colour = plain ? Color.white : layer.colour.opacity(min(1, layer.opacity * (night ? 1.15 : lightStrength)))
             if let fade = layer.fade {
                 context.stroke(layer.path, with: .linearGradient(Gradient(colors: [colour, colour.opacity(0)]),
                                                                  startPoint: CGPoint(x: 0, y: fade.from), endPoint: CGPoint(x: 0, y: fade.to)), style: style)
@@ -1235,7 +1239,7 @@ struct GuillocheShine: View {
     var body: some View {
         let night = scheme == .dark
         let middle = 0.42 + lean.width * 0.62, rise = lean.height * 0.35
-        let strength = night ? 1.0 : 0.95
+        let strength = night ? 1.0 : (Guilloche.lightStrength < 1 ? 0.7 : 0.95)
         LinearGradient(stops: [.init(color: .clear, location: 0.39),
                                .init(color: (night ? Color(hex: 0x8FF2E3) : Color(hex: 0x00A7A0)).opacity(strength), location: 0.45),
                                .init(color: (night ? Color(hex: 0xFFF1A8) : Color(hex: 0xE8A200)).opacity(strength), location: 0.5),
