@@ -1678,7 +1678,9 @@ struct MedallionWelcomeMock: View {
     /// leather(?) cover instead?"). A mock-up of the cover: the closed book slides under, and the mark turns
     /// from ink to a stamping in the leather, as a passport's crest is. "-debugMedallionFly cover", with
     /// "-debugMedallionFoil gold" (foil in the stamping, the default) or "bare" (pressed in and left).
-    private let onCover = UserDefaults.standard.string(forKey: "debugMedallionFly") == "cover"
+    /// Tom liked both the foil and the bare pressing (3 December 2026) and may let parents change their
+    /// cover later. Until then the cover in gold foil is what plays; the page is kept: "-debugMedallionFly page".
+    private let onCover = UserDefaults.standard.string(forKey: "debugMedallionFly") != "page"
     private let bareStamp = UserDefaults.standard.string(forKey: "debugMedallionFoil") == "bare"
     private let flyHeldAt = UserDefaults.standard.string(forKey: "debugMedallionFlyAt").flatMap(Double.init)
     @State private var leaving: Date?

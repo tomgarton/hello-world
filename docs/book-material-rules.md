@@ -41,6 +41,7 @@ an ink stamp, stickers and tape**. If it could not be made that way, it does not
 ## Not decided
 
 - Whether a page can hold a photo, taped in.
+- Whether a parent can change their child's passport cover: gold foil or a bare pressing for the mark, and perhaps the leather. Tom liked both finishes and said "at a later stage, if they so choose" (3 December 2026). Gold foil is the default until then; both are built as mock-ups.
 - Whether a toddler can draw on their own page.
 - Whether a stamp card starts with one stamp already on it.
 - A first that is both logged and a milestone earning two stickers (for example a first food).
