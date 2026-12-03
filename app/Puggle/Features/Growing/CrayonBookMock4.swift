@@ -943,6 +943,60 @@ struct PassportBackdrop: View {
                 let w = size.width, h = size.height
                 let horizon = h * 0.44
                 func fill(_ path: Path, _ colour: Color, _ opacity: Double) { context.fill(path, with: .color(colour.opacity(opacity))) }
+                // Guilloche (Tom, 3 December 2026): thin curved lines repeated by rule, as security printing has them.
+                // A family of waves across the sky, a rosette in it, a small rosette under the page number, and a
+                // braided border round the page. Dark lines on the light page; light lines on the dark one.
+                let fine = StrokeStyle(lineWidth: 0.6, lineCap: .round, lineJoin: .round)
+                func rosette(_ centre: CGPoint, _ radius: CGFloat, petals: Double, turns: Int, _ colour: Color, _ opacity: Double) {
+                    var path = Path()
+                    for turn in 0..<turns {
+                        let phase = Double(turn) / Double(turns) * 2 * .pi / petals
+                        for step in 0...240 {
+                            let t = Double(step) / 240 * 2 * .pi
+                            let r = radius * CGFloat(0.6 + 0.4 * cos(petals * (t + phase)))
+                            let point = CGPoint(x: centre.x + r * CGFloat(cos(t)), y: centre.y + r * CGFloat(sin(t)))
+                            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                        }
+                    }
+                    context.stroke(path, with: .color(colour.opacity(opacity)), style: fine)
+                }
+                var waves = Path()
+                for line in 0..<22 {
+                    let base = h * 0.08 + CGFloat(line) * 6.5
+                    var x: CGFloat = 0
+                    waves.move(to: CGPoint(x: 0, y: base + 7 * CGFloat(sin(Double(line) * 0.32))))
+                    while x <= w {
+                        x += 4
+                        let y = base + 7 * CGFloat(sin(Double(x) / 34 + Double(line) * 0.32)) + 3 * CGFloat(sin(Double(x) / 11 - Double(line) * 0.5))
+                        waves.addLine(to: CGPoint(x: x, y: y))
+                    }
+                }
+                context.stroke(waves, with: .linearGradient(Gradient(colors: [Crayon.slate.opacity(night ? 0.34 : 0.3), Crayon.slate.opacity(0)]),
+                                                            startPoint: CGPoint(x: 0, y: h * 0.06), endPoint: CGPoint(x: 0, y: h * 0.3)), style: fine)
+                rosette(CGPoint(x: w * 0.25, y: h * 0.25), 62, petals: 9, turns: 7, Crayon.blue, night ? 0.4 : 0.3)
+                rosette(CGPoint(x: w * 0.25, y: h * 0.25), 30, petals: 6, turns: 5, Crayon.pink, night ? 0.4 : 0.3)
+                rosette(CGPoint(x: 28, y: h - 30), 34, petals: 8, turns: 6, Crayon.orange, night ? 0.5 : 0.42)
+                var braid = Path()
+                for strand in 0..<3 {
+                    let shift = Double(strand) / 3 * 2 * .pi
+                    for edge in 0..<4 {
+                        let length = edge.isMultiple(of: 2) ? w - 14 : h - 14
+                        var along: CGFloat = 0
+                        var first = true
+                        while along <= length {
+                            let out = 2.6 * CGFloat(sin(Double(along) / 5.2 + shift))
+                            let point: CGPoint = switch edge {
+                            case 0: CGPoint(x: 7 + along, y: 7 + out)
+                            case 1: CGPoint(x: w - 7 + out, y: 7 + along)
+                            case 2: CGPoint(x: w - 7 - along, y: h - 7 + out)
+                            default: CGPoint(x: 7 + out, y: h - 7 - along)
+                            }
+                            if first { braid.move(to: point); first = false } else { braid.addLine(to: point) }
+                            along += 1.6
+                        }
+                    }
+                }
+                context.stroke(braid, with: .color(Crayon.slate.opacity(night ? 0.45 : 0.38)), style: fine)
                 // Sky, down to the horizon.
                 context.fill(Path(CGRect(x: 0, y: h * 0.16, width: w, height: horizon - h * 0.16)),
                              with: .linearGradient(Gradient(colors: [Crayon.blue.opacity(0), Crayon.blue.opacity(night ? 0.22 : 0.13)]),
