@@ -296,16 +296,32 @@ struct CrayonBookMock2: View {
         return stacked(
             ZStack {
                 paper
-                PassportBackdrop().padding(.leading, 30).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Group {
+                    if UserDefaults.standard.string(forKey: "debugPassportBack") == "lines" {
+                        PassportBackdropLines()
+                    } else {
+                        PassportBackdrop(scene: Int(child.colourIndex) % 2, number: 1)
+                    }
+                }
+                .padding(.leading, 30).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(spacing: 0) {
-                    Text("\(child.displayName)'s firsts").font(.footnote.weight(.semibold)).textCase(.uppercase).tracking(2)
-                        .foregroundStyle(Palette.muted)
+                    // Set small and to one side, as a passport names the place on its page.
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(child.displayName)'s firsts").font(.footnote.weight(.semibold)).textCase(.uppercase).tracking(2)
+                        if let first = entries.first?.date, let last = entries.last?.date {
+                            Text(first.formatted(.dateTime.month(.wide).year()) + " to " + last.formatted(.dateTime.month(.wide).year()))
+                                .font(.caption2).textCase(.uppercase).tracking(1.4)
+                        }
+                    }
+                    .foregroundStyle(Palette.muted)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 8)
                     PassportPage(entries: entries) { index in
                         guard index < firsts.count else { return }
                         withAnimation(reduceMotion ? nil : .spring(duration: 0.45)) { opened = index + 1 }
                     }
                     .padding(.vertical, 8)
-                    Text("1").font(.footnote).monospacedDigit().foregroundStyle(Palette.muted)
+                    Color.clear.frame(height: 14)
                 }
                 .padding(.leading, 34)
                 .padding(.trailing, 16)

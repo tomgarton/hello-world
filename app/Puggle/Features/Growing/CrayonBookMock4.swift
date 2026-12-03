@@ -867,7 +867,7 @@ struct PassportPage: View {
 /// The picture printed faintly under the stamps, as a passport's visa pages have (the Australian R series shows a
 /// landscape that turns to a night sky with a hidden animal under ultraviolet light). Ours is a pale crayon
 /// landscape; in the dark look the sun becomes a moon and stars, and someone peeks over the hill.
-struct PassportBackdrop: View {
+struct PassportBackdropLines: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -918,6 +918,116 @@ struct PassportBackdrop: View {
                 }
             }
             .opacity(night ? 0.2 : 0.13)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The printed page under the stamps, after the Australian R series passport Tom photographed (3 December 2026):
+/// a pale landscape across the lower two thirds that fades out at the top and the bottom, a fine squiggle pattern
+/// along the foot of the page, and a large pale page number in the corner. The ideas are taken, not the pictures:
+/// ours are two made-up places, a bay and a round hill, in the crayon colours.
+/// In the dark look the sky is a night sky with a moon, and someone peeks over the hill, as that passport's skies
+/// turn to night under ultraviolet light. The first backdrop (PassportBackdropLines) is kept:
+/// "-debugPassportBack lines".
+struct PassportBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+    /// Which place: 0 the bay, 1 the round hill.
+    var scene = 0
+    var number = 1
+
+    var body: some View {
+        let night = scheme == .dark
+        ZStack(alignment: .bottomLeading) {
+            Canvas { context, size in
+                let w = size.width, h = size.height
+                let horizon = h * 0.44
+                func fill(_ path: Path, _ colour: Color, _ opacity: Double) { context.fill(path, with: .color(colour.opacity(opacity))) }
+                // Sky, down to the horizon.
+                context.fill(Path(CGRect(x: 0, y: h * 0.16, width: w, height: horizon - h * 0.16)),
+                             with: .linearGradient(Gradient(colors: [Crayon.blue.opacity(0), Crayon.blue.opacity(night ? 0.22 : 0.13)]),
+                                                   startPoint: CGPoint(x: 0, y: h * 0.16), endPoint: CGPoint(x: 0, y: horizon)))
+                if night {
+                    var random = SeededRandom(UInt64(77 + scene))
+                    for _ in 0..<22 {
+                        let x = CGFloat(random.unit()) * w, y = h * 0.12 + CGFloat(random.unit()) * (horizon - h * 0.2), r = CGFloat(random.range(1, 2.2))
+                        fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), Crayon.yellow, 0.5)
+                    }
+                    let moon = Path(ellipseIn: CGRect(x: w * 0.7, y: h * 0.2, width: 34, height: 34))
+                        .subtracting(Path(ellipseIn: CGRect(x: w * 0.7 + 11, y: h * 0.2 - 5, width: 32, height: 32)))
+                    fill(moon, Crayon.yellow, 0.5)
+                }
+                if scene == 0 {
+                    // The sea, a far headland, a curve of sand, and green ground in front.
+                    fill(Path(CGRect(x: 0, y: horizon, width: w, height: h * 0.34)), Crayon.blue, 0.2)
+                    var headland = Path()
+                    headland.move(to: CGPoint(x: 0, y: horizon + 4))
+                    headland.addCurve(to: CGPoint(x: w * 0.62, y: horizon + 6), control1: CGPoint(x: w * 0.12, y: horizon - h * 0.11),
+                                      control2: CGPoint(x: w * 0.38, y: horizon - h * 0.09))
+                    headland.addLine(to: CGPoint(x: 0, y: horizon + h * 0.08))
+                    headland.closeSubpath()
+                    fill(headland, Crayon.green, 0.26)
+                    var ground = Path()
+                    ground.move(to: CGPoint(x: 0, y: h * 0.56))
+                    ground.addCurve(to: CGPoint(x: w, y: h * 0.70), control1: CGPoint(x: w * 0.25, y: h * 0.80), control2: CGPoint(x: w * 0.72, y: h * 0.78))
+                    ground.addLine(to: CGPoint(x: w, y: h)); ground.addLine(to: CGPoint(x: 0, y: h)); ground.closeSubpath()
+                    fill(ground.offsetBy(dx: 0, dy: -9), Crayon.yellow, 0.22)
+                    fill(ground, Crayon.green, 0.2)
+                } else {
+                    // A plain with one round hill on it, and scrub in front.
+                    fill(Path(CGRect(x: 0, y: horizon, width: w, height: h * 0.56)), Crayon.orange, 0.13)
+                    var hill = Path()
+                    hill.move(to: CGPoint(x: w * 0.2, y: horizon + 2))
+                    hill.addCurve(to: CGPoint(x: w * 0.92, y: horizon + 2), control1: CGPoint(x: w * 0.3, y: horizon - h * 0.2),
+                                  control2: CGPoint(x: w * 0.84, y: horizon - h * 0.19))
+                    hill.closeSubpath()
+                    fill(hill, Crayon.orange, 0.3)
+                    var random = SeededRandom(1203)
+                    for _ in 0..<26 {
+                        let x = CGFloat(random.unit()) * w, y = horizon + h * 0.06 + CGFloat(random.unit()) * h * 0.36
+                        let r = 6 + (y - horizon) / h * 30
+                        fill(Path(ellipseIn: CGRect(x: x - r, y: y - r * 0.5, width: r * 2, height: r)), Crayon.green, 0.16)
+                    }
+                }
+                if night {
+                    // Two ears and two eyes, over the land.
+                    let x = scene == 0 ? w * 0.2 : w * 0.56, y = scene == 0 ? horizon - h * 0.055 : horizon - h * 0.145
+                    var ears = Path()
+                    ears.addLines([CGPoint(x: x - 13, y: y + 6), CGPoint(x: x - 9, y: y - 9), CGPoint(x: x - 2, y: y + 2),
+                                   CGPoint(x: x + 2, y: y + 2), CGPoint(x: x + 9, y: y - 9), CGPoint(x: x + 13, y: y + 6)])
+                    ears.addQuadCurve(to: CGPoint(x: x - 13, y: y + 6), control: CGPoint(x: x, y: y + 16))
+                    fill(ears, Crayon.brown, 0.75)
+                    fill(Path(ellipseIn: CGRect(x: x - 7, y: y + 3, width: 3.4, height: 3.4)), Crayon.yellow, 0.9)
+                    fill(Path(ellipseIn: CGRect(x: x + 3.6, y: y + 3, width: 3.4, height: 3.4)), Crayon.yellow, 0.9)
+                }
+                // The squiggle pattern along the foot of the page.
+                var random = SeededRandom(909)
+                var squiggles = Path()
+                var y = h * 0.8
+                while y < h + 6 {
+                    var x = CGFloat(random.range(-8, 0))
+                    while x < w {
+                        let length = CGFloat(random.range(7, 15)), bend = CGFloat(random.range(-7, 7))
+                        squiggles.move(to: CGPoint(x: x, y: y + CGFloat(random.range(-2.5, 2.5))))
+                        squiggles.addQuadCurve(to: CGPoint(x: x + length, y: y + CGFloat(random.range(-3, 3))),
+                                               control: CGPoint(x: x + length / 2, y: y + bend))
+                        x += length + CGFloat(random.range(3, 7))
+                    }
+                    y += 7.5
+                }
+                context.stroke(squiggles, with: .linearGradient(Gradient(colors: [Crayon.slate.opacity(0), Crayon.slate.opacity(0.85)]),
+                                                                startPoint: CGPoint(x: 0, y: h * 0.8), endPoint: CGPoint(x: 0, y: h)),
+                               style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            }
+            // The page fades to plain paper at the foot, under the pattern.
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.66),
+                                       .init(color: .black.opacity(0.4), location: 1)], startPoint: .top, endPoint: .bottom)
+            }
+            Text("\(number)")
+                .font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(Crayon.orange.opacity(night ? 0.5 : 0.38))
+                .padding(.leading, 18).padding(.bottom, 12)
         }
         .accessibilityHidden(true)
     }
