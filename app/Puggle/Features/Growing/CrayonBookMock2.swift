@@ -14,14 +14,16 @@ struct CrayonBookMock2: View {
     private let page = UserDefaults.standard.integer(forKey: "debugBookPage")
     private let turns = UserDefaults.standard.string(forKey: "debugBookTurn") == "1"
     /// The third version: Puggle herself in the drawings, bill and all, in the more accurate wax crayon.
-    private let third = ["crayon3", "crayon4", "crayon5"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
+    private let third = ["crayon3", "crayon4", "crayon5", "passport"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
     /// The fourth version: the page around the drawing (CrayonBookMock4).
     private let fourth = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon4"
     /// The fifth version: the older layout again, with a sticker per first and a rubber stamp with more to it.
-    private let fifth = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon5"
+    private let fifth = ["crayon5", "passport"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
     /// The passport: only stamps on a page (PassportPage).
     private let passport = UserDefaults.standard.string(forKey: "debugBookStyle") == "passport"
     @State private var turn: Double = 0
+    /// In the passport, the first whose drawn page is open (counted from 1). Nil shows the page of stamps.
+    @State private var opened: Int? = { let n = UserDefaults.standard.integer(forKey: "debugBookOpen"); return n > 0 ? n : nil }()
 
     /// When the page turns. The fourth book waits for its own drawing and sticker; the earlier ones keep their fixed time.
     private var turnAfter: Double {
@@ -41,7 +43,25 @@ struct CrayonBookMock2: View {
             Palette.sand.ignoresSafeArea()
             Group {
                 if passport, !firsts.isEmpty {
-                    passportSheet(firsts)
+                    ZStack {
+                        passportSheet(firsts)
+                        if let opened, opened <= firsts.count {
+                            sheet(firsts[opened - 1], number: opened, of: firsts.count, startAfter: 0.7)
+                                .id(opened)
+                                .transition(.asymmetric(insertion: .scale(scale: 0.35).combined(with: .opacity), removal: .opacity))
+                        }
+                    }
+                    .overlay(alignment: .topLeading) {
+                        if opened != nil {
+                            Button { withAnimation(.easeInOut(duration: 0.3)) { opened = nil } } label: {
+                                Label("All firsts", systemImage: "chevron.left").font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 14).padding(.vertical, 9)
+                                    .background(Palette.paper, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .offset(x: 4, y: -52)
+                        }
+                    }
                 } else if page == 0 || firsts.isEmpty {
                     cover
                 } else {
@@ -62,6 +82,12 @@ struct CrayonBookMock2: View {
         }
         .foregroundStyle(Palette.ink)
         .task {
+            // For a film of the passport: the second stamp is tapped for you.
+            if passport, turns {
+                try? await Task.sleep(for: .seconds(2.5))
+                withAnimation(reduceMotion ? nil : .spring(duration: 0.45)) { opened = 2 }
+                return
+            }
             guard turns, !reduceMotion else { return }
             try? await Task.sleep(for: .seconds(turnAfter))
             withAnimation(.easeInOut(duration: 1.0)) { turn = 1 }
@@ -206,9 +232,12 @@ struct CrayonBookMock2: View {
                         .scaleEffect(space == "big" ? 1.2 : (space == "even" ? 1.1 : 1))
                         .padding(.vertical, space == "big" ? 26 : (space == "even" ? 12 : 0))
                         .overlay(alignment: number.isMultiple(of: 2) ? .bottomLeading : .bottomTrailing) {
+                            // In the passport a first has one mark, its stamp; the foil stickers stay in their own chapter.
+                            if !passport {
                             PressedSticker(style: fifth ? .forFirst(title) : StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"),
                                            size: space == "even" ? 78 : 104, tilt: number.isMultiple(of: 2) ? -11 : 12, at: startAfter + drawing + 0.25)
                                 .offset(x: number.isMultiple(of: 2) ? -2 : 6, y: space == "even" ? 14 : 30)
+                            }
                         }
                     if space == "spread" { Spacer(minLength: 0) }
                     if space == "even" { Spacer(minLength: 16) }
@@ -267,10 +296,15 @@ struct CrayonBookMock2: View {
         return stacked(
             ZStack {
                 paper
+                PassportBackdrop().padding(.leading, 30).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(spacing: 0) {
                     Text("\(child.displayName)'s firsts").font(.footnote.weight(.semibold)).textCase(.uppercase).tracking(2)
                         .foregroundStyle(Palette.muted)
-                    PassportPage(entries: entries).padding(.vertical, 8)
+                    PassportPage(entries: entries) { index in
+                        guard index < firsts.count else { return }
+                        withAnimation(reduceMotion ? nil : .spring(duration: 0.45)) { opened = index + 1 }
+                    }
+                    .padding(.vertical, 8)
                     Text("1").font(.footnote).monospacedDigit().foregroundStyle(Palette.muted)
                 }
                 .padding(.leading, 34)

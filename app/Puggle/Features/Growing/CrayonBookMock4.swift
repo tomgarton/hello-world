@@ -173,6 +173,8 @@ struct FirstStamp: View {
     var seed: Double = 41
     /// The name of the first, for a stamp that stands alone on a passport page (PassportPage). Nil leaves it off.
     var title: String?
+    /// A second ink for the date, as a real passport stamp often has (Tom's references, 3 December 2026).
+    var dateInk: Color?
 
     private var picture: some View {
         Group {
@@ -219,6 +221,7 @@ struct FirstStamp: View {
                         VStack(spacing: 1) {
                             picture.scaleEffect(0.8).frame(height: 27).mask { StampWearMask(wear: wear) }
                             Text(day).font(.system(size: 10.5, weight: .heavy, design: .rounded)).tracking(0.3)
+                                .foregroundStyle(dateInk ?? ink.colour)
                         }
                         rim(title.uppercased(), size: 12.5, step: 9.6, top: true)
                     } else {
@@ -236,6 +239,7 @@ struct FirstStamp: View {
                         Text(title.uppercased()).font(.system(.footnote, design: .rounded).weight(.heavy)).tracking(0.4)
                     }
                     Text(day).font(.system(title == nil ? .caption : .caption2, design: .rounded).weight(.heavy)).tracking(0.6)
+                        .foregroundStyle(dateInk ?? ink.colour)
                     if !age.isEmpty {
                         Text("AT \(age.uppercased())").font(.system(.caption2, design: .rounded).weight(.bold)).tracking(1.0)
                     }
@@ -260,6 +264,7 @@ struct FirstStamp: View {
                             Text(title.uppercased()).font(.system(.callout, design: .rounded).weight(.heavy)).tracking(0.8)
                             Text(day + (age.isEmpty ? "" : "  ·  AT \(age.uppercased())"))
                                 .font(.system(.caption2, design: .rounded).weight(.bold)).tracking(1.0)
+                                .foregroundStyle(dateInk ?? ink.colour)
                         } else {
                             Text(day).font(.system(.callout, design: .rounded).weight(.heavy)).tracking(1.0)
                             if !age.isEmpty {
@@ -592,7 +597,7 @@ struct BannerShape: Shape {
 
 extension HandSketch {
     /// On for the fourth and fifth books only, so the third stays as it was.
-    static let shapedSleeves = ["crayon4", "crayon5"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
+    static let shapedSleeves = ["crayon4", "crayon5", "passport"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
 
     /// A sleeve from shoulder to wrist: coloured in and given its own thin outline, so it shows against the dress.
     mutating func sleeve(_ pencil: inout Pencil, from shoulder: CGPoint, to wrist: CGPoint, s: CGFloat) {
@@ -817,31 +822,103 @@ struct StampedDate: View {
     }
 }
 
-/// The book as a passport (Tom, 3 December 2026): a page holds only stamps. Each first is one stamp that carries its
-/// name, date, age and picture, pressed at its own angle, and the page fills as the child grows. No drawing, label
-/// or sticker. "-debugBookStyle passport"; "-debugBookFull 1" adds made-up firsts to show a fuller page.
+/// The book as a passport (Tom, 3 December 2026): the contents page holds only stamps. Each first is one stamp that
+/// carries its name, date, age and picture, pressed at its own angle, and the page fills as the child grows.
+/// The stamps run in date order down the page, stepping from side to side and overlapping a little; only the angle
+/// and the overlap vary, so the order stays readable. Tapping a stamp opens that first's drawn page.
+/// "-debugBookStyle passport"; "-debugBookFull 1" adds made-up firsts; "-debugBookOpen 2" opens the second first.
 struct PassportPage: View {
     struct Entry { let title: String; let date: Date; let age: String }
 
     let entries: [Entry]
+    var open: (Int) -> Void = { _ in }
 
     var body: some View {
         GeometryReader { area in
             let count = max(entries.count, 1)
             let slot = area.size.height / CGFloat(count)
+            let scale: CGFloat = count > 6 ? 0.74 : (count > 4 ? 0.82 : 0.95)
             ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
                 let look = FirstStamp.look(for: entry.title)
                 let seed = entry.title.unicodeScalars.reduce(UInt64(7)) { ($0 &* 31) &+ UInt64($1.value) }
                 var random = SeededRandom(seed)
-                let tilt = random.range(4, 10) * (index.isMultiple(of: 2) ? -1 : 1)
-                let side: CGFloat = (index.isMultiple(of: 2) ? -1 : 1) * CGFloat(random.range(10, 30))
-                FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: entry.date, age: entry.age,
-                           tilt: tilt, seed: Double(seed % 8999), title: entry.title)
-                    .frame(maxWidth: (area.size.width - 36) / (count > 5 ? 0.86 : (count > 3 ? 0.96 : 1.08)))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .scaleEffect(count > 5 ? 0.86 : (count > 3 ? 0.96 : 1.08))
-                    .position(x: area.size.width / 2 + side, y: slot * (CGFloat(index) + 0.5))
+                let tilt = random.range(3, 11) * (random.unit() < 0.5 ? -1 : 1)
+                // A postmark keeps to the left, so its wavy lines stay on the page.
+                let left = index.isMultiple(of: 2) || look.frame == .postmark
+                let inset = CGFloat(random.range(0, 16))
+                // The date in a second ink: red, or blue where the stamp itself is a red.
+                let second = [Ink.red, .pink, .orange].contains(look.ink) ? Ink.blue.colour : Ink.red.colour
+                Button { open(index) } label: {
+                    FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: entry.date, age: entry.age,
+                               tilt: tilt, seed: Double(seed % 8999), title: entry.title, dateInk: second)
+                        .frame(maxWidth: (area.size.width - 24) / scale)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .fixedSize()
+                        .scaleEffect(scale)
+                }
+                .buttonStyle(.plain)
+                .frame(width: area.size.width - 8 - inset, alignment: left ? .leading : .trailing)
+                .position(x: area.size.width / 2 + (left ? -1 : 1) * inset / 2, y: slot * (CGFloat(index) + 0.5))
             }
         }
+    }
+}
+
+/// The picture printed faintly under the stamps, as a passport's visa pages have (the Australian R series shows a
+/// landscape that turns to a night sky with a hidden animal under ultraviolet light). Ours is a pale crayon
+/// landscape; in the dark look the sun becomes a moon and stars, and someone peeks over the hill.
+struct PassportBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        GeometryReader { area in
+            let w = area.size.width, h = area.size.height
+            let night = scheme == .dark
+            ZStack {
+                // Two hills.
+                CrayonStroke(path: Path { path in
+                    path.move(to: CGPoint(x: -10, y: h * 0.80))
+                    path.addQuadCurve(to: CGPoint(x: w * 0.62, y: h * 0.84), control: CGPoint(x: w * 0.26, y: h * 0.60))
+                }, colour: Crayon.green, width: 7, paper: Palette.scrap)
+                CrayonStroke(path: Path { path in
+                    path.move(to: CGPoint(x: w * 0.38, y: h * 0.88))
+                    path.addQuadCurve(to: CGPoint(x: w + 10, y: h * 0.78), control: CGPoint(x: w * 0.74, y: h * 0.62))
+                }, colour: Crayon.green, width: 7, paper: Palette.scrap)
+                if night {
+                    // A moon, a few stars, and two ears and two eyes over the hill.
+                    CrayonStroke(path: Path { path in
+                        path.addArc(center: CGPoint(x: w * 0.76, y: h * 0.16), radius: 26, startAngle: .degrees(60), endAngle: .degrees(280), clockwise: false)
+                        path.addQuadCurve(to: CGPoint(x: w * 0.76 + 13, y: h * 0.16 + 22.5), control: CGPoint(x: w * 0.76 - 6, y: h * 0.16 + 2))
+                    }, colour: Crayon.yellow, width: 6, paper: Palette.scrap)
+                    ForEach(0..<6, id: \.self) { star in
+                        let x = w * [0.14, 0.34, 0.52, 0.9, 0.22, 0.62][star], y = h * [0.10, 0.22, 0.08, 0.34, 0.40, 0.30][star]
+                        CrayonStroke(path: Path { path in
+                            path.move(to: CGPoint(x: x - 5, y: y)); path.addLine(to: CGPoint(x: x + 5, y: y))
+                            path.move(to: CGPoint(x: x, y: y - 5)); path.addLine(to: CGPoint(x: x, y: y + 5))
+                        }, colour: Crayon.yellow, width: 3.5, paper: Palette.scrap)
+                    }
+                    CrayonStroke(path: Path { path in
+                        let x = w * 0.27, y = h * 0.685
+                        path.move(to: CGPoint(x: x - 20, y: y + 10)); path.addLine(to: CGPoint(x: x - 15, y: y - 12)); path.addLine(to: CGPoint(x: x - 6, y: y + 2))
+                        path.move(to: CGPoint(x: x + 6, y: y + 2)); path.addLine(to: CGPoint(x: x + 15, y: y - 12)); path.addLine(to: CGPoint(x: x + 20, y: y + 10))
+                        path.addEllipse(in: CGRect(x: x - 10, y: y + 8, width: 4, height: 4))
+                        path.addEllipse(in: CGRect(x: x + 6, y: y + 8, width: 4, height: 4))
+                    }, colour: Crayon.brown, width: 4, paper: Palette.scrap)
+                } else {
+                    // A sun with rays.
+                    CrayonStroke(path: Path { path in
+                        let centre = CGPoint(x: w * 0.76, y: h * 0.16)
+                        path.addEllipse(in: CGRect(x: centre.x - 24, y: centre.y - 24, width: 48, height: 48))
+                        for ray in 0..<8 {
+                            let angle = Double(ray) / 8 * 2 * .pi
+                            path.move(to: CGPoint(x: centre.x + CGFloat(cos(angle)) * 34, y: centre.y + CGFloat(sin(angle)) * 34))
+                            path.addLine(to: CGPoint(x: centre.x + CGFloat(cos(angle)) * 46, y: centre.y + CGFloat(sin(angle)) * 46))
+                        }
+                    }, colour: Crayon.yellow, width: 6, paper: Palette.scrap)
+                }
+            }
+            .opacity(night ? 0.2 : 0.13)
+        }
+        .accessibilityHidden(true)
     }
 }
