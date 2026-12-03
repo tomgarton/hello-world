@@ -1960,7 +1960,8 @@ struct MedallionWelcomeMock: View {
                 let along = -210 + 420 * ease(passing)
                 // What colour the glint is (Tom, 3 December 2026: not sure it should be gold): "gold", the
                 // child's colour ("child"), or plain light ("white"). "-debugMedallionShineColour".
-                let shineColour = UserDefaults.standard.string(forKey: "debugMedallionShineColour") ?? "gold"
+                // Tom chose "white" (3 December 2026); the others are kept.
+                let shineColour = UserDefaults.standard.string(forKey: "debugMedallionShineColour") ?? "white"
                 let plain = shineColour == "white"
                 let foil = plain ? Color.white
                     : shineColour == "child" ? (night ? Palette.childColour(child.colourIndex) : MedallionInk.line(child.colourIndex))
