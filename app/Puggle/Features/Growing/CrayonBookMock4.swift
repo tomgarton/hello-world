@@ -1469,3 +1469,129 @@ final class TiltReader: ObservableObject {
         lean = CGSize(width: max(-1, min(1, (x - held.x) / 0.35)), height: max(-1, min(1, (held.y - y) / 0.35)))
     }
 }
+
+/// A mock-up for the moment a child is added (Tom, 3 December 2026), after the way a watch is paired with a
+/// phone: there a cloud of dots swirls, winds itself into lines, and settles as a rosette with words round it.
+/// The idea is taken, not the picture. Ours is the child's own medallion, the one printed on their page of
+/// firsts and made from their birthday: dots gather out of the paper, the lines are drawn through them, the
+/// name and birthday are set round the rim a letter at a time, and the child's initial lands in the middle.
+/// Shown with "-debugBook Ollie -debugBookStyle medallion". Tap to play it again. With Reduce Motion it is
+/// simply there, finished.
+struct MedallionWelcomeMock: View {
+    @ObservedObject var child: Child
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+    @State private var started = Date()
+    /// For a still picture: "-debugMedallionAt 2.2" holds the animation at that many seconds.
+    private let heldAt = UserDefaults.standard.string(forKey: "debugMedallionAt").flatMap(Double.init)
+
+    private struct Dot { var home: CGPoint; var from: CGPoint; var wait: Double }
+
+    var body: some View {
+        let mark = Guilloche.Medallion(born: child.birthDate)
+        let name = child.displayName
+        ZStack {
+            Palette.sand.ignoresSafeArea()
+            TimelineView(.animation(paused: reduceMotion || heldAt != nil)) { timeline in
+                let time = heldAt ?? (reduceMotion ? 99 : timeline.date.timeIntervalSince(started))
+                VStack(spacing: 30) {
+                    Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) }
+                        .frame(width: 320, height: 320)
+                        .accessibilityHidden(true)
+                    VStack(spacing: 8) {
+                        Text("\(name)\u{2019}s mark").font(.title2.weight(.semibold))
+                        Text("Made from \(name)\u{2019}s birthday. It is printed in \(name)\u{2019}s book of firsts.")
+                            .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 40)
+                    .opacity(min(1, max(0, (time - 5.2) / 0.5)))
+                }
+            }
+        }
+        .foregroundStyle(Palette.ink)
+        .contentShape(Rectangle())
+        .onTapGesture { started = Date() }
+    }
+
+    private func ease(_ x: Double) -> Double { let c = min(1, max(0, x)); return c * c * (3 - 2 * c) }
+
+    private func draw(in context: GraphicsContext, size: CGSize, mark: Guilloche.Medallion, time: Double) {
+        let night = scheme == .dark
+        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        let ring = Guilloche.rosette(centre, 112, petals: mark.ring, turns: 3, depth: 0.07)
+        let petals = Guilloche.rosette(centre, 94, petals: mark.petals, turns: mark.turns)
+        let middle = Guilloche.rosette(centre, 44, petals: mark.middle, turns: 5)
+
+        // 1. The dots: they drift in a loose cloud, then each swirls in to its place on a line.
+        var random = SeededRandom(4242)
+        var dots: [Dot] = []
+        func place(_ radius: Double, _ count: Double, _ turns: Int, _ depth: Double, every: Int) {
+            for turn in 0..<turns {
+                let phase = Double(turn) / Double(turns) * 2 * .pi / count
+                for step in stride(from: 0, to: 300, by: every) {
+                    let t = Double(step) / 300 * 2 * .pi
+                    let r = radius * (1 - depth + depth * cos(count * (t + phase)))
+                    let far = random.range(20, 150), turnFar = random.range(0, 2 * .pi)
+                    dots.append(Dot(home: CGPoint(x: r * cos(t), y: r * sin(t)),
+                                    from: CGPoint(x: far * cos(turnFar), y: far * sin(turnFar)), wait: random.range(0, 0.7)))
+                }
+            }
+        }
+        place(112, mark.ring, 3, 0.07, every: 3)
+        place(94, mark.petals, mark.turns, 0.4, every: 5)
+        place(44, mark.middle, 5, 0.4, every: 10)
+        let dotsGo = 1 - ease((time - 3.0) / 1.0)
+        if dotsGo > 0 {
+            let appear = ease(time / 0.6)
+            for dot in dots {
+                let gather = ease((time - 0.9 - dot.wait) / 1.7)
+                // The cloud turns slowly; a dot's own swirl unwinds as it comes home.
+                let swing = (1 - gather) * (1.6 + time * 0.35)
+                let fromX = dot.from.x * cos(swing) - dot.from.y * sin(swing), fromY = dot.from.x * sin(swing) + dot.from.y * cos(swing)
+                let x = fromX + (dot.home.x - fromX) * gather, y = fromY + (dot.home.y - fromY) * gather
+                let r = 0.9 + 0.5 * (1 - gather)
+                context.fill(Path(ellipseIn: CGRect(x: centre.x + x - r, y: centre.y + y - r, width: r * 2, height: r * 2)),
+                             with: .color(Crayon.slate.opacity((night ? 0.9 : 0.75) * appear * dotsGo)))
+            }
+        }
+
+        // 2. The lines are drawn through the dots: the ring, then the petals, then the middle.
+        let fine = StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round)
+        func line(_ path: Path, _ colour: Color, _ opacity: Double, from start: Double, taking length: Double) {
+            let drawn = ease((time - start) / length)
+            guard drawn > 0 else { return }
+            context.stroke(path.trimmedPath(from: 0, to: drawn), with: .color(colour.opacity(opacity)), style: fine)
+        }
+        line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.5, taking: 1.4)
+        line(petals, Crayon.blue, night ? 0.85 : 0.7, from: 2.7, taking: 1.6)
+        line(middle, Crayon.slate, night ? 0.9 : 0.75, from: 3.1, taking: 1.2)
+
+        // 3. The name and the birthday, set round the rim a letter at a time.
+        var words = child.displayName.uppercased()
+        if let born = child.birthDate { words += "  \u{00B7}  BORN " + born.formatted(.dateTime.day().month(.wide).year()).uppercased() }
+        words += "  \u{00B7}  "
+        let letters = Array(words)
+        for (index, letter) in letters.enumerated() {
+            let shown = ease((time - 4.0 - Double(index) * 0.03) / 0.18)
+            guard shown > 0 else { continue }
+            var turned = context
+            turned.translateBy(x: centre.x, y: centre.y)
+            turned.rotate(by: .radians(Double(index) / Double(letters.count) * 2 * .pi))
+            turned.opacity = shown
+            turned.draw(Text(String(letter)).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(Palette.ink),
+                        at: CGPoint(x: 0, y: -134 - (1 - shown) * 4))
+        }
+
+        // 4. The child's initial lands in the middle, in their colour.
+        let landed = ease((time - 4.6) / 0.35)
+        if landed > 0 {
+            let r = 19 * (0.6 + 0.4 * landed)
+            context.fill(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)),
+                         with: .color(Palette.childColour(child.colourIndex).opacity(landed)))
+            var middleText = context
+            middleText.opacity = landed
+            middleText.draw(Text(String(child.displayName.prefix(1)).uppercased()).font(.system(size: 19, weight: .bold, design: .rounded))
+                .foregroundStyle(Color(hex: 0x3A2A20)), at: centre)
+        }
+    }
+}

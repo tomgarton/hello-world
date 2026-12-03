@@ -164,6 +164,8 @@ struct ChildBookMockHook: ViewModifier {
                 let style = UserDefaults.standard.string(forKey: "debugBookStyle")
                 if style == "stamps" {
                     StampSheetMock()
+                } else if style == "medallion" {
+                    MedallionWelcomeMock(child: child)
                 } else if style == "covers" {
                     BookCoverGallery(child: child)
                 } else if style == "crayoncompare" {
