@@ -36,7 +36,7 @@ an ink stamp, stickers and tape**. If it could not be made that way, it does not
     picture of something a toddler can name, with a clear outline and details cut out to the paper; ink from the
     app's own pads; drawn large; worn the way a real impression is. A picture a potty stamp already has is reused
     (Tom, 30 November 2026). The detailed pictures belong to the stickers.
-12. **Quiet by default.** Few sounds, soft ones, and none at night. (No sound is built yet.)
+12. **Quiet by default.** Few sounds, soft ones, and none at night. (One sound is built: the notes as a child's mark is finished, 3 December 2026. The phone's silent switch silences it.)
 
 ## Not decided
 

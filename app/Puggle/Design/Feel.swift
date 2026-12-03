@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreHaptics
 import SwiftUI
 import UIKit
@@ -49,11 +50,115 @@ enum Haptics {
         }
     }
 
+    /// A soft swell with nothing sharp in it: light passing through a child's mark as it is finished.
+    static func swell() {
+        guard isOn else { return }
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return tap() }
+        let rise = CHHapticParameterCurve(parameterID: .hapticIntensityControl,
+                                          controlPoints: [.init(relativeTime: 0, value: 0.1), .init(relativeTime: 0.35, value: 1), .init(relativeTime: 0.9, value: 0)],
+                                          relativeTime: 0)
+        let hum = CHHapticEvent(eventType: .hapticContinuous,
+                                parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.5),
+                                             CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.1)],
+                                relativeTime: 0, duration: 0.9)
+        do {
+            if engine == nil { engine = try CHHapticEngine() }
+            try engine?.start()
+            let player = try engine?.makePlayer(with: CHHapticPattern(events: [hum], parameterCurves: [rise]))
+            try player?.start(atTime: CHHapticTimeImmediate)
+        } catch {
+            tap()
+        }
+    }
+
     /// A stamp landing on paper: one heavy hit.
     static func thud() { guard isOn else { return }; UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1) }
 
     /// One notch of a stepper.
     static func step() { guard isOn else { return }; UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.6) }
+}
+
+/// The app's sounds: few, soft, and none at night (`docs/book-material-rules.md`, rule 12). They are made here
+/// from plain tones, so there are no sound files. They play as "ambient" sound: the phone's silent switch
+/// silences them and they never stop someone's music.
+@MainActor
+enum Sounds {
+    /// No switch in Settings yet; "sounds" set to false turns them off.
+    static var isOn: Bool { UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true }
+
+    /// One struck note: when it starts, its pitch, how loud, and how long it rings.
+    struct Note { var at: Double; var pitch: Double; var loud: Double; var ring: Double }
+
+    private static var engine: AVAudioEngine?
+    private static var player: AVAudioPlayerNode?
+    private static var markTune: AVAudioPCMBuffer?
+
+    /// A child's mark being drawn: a note as the ring closes, two as the petals and the middle close together,
+    /// and a soft chord as the light passes through. The times match `MedallionWelcomeMock`.
+    static let markNotes: [Note] = [
+        Note(at: 1.70, pitch: 587.33, loud: 0.10, ring: 0.9),
+        Note(at: 2.60, pitch: 739.99, loud: 0.10, ring: 0.9),
+        Note(at: 2.74, pitch: 880.00, loud: 0.10, ring: 0.9),
+        Note(at: 3.60, pitch: 293.66, loud: 0.10, ring: 1.5),
+        Note(at: 3.62, pitch: 440.00, loud: 0.08, ring: 1.5),
+        Note(at: 3.64, pitch: 587.33, loud: 0.07, ring: 1.4),
+        Note(at: 3.66, pitch: 739.99, loud: 0.06, ring: 1.3),
+        Note(at: 3.70, pitch: 1174.66, loud: 0.035, ring: 1.1),
+    ]
+
+    /// The notes as sound: each a soft bell, a pure tone with two quiet overtones that die away sooner.
+    static func tune(_ notes: [Note], length: Double) -> AVAudioPCMBuffer? {
+        let rate = 44_100.0
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(length * rate)),
+              let samples = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = buffer.frameCapacity
+        let count = Int(buffer.frameLength)
+        for index in 0..<count { samples[index] = 0 }
+        for note in notes {
+            let first = Int(note.at * rate)
+            for index in first..<count {
+                let t = Double(index - first) / rate
+                let fall = exp(-t / note.ring)
+                if fall < 0.0005 { break }
+                let turn = 2 * Double.pi * note.pitch * t
+                let wave = sin(turn) + 0.28 * sin(2 * turn) * exp(-t / (note.ring * 0.5)) + 0.08 * sin(3 * turn) * exp(-t / (note.ring * 0.3))
+                samples[index] += Float(wave * min(1, t / 0.012) * fall * note.loud)
+            }
+        }
+        // The very end is faded, so it cannot click.
+        let tail = Int(0.05 * rate)
+        for index in max(0, count - tail)..<count { samples[index] *= Float(count - index) / Float(tail) }
+        return buffer
+    }
+
+    static func mark() {
+        if markTune == nil { markTune = tune(markNotes, length: 7) }
+        if let markTune { play(markTune) }
+    }
+
+    static func stop() { player?.stop() }
+
+    private static func play(_ buffer: AVAudioPCMBuffer) {
+        guard isOn, !Palette.isNight else { return }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            try AVAudioSession.sharedInstance().setActive(true)
+            if engine == nil {
+                let engine = AVAudioEngine(), player = AVAudioPlayerNode()
+                engine.attach(player)
+                engine.connect(player, to: engine.mainMixerNode, format: buffer.format)
+                self.engine = engine
+                self.player = player
+            }
+            if engine?.isRunning == false { try engine?.start() }
+            player?.stop()
+            player?.scheduleBuffer(buffer, at: nil, options: .interrupts)
+            player?.play()
+        } catch {
+            // No sound is better than a broken moment.
+        }
+    }
 }
 
 /// A button that gives a little under the finger. With Reduce Motion on it dims instead of moving.

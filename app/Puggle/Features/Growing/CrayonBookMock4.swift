@@ -1653,6 +1653,13 @@ struct MedallionWelcomeMock: View {
     /// under the mark; "none" nowhere, the name being on the rim already.
     /// Tom chose "heading" (3 December 2026); the others are kept.
     private let initialPlace = UserDefaults.standard.string(forKey: "debugMedallionInitial") ?? "heading"
+    /// Light and sound as the mark is finished (Tom, 3 December 2026, after the way a level ends in Monument
+    /// Valley: the idea only). A soft note and a light tap as each line closes, then one pass of light out
+    /// through the whole rosette with a chord and a soft swell under the hand. The silent way is kept:
+    /// "-debugMedallionGlow off".
+    private let glows = UserDefaults.standard.string(forKey: "debugMedallionGlow") != "off"
+    /// When the light sets out, in seconds from the start: everything on the rim is in place by then.
+    private static let glowAt = 3.6
 
     var body: some View {
         let mark = kept?.mark ?? child.medallion
@@ -1665,7 +1672,7 @@ struct MedallionWelcomeMock: View {
                     Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) }
                         .frame(width: 330, height: 330)
                         // It comes up out of the page, a touch small, and grows to its size as it is drawn.
-                        .scaleEffect(0.93 + 0.07 * ease(time / 3.4))
+                        .scaleEffect(0.93 + 0.07 * ease(time / 3.4) + (glows ? 0.02 * swell((time - Self.glowAt) / 1.5) : 0))
                         .opacity(ease(time / 0.9))
                         .accessibilityHidden(true)
                     VStack(spacing: 8) {
@@ -1694,6 +1701,18 @@ struct MedallionWelcomeMock: View {
         .foregroundStyle(Palette.ink)
         .contentShape(Rectangle())
         .onTapGesture { started = Date() }
+        .task(id: started) {
+            // The notes are one piece of sound, begun with the drawing; the taps are timed beside it.
+            guard glows, !reduceMotion, heldAt == nil, !dotted else { return }
+            Sounds.mark()
+            for (at, feel) in [(1.7, Haptics.tap), (2.6, Haptics.tap), (Self.glowAt, Haptics.swell)] as [(Double, @MainActor () -> Void)] {
+                let wait = at - Date().timeIntervalSince(started)
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                if Task.isCancelled { return }
+                feel()
+            }
+        }
+        .onDisappear { Sounds.stop() }
         .onAppear {
             let mark = child.medallion, centre = CGPoint(x: 165, y: 165)
             kept = (mark, [mark.ring(centre, 112), mark.petals(centre, 94), mark.middle(centre, 44)])
@@ -1710,12 +1729,15 @@ struct MedallionWelcomeMock: View {
     }
 
     private func ease(_ x: Double) -> Double { let c = min(1, max(0, x)); return c * c * (3 - 2 * c) }
+    /// Up from nothing and back to nothing, once, over 0 to 1.
+    private func swell(_ x: Double) -> Double { x <= 0 || x >= 1 ? 0 : sin(x * .pi) * sin(x * .pi) }
 
     private func draw(in context: GraphicsContext, size: CGSize, mark: Guilloche.Medallion, time: Double) {
         let night = scheme == .dark
         let centre = CGPoint(x: size.width / 2, y: size.height / 2)
         let lines = kept?.lines ?? [mark.ring(centre, 112), mark.petals(centre, 94), mark.middle(centre, 44)]
         let ring = lines[0], petals = lines[1], middle = lines[2]
+        let clock = time
         // Without the dots everything starts sooner.
         var time = dotted ? time : time + 2.2
 
@@ -1898,6 +1920,36 @@ struct MedallionWelcomeMock: View {
                         }
                     }
                 }
+            }
+        }
+
+        // 3½. The light: once everything is in place a band of light sets out from the middle and passes out
+        // through the lines to the rim, once. Each line brightens to the child's colour as the band crosses it
+        // and is left as it was.
+        let passing = glows && !dotted ? (clock - Self.glowAt) / 1.5 : 0
+        if passing > 0, passing < 1 {
+            let reach = 165 * (0.05 + 1.1 * ease(passing)), wide = 46.0
+            let strength = min(1, passing / 0.15) * min(1, (1 - passing) / 0.3)
+            let light = MedallionInk.line(child.colourIndex)
+            func band(_ colour: Color) -> GraphicsContext.Shading {
+                let stops: [Gradient.Stop] = [
+                    .init(color: colour.opacity(0), location: max(0, (reach - wide) / 220)),
+                    .init(color: colour, location: min(1, max(0.001, reach / 220))),
+                    .init(color: colour.opacity(0), location: min(1, (reach + wide * 0.6) / 220)),
+                ]
+                return .radialGradient(Gradient(stops: stops), center: centre, startRadius: 0, endRadius: 220)
+            }
+            let rims = ([120, 146, 148.5] as [CGFloat]).map { Path(ellipseIn: CGRect(x: centre.x - $0, y: centre.y - $0, width: $0 * 2, height: $0 * 2)) }
+            // A soft halo round the lines, then the lines themselves lit.
+            wound.drawLayer { halo in
+                halo.addFilter(.blur(radius: 5))
+                halo.opacity = (night ? 0.9 : 0.75) * strength
+                for path in lines + rims { halo.stroke(path, with: band(light), lineWidth: 3.2) }
+            }
+            wound.drawLayer { lit in
+                lit.opacity = strength
+                if night { lit.blendMode = .plusLighter }
+                for path in lines + rims { lit.stroke(path, with: band(night ? .white : light), lineWidth: night ? 1.1 : 1.5) }
             }
         }
 
