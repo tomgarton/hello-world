@@ -43,6 +43,31 @@ enum Units {
         return grams >= 1000 ? "\(trim((grams / 10).rounded() / 100)) kg" : "\(Int(grams.rounded())) g"
     }
 
+    /// A weight at birth, for the rim of a medallion: "3.42 kg" or "7 lb 9 oz".
+    static func birthWeight(_ grams: Double) -> String {
+        if pounds { return weight(grams) }
+        return "\(trim((grams / 10).rounded() / 100)) kg"
+    }
+
+    /// Reads a typed weight. Kilograms as "3.42" or "3,42"; pounds and ounces as two numbers. Nil if empty or not a weight.
+    static func grams(kilograms text: String) -> Double? {
+        let cleaned = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(cleaned), value > 0, value < 20 else { return nil }
+        return value * 1000
+    }
+    static func grams(pounds: String, ounces: String) -> Double? {
+        let lb = Double(pounds.trimmingCharacters(in: .whitespaces)) ?? 0
+        let oz = Double(ounces.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")) ?? 0
+        guard lb >= 0, oz >= 0, oz < 16, lb < 40, lb + oz > 0 else { return nil }
+        return lb * gramsPerPound + oz * gramsPerOunce
+    }
+    /// A stored weight as the numbers to show in those fields.
+    static func kilogramsText(_ grams: Double) -> String { trim((grams / 10).rounded() / 100) }
+    static func poundsAndOunces(_ grams: Double) -> (pounds: String, ounces: String) {
+        let total = (grams / gramsPerOunce).rounded()
+        return ("\(Int(total / 16))", "\(Int(total) % 16)")
+    }
+
     /// A change in weight, signed: "+250 g" or "+9 oz".
     static func weightChange(_ grams: Double) -> String {
         let sign = grams > 0 ? "+" : (grams < 0 ? "−" : "")

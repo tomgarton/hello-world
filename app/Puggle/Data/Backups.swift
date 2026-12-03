@@ -22,6 +22,10 @@ struct FamilySnapshot: Codable {
         var feedingRaw: String?
         var pottyTraining: Bool
         var archived: Bool
+        /// Optional, and missing from backups made before 3 December 2026.
+        var birthMinutes: Int?
+        var birthPlace: String?
+        var birthWeight: Double?
     }
 
     struct EventCopy: Codable {
@@ -173,7 +177,9 @@ extension FamilyStore {
                 guard let id = child.id else { return nil }
                 return .init(id: id, name: child.name, birthDate: child.birthDate, colourIndex: child.colourIndex,
                              createdAt: child.createdAt, feedingRaw: child.feedingRaw,
-                             pottyTraining: child.pottyTraining, archived: child.archived)
+                             pottyTraining: child.pottyTraining, archived: child.archived,
+                             birthMinutes: child.birthMinutes?.intValue, birthPlace: child.birthPlace,
+                             birthWeight: child.birthWeight?.doubleValue)
             },
             events: events.compactMap { event in
                 guard let id = event.id else { return nil }
@@ -243,6 +249,9 @@ extension FamilyStore {
             child.feedingRaw = saved.feedingRaw
             child.pottyTraining = saved.pottyTraining
             child.archived = saved.archived
+            child.birthMinutes = saved.birthMinutes.map { NSNumber(value: $0) }
+            child.birthPlace = saved.birthPlace
+            child.birthWeight = saved.birthWeight.map { NSNumber(value: $0) }
             child.family = family
             childByID[saved.id] = child
             result.children += 1

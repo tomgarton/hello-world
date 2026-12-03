@@ -57,3 +57,7 @@ Uploaded with `zsh tools/testflight.sh`, the first run of that script. It carrie
 ## Build sent, 3 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `93454e9d` and accepted for processing. It carries everything since the build from `eedff95` (26 November), and the passport book as a trial under Settings, Test builds only. No change to what is stored, so no schema deploy was needed.
+
+## Before the next build: schema deploy needed (3 December 2026)
+
+Three optional fields were added to a child: `birthMinutes`, `birthPlace` and `birthWeight`. Before the next TestFlight build, run an Xcode build once so iCloud's Development side learns them, then in the CloudKit Console choose Deploy Schema Changes, to Production (Tom). Without that, a TestFlight build cannot sync a child who has them.

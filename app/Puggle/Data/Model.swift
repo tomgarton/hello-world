@@ -82,6 +82,12 @@ final class Child: NSManagedObject, Identifiable {
     @NSManaged var pottyTraining: Bool
     /// Hidden from Today, with all their history kept. Can be undone.
     @NSManaged var archived: Bool
+    /// More about the birth, each given only if a parent chooses to (3 December 2026). They are shown round the
+    /// rim of the child's medallion. The time is minutes after midnight; the weight is in grams, whatever units
+    /// are shown.
+    @NSManaged var birthMinutes: NSNumber?
+    @NSManaged var birthPlace: String?
+    @NSManaged var birthWeight: NSNumber?
     @NSManaged var family: Family?
     @NSManaged var events: Set<Event>?
 }
@@ -587,6 +593,9 @@ enum PuggleModel {
             attribute("feedingRaw", .stringAttributeType),
             attribute("pottyTraining", .booleanAttributeType, optional: false, defaultValue: false),
             attribute("archived", .booleanAttributeType, optional: false, defaultValue: false),
+            attribute("birthMinutes", .integer16AttributeType),
+            attribute("birthPlace", .stringAttributeType),
+            attribute("birthWeight", .doubleAttributeType),
             childFamily, childEvents,
         ]
         event.properties = [

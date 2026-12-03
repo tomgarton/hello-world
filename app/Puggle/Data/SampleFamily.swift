@@ -141,6 +141,10 @@ private struct SampleData {
         let ollie = store.addChild(name: "Ollie", birthDate: ago(months: 5, days: 9), colourIndex: 0, feeding: .both)
         let bea = store.addChild(name: "Bea", birthDate: ago(months: 31, days: 4), colourIndex: 1,
                                  feeding: .neither, pottyTraining: true)
+        // Made up, so the rim of Ollie's medallion has everything on it. Bea's is left with the date alone.
+        ollie.birthMinutes = NSNumber(value: 7 * 60 + 42)
+        ollie.birthPlace = "Melbourne"
+        ollie.birthWeight = NSNumber(value: 3420.0)
         baby(ollie)
         toddler(bea)
         lookingAfter(ollie, bea)

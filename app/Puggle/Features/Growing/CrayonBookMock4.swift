@@ -1228,7 +1228,7 @@ enum Guilloche {
         var ringTurns = 3
         private var even = false
 
-        init(born: Date? = nil, id: UUID? = nil, family: UUID? = nil, order: Int? = nil) {
+        init(born: Date? = nil, id: UUID? = nil, family: UUID? = nil, order: Int? = nil, name: String = "") {
             var day = 1, month = 1
             if let born {
                 let parts = Calendar.current.dateComponents([.day, .month], from: born)
@@ -1261,6 +1261,19 @@ enum Guilloche {
             mainOpen = bytes[1]
             middleOpen = bytes[2]
             ringTurns = 2 + Int(u.14) % 3
+            // The letters of the name, as one more thing no rule above uses (Tom, 3 December 2026). Capitals and
+            // accents make no difference, so "Zoë" and "zoe" draw the same. How many letters there are sets how
+            // many times the ring is woven; the letters added up set how open the main band's loops are; and the
+            // letters in their order set how many times the main band goes round and nudge which way it is turned.
+            // A child whose name is changed gets a changed medallion.
+            let letters = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).unicodeScalars
+                .filter { CharacterSet.letters.contains($0) }.map { Int($0.value) }
+            guard !letters.isEmpty else { return }
+            ringTurns = 2 + letters.count % 3
+            mainOpen = Double(letters.reduce(0, +) % 17) / 16
+            let ordered = letters.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1)) &* 1099511628211 }
+            mainStep = Self.step(for: mainLobes, pick: Int(u.11) &+ Int(ordered % 251))
+            spin += Double(ordered % 360) / 360 * 2 * .pi
         }
 
         /// How many times a curve of this many lobes may go round before it closes: any number that shares no
@@ -1634,7 +1647,7 @@ struct MedallionWelcomeMock: View {
                         .accessibilityHidden(true)
                     VStack(spacing: 8) {
                         Text("\(name)\u{2019}s mark").font(.title2.weight(.semibold))
-                        Text("Made from \(name)\u{2019}s birthday. It is printed in \(name)\u{2019}s book of firsts.")
+                        Text("Made from \(name)\u{2019}s name and birthday. It is printed in \(name)\u{2019}s book of firsts.")
                             .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, 40)
@@ -1758,14 +1771,20 @@ struct MedallionWelcomeMock: View {
             // stored yet, so here they come from launch settings: "-debugRimTime 7.42am", "-debugRimPlace
             // Melbourne", "-debugRimWeight 3.4kg". The time joins the date; the place and the weight take
             // the two sides, in place of the beads there.
+            // What the parent gave under the child's details; a launch setting stands in where there is none.
             let extra = { (key: String) in UserDefaults.standard.string(forKey: key)?.uppercased() }
+            let timeBorn = child.birthMinutes.flatMap { minutes in
+                Calendar.current.date(bySettingHour: minutes.intValue / 60, minute: minutes.intValue % 60, second: 0, of: child.birthDate ?? .now)
+            }?.formatted(date: .omitted, time: .shortened).uppercased() ?? extra("debugRimTime")
+            let placeBorn = child.birthPlace?.uppercased() ?? extra("debugRimPlace")
+            let weightBorn = child.birthWeight.map { Units.birthWeight($0.doubleValue).uppercased() } ?? extra("debugRimWeight")
             if let born = child.birthDate {
                 let day = born.formatted(.dateTime.weekday(.wide)).uppercased()
                 let date = born.formatted(.dateTime.day().month(.wide).year()).uppercased()
-                let time = extra("debugRimTime").map { " \u{00B7} \($0)" } ?? ""
+                let time = timeBorn.map { " \u{00B7} \($0)" } ?? ""
                 foot = set("BORN \(day) \(date)\(time)", size: 11.5, gap: 2.4, foot: true, from: 4.15)
             }
-            let sides = [extra("debugRimPlace"), extra("debugRimWeight")]
+            let sides = [placeBorn, weightBorn]
             // The beads, from the end of the name round to the start of the date, on each side.
             let beads = ease((time - 4.5) / 0.5)
             if beads > 0 {
@@ -1776,7 +1795,8 @@ struct MedallionWelcomeMock: View {
                         // A side with words on it: they run down it, with beads above and below.
                         var taken = 0.0
                         if let words = sides[which] {
-                            let glyphs = Array(words).map { context.resolve(Text(String($0)).font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundStyle(Palette.ink)) }
+                            // A long place is set smaller, so it stays on its side of the rim.
+                            let glyphs = Array(words).map { context.resolve(Text(String($0)).font(.system(size: words.count > 14 ? 9 : 11.5, weight: .semibold, design: .rounded)).foregroundStyle(Palette.ink)) }
                             let widths = glyphs.map { Double(($0.measure(in: CGSize(width: 100, height: 100)).width + 2.4) / rim) }
                             taken = widths.reduce(0, +)
                             let middle = (from + to) / 2
@@ -1825,7 +1845,7 @@ extension Child {
     /// family's children by when they were added.
     var medallion: Guilloche.Medallion {
         let siblings = (family?.children ?? []).sorted { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") < ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
-        return Guilloche.Medallion(born: birthDate, id: id, family: family?.id, order: siblings.firstIndex(of: self))
+        return Guilloche.Medallion(born: birthDate, id: id, family: family?.id, order: siblings.firstIndex(of: self), name: name ?? "")
     }
 }
 

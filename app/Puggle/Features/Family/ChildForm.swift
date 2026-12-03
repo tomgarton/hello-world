@@ -11,6 +11,10 @@ struct ChildDraft {
     var colour = 0
     var feeding: Feeding?
     var pottyTraining = false
+    /// More about the birth, all optional. The weight is kept as it was typed, in the units being shown.
+    var birthTime: Date?
+    var birthPlace = ""
+    var weightKilograms = "", weightPounds = "", weightOunces = ""
 
     init() {}
 
@@ -21,6 +25,30 @@ struct ChildDraft {
         colour = Int(child.colourIndex)
         feeding = child.feeding
         pottyTraining = child.pottyTraining
+        if let minutes = child.birthMinutes?.intValue {
+            birthTime = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: birthDate)
+        }
+        birthPlace = child.birthPlace ?? ""
+        if let grams = child.birthWeight?.doubleValue {
+            weightKilograms = Units.kilogramsText(grams)
+            (weightPounds, weightOunces) = Units.poundsAndOunces(grams)
+        }
+    }
+
+    /// The time born as minutes after midnight, or nil if none was given.
+    var birthMinutesToSave: NSNumber? {
+        guard let birthTime else { return nil }
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: birthTime)
+        return NSNumber(value: (parts.hour ?? 0) * 60 + (parts.minute ?? 0))
+    }
+    var birthPlaceToSave: String? {
+        let place = birthPlace.trimmingCharacters(in: .whitespacesAndNewlines)
+        return place.isEmpty ? nil : String(place.prefix(24))
+    }
+    /// The weight in grams, from whichever units are being shown, or nil if none was given.
+    var birthWeightToSave: NSNumber? {
+        let grams = Units.pounds ? Units.grams(pounds: weightPounds, ounces: weightOunces) : Units.grams(kilograms: weightKilograms)
+        return grams.map { NSNumber(value: $0) }
     }
 
     var ageMonths: Int {
@@ -53,6 +81,8 @@ struct ChildDraft {
 /// Name, birth date, colour, and the two setup questions that build Today.
 struct ChildForm: View {
     @Binding var draft: ChildDraft
+    /// The optional questions about the birth. Left off when a child is first added, to keep that short.
+    var birthDetails = false
     /// True once "Choose" has been tapped here, so the date wheel is open and ready.
     @State private var picking = false
 
@@ -117,6 +147,60 @@ struct ChildForm: View {
                 Toggle("Potty training", isOn: $draft.pottyTraining)
             } footer: {
                 Text("Adds a Potty tile. Leave it off if not yet.")
+            }
+            .listRowBackground(Palette.paper)
+        }
+        if birthDetails {
+            Section {
+                if let time = draft.birthTime {
+                    DatePicker("Time born", selection: Binding(get: { time }, set: { draft.birthTime = $0 }), displayedComponents: .hourAndMinute)
+                    Button("Remove the time") { draft.birthTime = nil }.foregroundStyle(Palette.ink)
+                } else {
+                    Button {
+                        Haptics.selection()
+                        draft.birthTime = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: draft.birthDate) ?? draft.birthDate
+                    } label: {
+                        HStack {
+                            Text("Time born").foregroundStyle(Palette.ink)
+                            Spacer()
+                            Text("Add").fontWeight(.semibold).foregroundStyle(Palette.ink)
+                                .padding(.horizontal, 12).frame(minHeight: 34)
+                                .background(Palette.field, in: Capsule())
+                        }
+                    }
+                }
+                HStack {
+                    Text("Place born").foregroundStyle(Palette.ink)
+                    TextField("Town or city", text: $draft.birthPlace)
+                        .textContentType(.addressCity)
+                        .multilineTextAlignment(.trailing)
+                        .accessibilityLabel("Place born")
+                }
+                // In the units chosen under Settings, Units and words. It is stored once, so changing units keeps it.
+                if Units.pounds {
+                    HStack {
+                        Text("Weight at birth").foregroundStyle(Palette.ink)
+                        Spacer()
+                        TextField("0", text: $draft.weightPounds).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 44)
+                            .accessibilityLabel("Weight at birth, pounds")
+                        Text("lb").foregroundStyle(Palette.muted)
+                        TextField("0", text: $draft.weightOunces).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 44)
+                            .accessibilityLabel("Weight at birth, ounces")
+                        Text("oz").foregroundStyle(Palette.muted)
+                    }
+                } else {
+                    HStack {
+                        Text("Weight at birth").foregroundStyle(Palette.ink)
+                        Spacer()
+                        TextField("0", text: $draft.weightKilograms).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
+                            .accessibilityLabel("Weight at birth, kilograms")
+                        Text("kg").foregroundStyle(Palette.muted)
+                    }
+                }
+            } header: {
+                Text("More about the birth")
+            } footer: {
+                Text("Add any you like, or none.")
             }
             .listRowBackground(Palette.paper)
         }
@@ -234,7 +318,7 @@ struct ChildDetailView: View {
             // Every card on this page is the app's paper; without this these rows took the system's white.
             .listRowBackground(Palette.paper)
             if store.isParent {
-            ChildForm(draft: $draft)
+            ChildForm(draft: $draft, birthDetails: true)
             Section {
                 Button(child.archived ? "Show on Today again" : "Hide from Today") {
                     store.setArchived(!child.archived, for: child)
@@ -303,6 +387,9 @@ struct ChildDetailView: View {
         child.colourIndex = Int16(draft.colour)
         child.feeding = draft.feedingToSave
         child.pottyTraining = draft.pottyToSave
+        child.birthMinutes = draft.birthMinutesToSave
+        child.birthPlace = draft.birthPlaceToSave
+        child.birthWeight = draft.birthWeightToSave
         store.saveChild()
         dismiss()
     }
