@@ -940,6 +940,8 @@ struct PassportBackdrop: View {
     var mark = Guilloche.Medallion()
     /// The child's name, set very small round the frame in place of its hairline.
     var name = ""
+    /// The child's colour, for the main band of their medallion. Nil draws it in the page's blue.
+    var ink: Int16? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var tilt = TiltReader()
     private let style = UserDefaults.standard.string(forKey: "debugGuilloche") ?? ""
@@ -962,7 +964,7 @@ struct PassportBackdrop: View {
                 // Dark lines on the light page; light lines on the dark one. The lines themselves are in Guilloche.
                 if !quiet {
                     let lettered = !name.isEmpty && style != "apart" && style != "strong"
-                    Guilloche.draw(Guilloche.layers(size, mark: mark, lettered: lettered), in: context, night: night)
+                    Guilloche.draw(Guilloche.layers(size, mark: mark, lettered: lettered, ink: MedallionInk.childs ? ink : nil), in: context, night: night)
                     if lettered {
                         // Tiny lettering (Tom, 3 December 2026): the frame's inner line is the child's name, over and over,
                         // to be read only up close, as the fine lines on a passport page turn out to be words.
@@ -1357,7 +1359,7 @@ enum Guilloche {
     static func sky(_ size: CGSize) -> CGPoint { CGPoint(x: size.width * 0.27, y: size.height * 0.26) }
 
     /// `hollow` leaves the inside of the sky medallion empty: the shine has Puggle there instead.
-    static func layers(_ size: CGSize, mark: Medallion = Medallion(), lettered: Bool = false, hollow: Bool = false) -> [Layer] {
+    static func layers(_ size: CGSize, mark: Medallion = Medallion(), lettered: Bool = false, hollow: Bool = false, ink: Int16? = nil) -> [Layer] {
         if UserDefaults.standard.string(forKey: "debugGuilloche") == "apart" || UserDefaults.standard.string(forKey: "debugGuilloche") == "strong" {
             return apart(size)
         }
@@ -1402,7 +1404,13 @@ enum Guilloche {
         layers.append(Layer(path: counter, colour: Crayon.blue, opacity: 0.3, fade: (66, h * 0.44)))
         layers.append(Layer(path: mark.ring(sky, skyRadius), colour: Crayon.slate, opacity: 0.55))
         if !hollow {
-            layers.append(Layer(path: mark.petals(sky, skyRadius - 13), colour: Crayon.blue, opacity: 0.45))
+            let main = mark.petals(sky, skyRadius - 13)
+            if let ink {
+                // The child's own colour (Tom chose it, 3 December 2026), in its line ink (see `MedallionInk`).
+                layers.append(Layer(path: main, colour: MedallionInk.line(ink), opacity: 1.1))
+            } else {
+                layers.append(Layer(path: main, colour: Crayon.blue, opacity: 0.45))
+            }
             layers.append(Layer(path: mark.middle(sky, 27), colour: Crayon.slate, opacity: 0.5))
         }
         layers.append(Layer(path: rosette(low, lowRadius, petals: 21, turns: 3, depth: 0.08), colour: Crayon.slate, opacity: 0.4))
@@ -1710,7 +1718,7 @@ struct MedallionWelcomeMock: View {
             context.stroke(path.trimmedPath(from: 0, to: drawn), with: .color(colour.opacity(opacity)), style: fine)
         }
         line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.5, taking: dotted ? 1.4 : 1.2)
-        if UserDefaults.standard.string(forKey: "debugMedallionInk") == "child" {
+        if MedallionInk.childs {
             let drawn = ease((time - 3.0) / 2.6)
             if drawn > 0 { MedallionInk.stroke(petals.trimmedPath(from: 0, to: drawn), in: context, colour: child.colourIndex, style: fine) }
         } else {
@@ -1875,7 +1883,7 @@ extension Child {
 ///   2. triplets: one family, one birthday, three names;
 ///   3. one name, three birthdays, in three families;
 ///   4. one name and one birthday, in three families: only the children's own numbers differ.
-/// "-debugMedallionInk child" draws each main band in a child's colour. "-debugMedallionSeed 2" deals other numbers.
+/// Each main band is in a child's colour; "-debugMedallionInk ink" draws them all in the one blue. "-debugMedallionSeed 2" deals other numbers.
 /// The first sheet, twelve at random with no names, is kept: "-debugMedallionSheet random".
 /// Shown with "-debugBook Ollie -debugBookStyle medallions".
 struct MedallionSheetMock: View {
@@ -1916,7 +1924,7 @@ struct MedallionSheetMock: View {
                 }
             }
         }
-        let inChildColour = UserDefaults.standard.string(forKey: "debugMedallionInk") == "child"
+        let inChildColour = MedallionInk.childs
         let titles = ["One family", "Triplets: one family, one birthday", "One name, three birthdays", "One name and birthday, three families"]
         return ZStack {
             Palette.sand.ignoresSafeArea()
@@ -1961,12 +1969,30 @@ struct MedallionSheetMock: View {
     }
 }
 
-/// The main band in a child's own colour, a trial ("-debugMedallionInk child"). The colours children are given
+/// The main band in a child's own colour (Tom chose it over one ink for all, 3 December 2026; the one ink is
+/// kept: "-debugMedallionInk ink"). The colours children are given
 /// are pale, made to sit behind words, so a line in one alone is too faint: it is drawn in the colour, a little
 /// wider, and then again thinly in ink, which deepens it and keeps it that child's.
 enum MedallionInk {
+    /// False only when the one ink is asked for.
+    static var childs: Bool { UserDefaults.standard.string(forKey: "debugMedallionInk") != "ink" }
+
+    /// The colours children are given are pale fields, made to sit behind words, and dark ones at night: a line
+    /// in one is lost on the page. Each has a line ink here, the same hue at a strength a fine line can carry,
+    /// lighter in the dark look. In the order of `Palette.childColours`.
+    static let lines: [Color] = [
+        Color(light: 0x4E86C6, dark: 0x8DB8EA), // Sky
+        Color(light: 0xC77F5A, dark: 0xE5A988), // Shell
+        Color(light: 0x4F9A68, dark: 0x86C79A), // Mint
+        Color(light: 0xB8962A, dark: 0xDCC467), // Sun
+        Color(light: 0x8A68BC, dark: 0xB79CE0), // Lilac
+        Color(light: 0xC9607F, dark: 0xE894AE), // Rose
+        Color(light: 0x3E9A96, dark: 0x7CCBC6), // Sea
+        Color(light: 0x8A8279, dark: 0xB5AEA5), // Stone
+    ]
+    static func line(_ index: Int16) -> Color { lines[Int(index) % lines.count] }
+
     static func stroke(_ path: Path, in context: GraphicsContext, colour: Int16, style: StrokeStyle) {
-        context.stroke(path, with: .color(Palette.childColour(colour)), style: StrokeStyle(lineWidth: style.lineWidth + 0.6, lineCap: .round, lineJoin: .round))
-        context.stroke(path, with: .color(Palette.ink.opacity(0.4)), style: style)
+        context.stroke(path, with: .color(line(colour).opacity(0.85)), style: style)
     }
 }

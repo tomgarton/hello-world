@@ -300,7 +300,7 @@ struct CrayonBookMock2: View {
                     if UserDefaults.standard.string(forKey: "debugPassportBack") == "lines" {
                         PassportBackdropLines()
                     } else {
-                        PassportBackdrop(scene: Int(child.colourIndex) % 2, number: 1, mark: child.medallion, name: child.displayName)
+                        PassportBackdrop(scene: Int(child.colourIndex) % 2, number: 1, mark: child.medallion, name: child.displayName, ink: child.colourIndex)
                     }
                 }
                 .padding(.leading, 30).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
