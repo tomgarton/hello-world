@@ -1947,16 +1947,38 @@ struct MedallionWelcomeMock: View {
                 return .radialGradient(Gradient(stops: stops), center: centre, startRadius: 0, endRadius: 220)
             }
             let rims = ([120, 146, 148.5] as [CGFloat]).map { Path(ellipseIn: CGRect(x: centre.x - $0, y: centre.y - $0, width: $0 * 2, height: $0 * 2)) }
-            // A soft halo round the lines, then the lines themselves lit.
-            wound.drawLayer { halo in
-                halo.addFilter(.blur(radius: 5))
-                halo.opacity = (night ? 0.9 : 0.75) * strength
-                for path in lines + rims { halo.stroke(path, with: band(bloom), lineWidth: colouring == "child" ? 3.2 : 4.5) }
-            }
-            wound.drawLayer { lit in
-                lit.opacity = strength
-                if night { lit.blendMode = .plusLighter }
-                for path in lines + rims { lit.stroke(path, with: band(night ? .white : light), lineWidth: night ? 1.1 : 1.5) }
+            // A second way (Tom, 3 December 2026: "a glow or shine/shimmer", which is sleeker?): no bloom, only a
+            // narrow glint that crosses the mark on a slant, as light crosses foil, with a thinner one behind
+            // it. The lines it crosses turn gold for a moment. "-debugMedallionLight shine".
+            if UserDefaults.standard.string(forKey: "debugMedallionLight") == "shine" {
+                let slant = CGVector(dx: cos(0.35), dy: sin(0.35))
+                func glint(_ along: Double, _ half: Double, _ colour: Color) -> GraphicsContext.Shading {
+                    .linearGradient(Gradient(colors: [colour.opacity(0), colour, colour.opacity(0)]),
+                                    startPoint: CGPoint(x: centre.x + slant.dx * (along - half), y: centre.y + slant.dy * (along - half)),
+                                    endPoint: CGPoint(x: centre.x + slant.dx * (along + half), y: centre.y + slant.dy * (along + half)))
+                }
+                let along = -210 + 420 * ease(passing)
+                let foil = Color(hex: night ? 0xFFF3D6 : 0xD9A531)
+                context.drawLayer { lit in
+                    if night { lit.blendMode = .plusLighter }
+                    lit.opacity = min(1, passing / 0.1) * min(1, (1 - passing) / 0.1)
+                    for path in lines + rims {
+                        lit.stroke(path, with: glint(along, 26, foil), lineWidth: night ? 1.2 : 1.6)
+                        lit.stroke(path, with: glint(along - 46, 8, foil.opacity(0.75)), lineWidth: night ? 1.0 : 1.3)
+                    }
+                }
+            } else {
+                // A soft halo round the lines, then the lines themselves lit.
+                wound.drawLayer { halo in
+                    halo.addFilter(.blur(radius: 5))
+                    halo.opacity = (night ? 0.9 : 0.75) * strength
+                    for path in lines + rims { halo.stroke(path, with: band(bloom), lineWidth: colouring == "child" ? 3.2 : 4.5) }
+                }
+                wound.drawLayer { lit in
+                    lit.opacity = strength
+                    if night { lit.blendMode = .plusLighter }
+                    for path in lines + rims { lit.stroke(path, with: band(night ? .white : light), lineWidth: night ? 1.1 : 1.5) }
+                }
             }
         }
 
