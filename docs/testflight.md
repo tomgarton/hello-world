@@ -53,3 +53,7 @@ then the build shows in TestFlight on the phone.
 ## Second build sent, 14 November 2026
 
 Uploaded with `zsh tools/testflight.sh`, the first run of that script. It carries: Settings, iCloud check (test builds only), invite errors that say what iCloud reported, Puggle's current face on the lock screen, splash, stamps and standing picture, thinner icon lines in dark, and Puggle's own icons on stamps, menus and widgets. Sent to track down the sharing failure on the first build.
+
+## Build sent, 3 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `93454e9d` and accepted for processing. It carries everything since the build from `eedff95` (26 November), and the passport book as a trial under Settings, Test builds only. No change to what is stored, so no schema deploy was needed.
