@@ -259,6 +259,9 @@ enum Crayon {
     /// Her bill.
     static let slate = Color(light: 0x5F7C99, dark: 0xA9C0D6, night: 0x93A8BC)
     static let orange = Color(light: 0xF27A1A, dark: 0xFFB070, night: 0xE39C63)
+    /// Puggle's eyes in a crayon drawing. Dark on light paper; on the dark page they are pale, because the
+    /// dark ones sank into her head there (Tom, 3 December 2026: "they blend in too much").
+    static let eyes = Color(light: 0x3A2A20, dark: 0xF6ECDC, night: 0xE4D8C4)
 }
 
 extension HandSketch {
@@ -327,14 +330,14 @@ extension HandSketch {
         case .open:
             var dots = pencil.dot(cx - 13.5 * s, headY + 3 * s, 2.9 * s)
             dots.addPath(pencil.dot(cx + 13.5 * s, headY + 3 * s, 2.9 * s))
-            lines.append((dots, Palette.fixedInk, 3.4 * s))
+            lines.append((dots, Crayon.eyes, 3.4 * s))
         case .happy:
             // Closed in a smile: two little arches.
             var arches = pencil.line([(cx - 19 * s, headY + 5 * s), (cx - 17 * s, headY + 0.5 * s), (cx - 13.5 * s, headY - 1 * s),
                                       (cx - 10 * s, headY + 0.5 * s), (cx - 8 * s, headY + 5 * s)], wobble: 0.4)
             arches.addPath(pencil.line([(cx + 8 * s, headY + 5 * s), (cx + 10 * s, headY + 0.5 * s), (cx + 13.5 * s, headY - 1 * s),
                                         (cx + 17 * s, headY + 0.5 * s), (cx + 19 * s, headY + 5 * s)], wobble: 0.4))
-            lines.append((arches, Palette.fixedInk, 2.8 * s))
+            lines.append((arches, Crayon.eyes, 2.8 * s))
         }
         // Her clip: four red lobes and a yellow middle, up on one side.
         var clip = Path()
@@ -404,7 +407,7 @@ extension HandSketch {
             sketch.lines.append((pencil.loop(43, 85, 17, 7), Crayon.slate, 3.8))
             var eyes = pencil.dot(32, 71, 2.7)
             eyes.addPath(pencil.dot(55, 71, 2.7))
-            sketch.lines.append((eyes, Palette.fixedInk, 3.2))
+            sketch.lines.append((eyes, Crayon.eyes, 3.2))
             var clip = Path()
             for lobe in 0..<4 {
                 let angle = Double(lobe) / 4 * 2 * .pi + .pi / 4
