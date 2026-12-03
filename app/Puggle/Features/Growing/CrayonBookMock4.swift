@@ -1648,6 +1648,10 @@ struct MedallionWelcomeMock: View {
     /// to drop frames (Tom, 3 December 2026: the drawing wanted to be faster, or 60 frames a second).
     @State private var kept: (mark: Guilloche.Medallion, lines: [Path])?
     private let dotted = UserDefaults.standard.string(forKey: "debugMedallionDots") == "1"
+    /// Where the child's initial goes (Tom, 3 December 2026: the disc in the middle covers some of the shapes).
+    /// "disc" is the first way, in the middle; "small" a smaller disc there; "heading" beside the words
+    /// under the mark; "none" nowhere, the name being on the rim already.
+    private let initialPlace = UserDefaults.standard.string(forKey: "debugMedallionInitial") ?? "disc"
 
     var body: some View {
         let mark = kept?.mark ?? child.medallion
@@ -1664,7 +1668,19 @@ struct MedallionWelcomeMock: View {
                         .opacity(ease(time / 0.9))
                         .accessibilityHidden(true)
                     VStack(spacing: 8) {
-                        Text("\(name)\u{2019}s mark").font(.title2.weight(.semibold))
+                        HStack(spacing: 10) {
+                            // The initial beside the heading, as the child is shown everywhere else, so it need
+                            // not sit on the mark: "-debugMedallionInitial heading".
+                            if initialPlace == "heading" {
+                                Text(String(name.prefix(1)).uppercased())
+                                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Color(hex: 0x3A2A20))
+                                    .frame(width: 34, height: 34)
+                                    .background(Palette.childColours[Int(child.colourIndex) % Palette.childColours.count], in: Circle())
+                                    .environment(\.colorScheme, .light)
+                            }
+                            Text("\(name)\u{2019}s mark").font(.title2.weight(.semibold))
+                        }
                         Text("Made from \(name)\u{2019}s name and birthday. It is printed in \(name)\u{2019}s book of firsts.")
                             .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                     }
@@ -1885,14 +1901,15 @@ struct MedallionWelcomeMock: View {
         }
 
         // 4. The child's initial lands in the middle, in their colour.
-        let landed = ease((time - 3.4) / 0.8)
+        let landed = initialPlace == "disc" || initialPlace == "small" ? ease((time - 3.4) / 0.8) : 0
         if landed > 0 {
-            let r = 19 * (0.8 + 0.2 * landed)
+            let small = initialPlace == "small"
+            let r = (small ? 10 : 19) * (0.8 + 0.2 * landed)
             context.fill(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)),
                          with: .color(Palette.childColour(child.colourIndex).opacity(landed)))
             var middleText = context
             middleText.opacity = landed
-            middleText.draw(Text(String(child.displayName.prefix(1)).uppercased()).font(.system(size: 19, weight: .bold, design: .rounded))
+            middleText.draw(Text(String(child.displayName.prefix(1)).uppercased()).font(.system(size: small ? 11 : 19, weight: .bold, design: .rounded))
                 .foregroundStyle(night ? Palette.ink : Color(hex: 0x3A2A20)), at: centre)
         }
     }
