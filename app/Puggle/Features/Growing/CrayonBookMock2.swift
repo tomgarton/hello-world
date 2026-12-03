@@ -185,6 +185,9 @@ struct CrayonBookMock2: View {
         let drawing = HandSketchView.seconds(for: title, seed: seed, puggle: third)
         // Ways to use the space left under the stamp (Tom, 30 November 2026), each kept: "-debugBookSpace big" draws
         // the picture larger, "spread" shares the space out between the three things, "low" stamps larger and lower.
+        // "even" (Tom, 3 December 2026: evenly spaced, a clear order, four things no longer competing): the drawing is
+        // largest, then the label, then the stamp; all three sit on the centre line with equal gaps, and the sticker is
+        // smaller and tucked into the drawing's corner.
         let space = fifth ? (UserDefaults.standard.string(forKey: "debugBookSpace") ?? "") : ""
         return stacked(
             ZStack {
@@ -195,14 +198,15 @@ struct CrayonBookMock2: View {
                         .aspectRatio(160 / 120, contentMode: .fit)
                         .rotationEffect(.degrees(-tilt))
                         .padding(.horizontal, 6)
-                        .scaleEffect(space == "big" ? 1.2 : 1)
-                        .padding(.vertical, space == "big" ? 26 : 0)
+                        .scaleEffect(space == "big" ? 1.2 : (space == "even" ? 1.1 : 1))
+                        .padding(.vertical, space == "big" ? 26 : (space == "even" ? 12 : 0))
                         .overlay(alignment: number.isMultiple(of: 2) ? .bottomLeading : .bottomTrailing) {
                             PressedSticker(style: fifth ? .forFirst(title) : StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"),
-                                           size: 104, tilt: number.isMultiple(of: 2) ? -11 : 12, at: startAfter + drawing + 0.25)
-                                .offset(x: number.isMultiple(of: 2) ? -2 : 6, y: 30)
+                                           size: space == "even" ? 78 : 104, tilt: number.isMultiple(of: 2) ? -11 : 12, at: startAfter + drawing + 0.25)
+                                .offset(x: number.isMultiple(of: 2) ? -2 : 6, y: space == "even" ? 14 : 30)
                         }
                     if space == "spread" { Spacer(minLength: 0) }
+                    if space == "even" { Spacer(minLength: 16) }
                     // A paper label, taped on.
                     Text(title).displayFont(30)
                         .multilineTextAlignment(.center)
@@ -215,14 +219,16 @@ struct CrayonBookMock2: View {
                         .overlay(alignment: .topLeading) { tape.rotationEffect(.degrees(-38)).offset(x: -14, y: -6) }
                         .overlay(alignment: .bottomTrailing) { tape.rotationEffect(.degrees(-32)).offset(x: 14, y: 6) }
                         .rotationEffect(.degrees(tilt))
-                        .padding(.top, 54)
+                        .padding(.top, space == "even" ? 0 : 54)
                     if space == "spread" || space == "low" { Spacer(minLength: 0) }
+                    if space == "even" { Spacer(minLength: 16) }
                     if fifth, let at = event.startedAt {
                         // Stamped under the label, towards the side the sticker is not on.
-                        StampedDate(title: title, date: at, age: child.ageText(at: at), tilt: number.isMultiple(of: 2) ? -6 : 5,
-                                    seed: Double(seed % 8999), shift: number.isMultiple(of: 2) ? 44 : -40)
+                        StampedDate(title: title, date: at, age: child.ageText(at: at), tilt: space == "even" ? (number.isMultiple(of: 2) ? -3 : 3) : (number.isMultiple(of: 2) ? -6 : 5),
+                                    seed: Double(seed % 8999), shift: space == "even" ? 0 : (number.isMultiple(of: 2) ? 44 : -40))
+                            .scaleEffect(space == "even" ? 0.88 : 1)
                             .scaleEffect(space == "low" ? 1.22 : 1, anchor: number.isMultiple(of: 2) ? .bottomTrailing : .bottomLeading)
-                            .padding(.top, space == "low" ? 34 : 20)
+                            .padding(.top, space == "low" ? 34 : (space == "even" ? 0 : 20))
                     } else if let at = event.startedAt {
                         let age = child.ageText(at: at)
                         Text(at.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
@@ -230,7 +236,7 @@ struct CrayonBookMock2: View {
                             .foregroundStyle(Palette.muted)
                             .padding(.top, 14)
                     }
-                    if space == "low" { Color.clear.frame(height: 18) } else { Spacer(minLength: 0) }
+                    if space == "low" { Color.clear.frame(height: 18) } else { Spacer(minLength: space == "even" ? 16 : 0) }
                     Text("\(number) of \(count)").font(.footnote).monospacedDigit().foregroundStyle(Palette.muted)
                 }
                 .padding(.leading, 34)
