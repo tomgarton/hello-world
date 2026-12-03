@@ -763,8 +763,10 @@ struct HandSketchView: View {
             let box = mark.0.boundingRect
             let reach = Double(hypot(box.width, box.height))
             let quick = index < shading + sketch.fills.count
-            let length = index < shading ? 0.55 : min(0.5, max(0.14, reach / (quick ? 260 : 230)))
-            defer { clock += length + (quick ? 0.03 : 0.07) }
+            // A third quicker than it first was (Tom, 3 December 2026: "quite slow").
+            let pace = 0.75
+            let length = (index < shading ? 0.55 : min(0.5, max(0.14, reach / (quick ? 260 : 230)))) * pace
+            defer { clock += length + (quick ? 0.03 : 0.07) * pace }
             return (clock, length)
         }
     }
@@ -821,6 +823,10 @@ struct PassportBookTrial: View {
     /// the passport"): "passport", each milestone a stamp on a page, or "scrapbook", each with a page of its
     /// own. One choice for the whole family for now, kept between launches.
     @AppStorage("milestonesBookForm") private var form = "passport"
+    /// The passport starts closed, showing the cover the child's mark was stamped into (Tom, 3 December 2026:
+    /// "Leather cover in tab"), so the book a parent watched being made is the book they open. A tap opens it,
+    /// and it stays open until the app is next started or it is closed from the menu.
+    @State private var opened = false
     /// False where the book is a page of its own on the bar at the foot, with nothing to close.
     var closes = true
 
@@ -835,8 +841,25 @@ struct PassportBookTrial: View {
         let child = chosen.flatMap { one in children.first { $0 == one } } ?? children.first
         ZStack(alignment: .top) {
             if let child {
-                CrayonBookMock2(child: child, style: form == "scrapbook" ? "crayon5" : "passport").id("\(child.objectID) \(form)")
-                if store.milestones(for: child).isEmpty {
+                if form != "scrapbook", !opened {
+                    ZStack {
+                        Palette.sand.ignoresSafeArea()
+                        VStack(spacing: 14) {
+                            StampedPassportCover(child: child)
+                            Text("Tap to open").font(.footnote).foregroundStyle(Palette.muted)
+                        }
+                        .padding(.horizontal, 24).padding(.top, 70).padding(.bottom, 16)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { Haptics.tap(); withAnimation(.easeInOut(duration: 0.35)) { opened = true } }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Opens the passport")
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else {
+                    CrayonBookMock2(child: child, style: form == "scrapbook" ? "crayon5" : "passport").id("\(child.objectID) \(form)")
+                        .transition(.opacity)
+                }
+                if store.milestones(for: child).isEmpty, form == "scrapbook" || opened {
                     Text("\(child.displayName) has no firsts yet. Add a milestone and it is stamped here.")
                         .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                         .padding(.horizontal, 40).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 4)
@@ -854,6 +877,11 @@ struct PassportBookTrial: View {
                                 ForEach(children, id: \.objectID) { other in
                                     Button(other.displayName) { chosen = other }
                                 }
+                            }
+                        }
+                        if form != "scrapbook", opened {
+                            Button { withAnimation(.easeInOut(duration: 0.35)) { opened = false } } label: {
+                                Label("Close the book", systemImage: "book.closed")
                             }
                         }
                         Picker("How it looks", selection: $form) {

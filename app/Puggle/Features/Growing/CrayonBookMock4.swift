@@ -1687,10 +1687,42 @@ struct MedallionWelcomeMock: View {
     /// When the light sets out, in seconds from the start: everything on the rim is in place by then.
     private static let glowAt = 3.6
 
+    /// Set to show only the finished mark as a stamping, with nothing moving and no sound: for the cover of
+    /// the book where it is kept. True leaves it bare; false fills it with foil.
+    var stampedBare: Bool? = nil
+
     var body: some View {
+        if let stampedBare { stamping(bare: stampedBare) } else { whole }
+    }
+
+    /// The finished mark cut out of foil, or of the darkened leather, with the shadow and lit edge of a pressing.
+    private func stamping(bare: Bool) -> some View {
+        let mark = child.medallion
+        return ZStack {
+            Color.black.opacity(0.55)
+                .mask { Canvas { context, size in draw(in: context, size: size, mark: mark, time: 99) } }
+                .offset(x: -0.5, y: -0.8)
+            if bare {
+                Color.white.opacity(0.35)
+                    .mask { Canvas { context, size in draw(in: context, size: size, mark: mark, time: 99) } }
+                    .offset(x: 0.5, y: 0.8)
+            }
+            Group {
+                if bare { Color.black.opacity(0.5) } else {
+                    LinearGradient(colors: [Color(hex: 0xF6E3A4), Color(hex: 0xD2A640), Color(hex: 0xFBEFC4), Color(hex: 0xC9972E)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
+            .mask { Canvas { context, size in draw(in: context, size: size, mark: mark, time: 99) } }
+        }
+        .frame(width: 330, height: 330)
+        .accessibilityHidden(true)
+    }
+
+    private var whole: some View {
         let mark = kept?.mark ?? child.medallion
         let name = child.displayName
-        GeometryReader { page in
+        return GeometryReader { page in
         ZStack {
             Palette.sand.ignoresSafeArea()
             TimelineView(.animation(minimumInterval: 1.0 / 120, paused: (reduceMotion || heldAt != nil) && leaving == nil)) { timeline in
@@ -2234,6 +2266,36 @@ struct PassportLeatherMock: View {
         }
         .shadow(color: .black.opacity(0.28), radius: 14, y: 8)
         .accessibilityHidden(true)
+    }
+}
+
+/// The passport's cover with the child's mark stamped into it, as it is left when the mark is made: the same
+/// leather, pressing and foil as the ending of `MedallionWelcomeMock`. Drawn 356 by 470 and scaled to fit.
+struct StampedPassportCover: View {
+    @ObservedObject var child: Child
+    private let bare = UserDefaults.standard.string(forKey: "debugMedallionFoil") == "bare"
+
+    var body: some View {
+        GeometryReader { area in
+            let scale = min(area.size.width / 356, area.size.height / 470)
+            ZStack {
+                PassportLeatherMock(name: child.displayName, colour: MedallionInk.line(child.colourIndex), bare: bare)
+                    .frame(width: 356, height: 470)
+                Group {
+                    Circle().fill(.black.opacity(0.03)).frame(width: 308, height: 308)
+                    Circle().strokeBorder(LinearGradient(colors: [.black.opacity(0.45), .clear, .white.opacity(0.3)],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.5)
+                        .frame(width: 310, height: 310).blur(radius: 1.2)
+                    MedallionWelcomeMock(child: child, stampedBare: bare)
+                }
+                .offset(y: -24)
+            }
+            .frame(width: 356, height: 470)
+            .scaleEffect(scale)
+            .frame(width: area.size.width, height: area.size.height)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("\(child.displayName)\u{2019}s passport, closed")
     }
 }
 
