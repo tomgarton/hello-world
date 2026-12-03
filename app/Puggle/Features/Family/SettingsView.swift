@@ -216,6 +216,7 @@ struct SettingsView: View {
     }
 
     @State private var readingBook = false
+    @State private var readingPassport = false
     @AppStorage("slidingTabBar") private var slidingTabBar = false
 
     @ViewBuilder private var testSection: some View {
@@ -232,6 +233,11 @@ struct SettingsView: View {
                     named("Board book", "One Boot, as a rough storyboard. Turn the pages and lift the flaps.")
                 }
                 .fullScreenCover(isPresented: $readingBook) { BoardBookView(book: .oneBoot) }
+                // A trial of the book of firsts as a passport (Tom, 3 December 2026).
+                Button { readingPassport = true } label: {
+                    named("Passport book", "A trial. Each first is a stamp on a page. Tap a stamp to open its drawing.")
+                }
+                .fullScreenCover(isPresented: $readingPassport) { PassportBookTrial() }
                 // A trial of Puggle's own bar at the bottom (Tom, 28 November 2026).
                 Toggle(isOn: $slidingTabBar) {
                     named("Sliding bar", "A trial. Rest a finger on the bar at the bottom and slide to change page.")

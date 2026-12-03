@@ -728,3 +728,59 @@ struct HandSketchView: View {
         .accessibilityHidden(true)
     }
 }
+
+/// The passport book, opened from Settings, Test builds only (Tom, 3 December 2026), so it can be tried on a
+/// phone in the main build with the family's own firsts. A trial: nothing here changes an entry.
+struct PassportBookTrial: View {
+    @EnvironmentObject private var store: FamilyStore
+    @Environment(\.dismiss) private var dismiss
+    @FetchRequest(sortDescriptors: [SortDescriptor(\Child.createdAt)]) private var allChildren: FetchedResults<Child>
+    @State private var chosen: Child?
+
+    init() {
+        // The book reads its style as the mock-ups do. This sets it for this run only, and a launch setting still wins.
+        UserDefaults.standard.register(defaults: ["debugBookStyle": "passport"])
+    }
+
+    var body: some View {
+        let children = store.onScreen(allChildren)
+        let child = chosen.flatMap { one in children.first { $0 == one } } ?? children.first
+        ZStack(alignment: .top) {
+            if let child {
+                CrayonBookMock2(child: child).id(child.objectID)
+                if store.milestones(for: child).isEmpty {
+                    Text("\(child.displayName) has no firsts yet. Add a milestone and it is stamped here.")
+                        .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                        .padding(.horizontal, 40).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 4)
+                }
+            } else {
+                Palette.sand.ignoresSafeArea()
+                Text("Add a child to see their book.").foregroundStyle(Palette.muted).frame(maxHeight: .infinity)
+            }
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                if children.count > 1, let child {
+                    Menu {
+                        ForEach(children, id: \.objectID) { other in
+                            Button(other.displayName) { chosen = other }
+                        }
+                    } label: {
+                        Label(child.displayName, systemImage: "chevron.down").font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14).frame(minHeight: 44)
+                            .background(Palette.paper, in: Capsule())
+                    }
+                    .accessibilityLabel("Whose book: \(child.displayName)")
+                }
+                Button { dismiss() } label: {
+                    Text("Close").font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .background(Palette.paper, in: Capsule())
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+        }
+    }
+}
