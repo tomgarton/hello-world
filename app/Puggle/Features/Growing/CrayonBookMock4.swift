@@ -1958,13 +1958,20 @@ struct MedallionWelcomeMock: View {
                                     endPoint: CGPoint(x: centre.x + slant.dx * (along + half), y: centre.y + slant.dy * (along + half)))
                 }
                 let along = -210 + 420 * ease(passing)
-                let foil = Color(hex: night ? 0xFFF3D6 : 0xD9A531)
+                // What colour the glint is (Tom, 3 December 2026: not sure it should be gold): "gold", the
+                // child's colour ("child"), or plain light ("white"). "-debugMedallionShineColour".
+                let shineColour = UserDefaults.standard.string(forKey: "debugMedallionShineColour") ?? "gold"
+                let plain = shineColour == "white"
+                let foil = plain ? Color.white
+                    : shineColour == "child" ? (night ? Palette.childColour(child.colourIndex) : MedallionInk.line(child.colourIndex))
+                    : Color(hex: night ? 0xFFF3D6 : 0xD9A531)
                 context.drawLayer { lit in
                     if night { lit.blendMode = .plusLighter }
                     lit.opacity = min(1, passing / 0.1) * min(1, (1 - passing) / 0.1)
                     for path in lines + rims {
-                        lit.stroke(path, with: glint(along, 26, foil), lineWidth: night ? 1.2 : 1.6)
-                        lit.stroke(path, with: glint(along - 46, 8, foil.opacity(0.75)), lineWidth: night ? 1.0 : 1.3)
+                        // Plain light by day has to cover the line to show, so it is drawn wider.
+                        lit.stroke(path, with: glint(along, 26, foil), lineWidth: night ? 1.2 : (plain ? 2.4 : 1.6))
+                        lit.stroke(path, with: glint(along - 46, 8, foil.opacity(0.75)), lineWidth: night ? 1.0 : (plain ? 2.0 : 1.3))
                     }
                 }
             } else {
