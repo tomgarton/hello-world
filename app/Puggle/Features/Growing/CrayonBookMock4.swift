@@ -936,10 +936,19 @@ struct PassportBackdrop: View {
     /// Which place: 0 the bay, 1 the round hill.
     var scene = 0
     var number = 1
+    /// The child's birth date shapes the medallion in the sky, so each child's page has a pattern of its own.
+    var born: Date? = nil
+    /// The child's name, set very small round the frame in place of its hairline.
+    var name = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var tilt = TiltReader()
     private let style = UserDefaults.standard.string(forKey: "debugGuilloche") ?? ""
     private let sweep = UserDefaults.standard.string(forKey: "debugTilt") == "sweep"
+    /// For a still picture with the light held in one place: "-debugLean -0.46,-0.35" puts it on the sky medallion.
+    private let held: CGSize? = {
+        let parts = (UserDefaults.standard.string(forKey: "debugLean") ?? "").split(separator: ",").compactMap { Double($0) }
+        return parts.count == 2 ? CGSize(width: parts[0], height: parts[1]) : nil
+    }()
 
     var body: some View {
         let night = scheme == .dark
@@ -951,7 +960,33 @@ struct PassportBackdrop: View {
                 func fill(_ path: Path, _ colour: Color, _ opacity: Double) { context.fill(path, with: .color(colour.opacity(opacity))) }
                 // Guilloche (Tom, 3 December 2026): thin curved lines repeated by rule, as security printing has them.
                 // Dark lines on the light page; light lines on the dark one. The lines themselves are in Guilloche.
-                if !quiet { Guilloche.draw(Guilloche.layers(size), in: context, night: night) }
+                if !quiet {
+                    let lettered = !name.isEmpty && style != "apart" && style != "strong"
+                    Guilloche.draw(Guilloche.layers(size, mark: Guilloche.Medallion(born: born), lettered: lettered), in: context, night: night)
+                    if lettered {
+                        // Tiny lettering (Tom, 3 December 2026): the frame's inner line is the child's name, over and over,
+                        // to be read only up close, as the fine lines on a passport page turn out to be words.
+                        let word = context.resolve(Text("\(name.uppercased())\u{2019}S FIRSTS  \u{00B7}  ")
+                            .font(.system(size: 3.6, weight: .semibold)).tracking(0.5)
+                            .foregroundStyle(Crayon.slate.opacity(night ? 0.8 : 0.62)))
+                        let unit = max(8, word.measure(in: CGSize(width: 1000, height: 20)).width)
+                        func run(from start: CGPoint, length: CGFloat, turned: Double) {
+                            var line = context
+                            line.translateBy(x: start.x, y: start.y)
+                            line.rotate(by: .degrees(turned))
+                            line.clip(to: Path(CGRect(x: 0, y: -4, width: length, height: 8)))
+                            var along: CGFloat = 0
+                            while along < length {
+                                line.draw(word, at: CGPoint(x: along, y: 0), anchor: .leading)
+                                along += unit
+                            }
+                        }
+                        run(from: CGPoint(x: 14, y: 14), length: w - 28, turned: 0)
+                        run(from: CGPoint(x: w - 14, y: 14), length: h - 28, turned: 90)
+                        run(from: CGPoint(x: w - 14, y: h - 14), length: w - 28, turned: 180)
+                        run(from: CGPoint(x: 14, y: h - 14), length: h - 28, turned: 270)
+                    }
+                }
                 // Guilloche (Tom, 3 December 2026): the first, quieter line work, kept: "-debugGuilloche quiet".
                 if quiet {
                     let fine = StrokeStyle(lineWidth: 0.6, lineCap: .round, lineJoin: .round)
@@ -1093,10 +1128,10 @@ struct PassportBackdrop: View {
                 if sweep && !reduceMotion {
                     TimelineView(.animation) { timeline in
                         let t = timeline.date.timeIntervalSinceReferenceDate
-                        GuillocheShine(lean: CGSize(width: sin(t * 1.2), height: cos(t * 1.2) * 0.9), number: number)
+                        GuillocheShine(lean: CGSize(width: sin(t * 1.2), height: cos(t * 1.2) * 0.9), number: number, mark: Guilloche.Medallion(born: born))
                     }
                 } else {
-                    GuillocheShine(lean: reduceMotion ? .zero : tilt.lean, number: number)
+                    GuillocheShine(lean: held ?? (reduceMotion ? .zero : tilt.lean), number: number, mark: Guilloche.Medallion(born: born))
                 }
             }
             Text("\(number)")
@@ -1158,13 +1193,33 @@ enum Guilloche {
     /// sits the lines part and flow round it, so the medallions lie in the field and not on top of it.
     /// One blue-grey ink throughout, with orange only where the page number is.
     /// The first pass is kept: "-debugGuilloche apart".
-    static func layers(_ size: CGSize) -> [Layer] {
+    /// The medallion in the sky, drawn from a child's birth date (Tom, 3 December 2026), so no two children's
+    /// pages need be the same: the day sets how many petals and how fine the ring is, the month how many
+    /// times the petals are woven and the shape of the middle. With no date it is the first medallion.
+    struct Medallion: Equatable {
+        var ring = 27.0, petals = 9.0, turns = 7, middle = 6.0
+        init(born: Date? = nil) {
+            guard let born else { return }
+            let parts = Calendar.current.dateComponents([.day, .month], from: born)
+            let day = parts.day ?? 1, month = parts.month ?? 1
+            petals = Double(5 + day % 8)
+            ring = Double(20 + day)
+            turns = 4 + month % 4
+            middle = Double(4 + month % 5)
+        }
+    }
+
+    /// Where the sky medallion sits on a page of this size.
+    static func sky(_ size: CGSize) -> CGPoint { CGPoint(x: size.width * 0.27, y: size.height * 0.26) }
+
+    /// `hollow` leaves the inside of the sky medallion empty: the shine has Puggle there instead.
+    static func layers(_ size: CGSize, mark: Medallion = Medallion(), lettered: Bool = false, hollow: Bool = false) -> [Layer] {
         if UserDefaults.standard.string(forKey: "debugGuilloche") == "apart" || UserDefaults.standard.string(forKey: "debugGuilloche") == "strong" {
             return apart(size)
         }
         let w = size.width, h = size.height
         let inset: CGFloat = 14
-        let sky = CGPoint(x: w * 0.27, y: h * 0.26), low = CGPoint(x: w * 0.8, y: h * 0.63), corner = CGPoint(x: 30, y: h - 32)
+        let sky = Self.sky(size), low = CGPoint(x: w * 0.8, y: h * 0.63), corner = CGPoint(x: 30, y: h - 32)
         let skyRadius: CGFloat = 70, lowRadius: CGFloat = 48, cornerRadius: CGFloat = 36
         let wells: [(CGPoint, CGFloat)] = [(sky, skyRadius + 5), (low, lowRadius + 4), (corner, cornerRadius + 3)]
         /// Pushes a point out of each medallion's circle, less the further away it is.
@@ -1201,9 +1256,11 @@ enum Guilloche {
         let counter = field(top: 70, bottom: h * 0.45, gap: 14) { x, line in 9 * sin(-x / 26 + line * 0.6) }
         layers.append(Layer(path: waves, colour: Crayon.slate, opacity: 0.55, fade: (66, h * 0.5), floor: 0.22))
         layers.append(Layer(path: counter, colour: Crayon.blue, opacity: 0.3, fade: (66, h * 0.44)))
-        layers.append(Layer(path: rosette(sky, skyRadius, petals: 27, turns: 3, depth: 0.07), colour: Crayon.slate, opacity: 0.55))
-        layers.append(Layer(path: rosette(sky, skyRadius - 13, petals: 9, turns: 7), colour: Crayon.blue, opacity: 0.45))
-        layers.append(Layer(path: rosette(sky, 27, petals: 6, turns: 5), colour: Crayon.slate, opacity: 0.5))
+        layers.append(Layer(path: rosette(sky, skyRadius, petals: mark.ring, turns: 3, depth: 0.07), colour: Crayon.slate, opacity: 0.55))
+        if !hollow {
+            layers.append(Layer(path: rosette(sky, skyRadius - 13, petals: mark.petals, turns: mark.turns), colour: Crayon.blue, opacity: 0.45))
+            layers.append(Layer(path: rosette(sky, 27, petals: mark.middle, turns: 5), colour: Crayon.slate, opacity: 0.5))
+        }
         layers.append(Layer(path: rosette(low, lowRadius, petals: 21, turns: 3, depth: 0.08), colour: Crayon.slate, opacity: 0.4))
         layers.append(Layer(path: rosette(low, lowRadius - 10, petals: 7, turns: 6), colour: Crayon.blue, opacity: 0.36))
         layers.append(Layer(path: rosette(corner, cornerRadius, petals: 8, turns: 6), colour: Crayon.orange, opacity: 0.55))
@@ -1213,7 +1270,7 @@ enum Guilloche {
         frame.addPath(band(from: CGPoint(x: 8, y: h - 8), length: w - 16, strands: 4, swing: 3.2, wave: 5.2))
         frame.addPath(band(from: CGPoint(x: 8, y: 8), length: h - 16, strands: 4, swing: 3.2, wave: 5.2, upright: true))
         frame.addPath(band(from: CGPoint(x: w - 8, y: 8), length: h - 16, strands: 4, swing: 3.2, wave: 5.2, upright: true))
-        frame.addPath(Path(CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2)))
+        if !lettered { frame.addPath(Path(CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2))) }
         frame.addPath(band(from: CGPoint(x: inset, y: 59), length: w - inset * 2, strands: 5, swing: 4.5, wave: 6.5))
         layers.append(Layer(path: frame, colour: Crayon.slate, opacity: 0.6))
         return layers
@@ -1291,10 +1348,58 @@ enum Guilloche {
 
 /// The guilloche lines, in white, for the shine to show through. It takes no tilt,
 /// so it is drawn once and not again as the phone moves.
+/// Hidden in the sky medallion is Puggle (Tom, 3 December 2026), ruled in fine lines that are not printed
+/// on the page at all: she shows only where the light falls on her, as a passport's hidden picture does.
+/// Off for now: on the pages tried, the first stamp sits over the medallion and her lines are lost among the
+/// rosette's printed ones, so she cannot be made out. "-debugHidden on" shows the attempt.
 private struct GuillocheLines: View {
     var number: Int
+    var mark: Guilloche.Medallion
+    private let hidden = UserDefaults.standard.string(forKey: "debugHidden") == "on"
     var body: some View {
-        Canvas { context, size in Guilloche.draw(Guilloche.layers(size), in: context, night: false, plain: true) }
+        GeometryReader { geometry in
+            let sky = Guilloche.sky(geometry.size)
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    Guilloche.draw(Guilloche.layers(size, mark: mark, lettered: true, hollow: hidden), in: context, night: false, plain: true)
+                }
+                if hidden {
+                    // Her face in line work: head, curl, flower, eyes and bill. No mouth, and the bill as it always is.
+                    Canvas { context, size in
+                        let c = CGPoint(x: size.width / 2, y: size.height / 2 + 3)
+                        func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+                            Path(ellipseIn: CGRect(x: c.x + x - w / 2, y: c.y + y - h / 2, width: w, height: h))
+                        }
+                        var lines = Path()
+                        for step in 0..<3 { lines.addPath(oval(0, 0, 70 - CGFloat(step) * 5, 58 - CGFloat(step) * 5)) }
+                        // The curl on top, and the flower beside it.
+                        lines.move(to: CGPoint(x: c.x - 4, y: c.y - 28))
+                        lines.addQuadCurve(to: CGPoint(x: c.x + 5, y: c.y - 37), control: CGPoint(x: c.x - 9, y: c.y - 41))
+                        for petal in 0..<5 {
+                            let turn = Double(petal) / 5 * 2 * .pi
+                            lines.addPath(oval(22 + 5 * CGFloat(cos(turn)), -27 + 5 * CGFloat(sin(turn)), 7, 7))
+                        }
+                        context.stroke(lines, with: .color(.white), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+                        context.fill(oval(-13, -4, 6, 6), with: .color(.white))
+                        context.fill(oval(13, -4, 6, 6), with: .color(.white))
+                        // The bill, ruled across.
+                        let bill = oval(0, 13, 40, 17)
+                        var ruled = context
+                        ruled.clip(to: bill)
+                        var rules = Path()
+                        var y = c.y + 4
+                        while y < c.y + 24 {
+                            rules.move(to: CGPoint(x: c.x - 22, y: y)); rules.addLine(to: CGPoint(x: c.x + 22, y: y))
+                            y += 2.2
+                        }
+                        ruled.stroke(rules, with: .color(.white), lineWidth: 1.1)
+                        context.stroke(bill, with: .color(.white), lineWidth: 1.2)
+                    }
+                    .frame(width: 96, height: 96)
+                    .position(sky)
+                }
+            }
+        }
     }
 }
 
@@ -1306,6 +1411,7 @@ struct GuillocheShine: View {
     /// How far the phone leans from where it was held, each way, from -1 to 1.
     var lean: CGSize
     var number: Int
+    var mark = Guilloche.Medallion()
 
     var body: some View {
         let night = scheme == .dark
@@ -1327,7 +1433,7 @@ struct GuillocheShine: View {
                                center: UnitPoint(x: 0.5 + lean.width * 0.5, y: 0.42 + lean.height * 0.46), startRadius: 0, endRadius: 200)
             }
         }
-        .mask { GuillocheLines(number: number) }
+        .mask { GuillocheLines(number: number, mark: mark) }
         .allowsHitTesting(false)
     }
 }
