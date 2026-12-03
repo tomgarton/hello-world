@@ -1658,22 +1658,50 @@ struct MedallionWelcomeMock: View {
     /// through the whole rosette with a chord and a soft swell under the hand. The silent way is kept:
     /// "-debugMedallionGlow off".
     private let glows = UserDefaults.standard.string(forKey: "debugMedallionGlow") != "off"
+    /// A mock-up of the mark going to where it lives (Tom, 3 December 2026: "Yes please"): on Done a small
+    /// book in the child's colour comes up from the foot, the mark shrinks and settles on its cover as a
+    /// seal, and the book slips away again. The book has no home in the app yet (it is a trial under
+    /// Settings), so the book shown here stands for it. "-debugMedallionFly 1"; off until Tom chooses.
+    /// "-debugMedallionFlyAt 0.8" holds it that many seconds in, for a still.
+    private let flies = UserDefaults.standard.string(forKey: "debugMedallionFly") == "1"
+    private let flyHeldAt = UserDefaults.standard.string(forKey: "debugMedallionFlyAt").flatMap(Double.init)
+    @State private var leaving: Date?
     /// When the light sets out, in seconds from the start: everything on the rim is in place by then.
     private static let glowAt = 3.6
 
     var body: some View {
         let mark = kept?.mark ?? child.medallion
         let name = child.displayName
+        GeometryReader { page in
         ZStack {
             Palette.sand.ignoresSafeArea()
-            TimelineView(.animation(minimumInterval: 1.0 / 120, paused: reduceMotion || heldAt != nil)) { timeline in
-                let time = heldAt ?? (reduceMotion ? 99 : timeline.date.timeIntervalSince(started))
+            TimelineView(.animation(minimumInterval: 1.0 / 120, paused: (reduceMotion || heldAt != nil) && leaving == nil)) { timeline in
+                // Once it is leaving the mark is whole, however far the drawing had got.
+                let going = flyHeldAt ?? leaving.map { timeline.date.timeIntervalSince($0) }
+                let time = going != nil ? 99 : heldAt ?? (reduceMotion ? 99 : timeline.date.timeIntervalSince(started))
+                let fly = going ?? 0
+                // The book comes up, the mark travels, lands, and the book slips away.
+                let risen = ease(fly / 0.45) - ease((fly - 1.15) / 0.4)
+                let travel = ease((fly - 0.12) / 0.8)
+                let landed = swell((fly - 0.86) / 0.3)
+                let bookY = page.size.height - 150 + (1 - risen) * 320
+                let drop = (page.size.height - 172) - (page.size.height / 2 - 62)
+                ZStack {
+                if going != nil {
+                    PassportCoverMock(name: name, colour: MedallionInk.line(child.colourIndex))
+                        .frame(width: 132, height: 184)
+                        .scaleEffect(1 - 0.04 * landed)
+                        .position(x: page.size.width / 2, y: bookY)
+                }
                 VStack(spacing: 30) {
                     Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) }
                         .frame(width: 330, height: 330)
                         // It comes up out of the page, a touch small, and grows to its size as it is drawn.
                         .scaleEffect(0.93 + 0.07 * ease(time / 3.4) + (glows ? 0.02 * swell((time - Self.glowAt) / 1.5) : 0))
                         .opacity(ease(time / 0.9))
+                        // Leaving: it shrinks to a seal and goes down with the book.
+                        .scaleEffect(1 - 0.74 * travel)
+                        .offset(y: drop * travel + (1 - (ease(fly / 0.45) - ease((fly - 1.15) / 0.4))) * (fly > 1 ? 320 : 0))
                         .accessibilityHidden(true)
                     VStack(spacing: 8) {
                         HStack(spacing: 10) {
@@ -1693,14 +1721,17 @@ struct MedallionWelcomeMock: View {
                             .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, 40)
-                    .opacity(ease((time - (dotted ? 5.2 : 3.3)) / 0.8))
+                    .opacity(ease((time - (dotted ? 5.2 : 3.3)) / 0.8) * (1 - ease(fly / 0.3)))
                     .offset(y: 8 * (1 - ease((time - (dotted ? 5.2 : 3.3)) / 0.8)))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
+        }
         .foregroundStyle(Palette.ink)
         .contentShape(Rectangle())
-        .onTapGesture { started = Date() }
+        .onTapGesture { if leaving == nil { started = Date() } }
         .task(id: started) {
             // The notes are one piece of sound, begun with the drawing; the taps are timed beside it.
             guard glows, !reduceMotion, heldAt == nil, !dotted else { return }
@@ -1720,10 +1751,23 @@ struct MedallionWelcomeMock: View {
         .safeAreaInset(edge: .bottom) {
             // There from the start, so nobody has to wait for the drawing to finish.
             if let onDone {
-                Button(doneLabel) { onDone() }
+                Button(doneLabel) {
+                    guard flies, !reduceMotion else { return onDone() }
+                    guard leaving == nil else { return }
+                    Sounds.stop()
+                    leaving = Date()
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.9))
+                        Haptics.thud()
+                        try? await Task.sleep(for: .seconds(0.65))
+                        onDone()
+                    }
+                }
                     .buttonStyle(PillButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.bottom, 12)
+                    .opacity(leaving == nil ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: leaving)
             }
         }
     }
@@ -2004,6 +2048,30 @@ struct MedallionWelcomeMock: View {
             middleText.draw(Text(String(child.displayName.prefix(1)).uppercased()).font(.system(size: small ? 11 : 19, weight: .bold, design: .rounded))
                 .foregroundStyle(night ? Palette.ink : Color(hex: 0x3A2A20)), at: centre)
         }
+    }
+}
+
+/// A small passport cover for the mark to land on: the child's colour, with a place for the seal and their
+/// name under it. It stands for the book of firsts in the fly-to-book mock-up.
+struct PassportCoverMock: View {
+    let name: String
+    let colour: Color
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colour)
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.18))
+            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1).padding(7)
+            Circle().fill(Palette.sand).frame(width: 94, height: 94).offset(y: -22)
+            VStack(spacing: 3) {
+                Text(name.uppercased()).font(.system(size: 12, weight: .bold, design: .rounded)).tracking(2)
+                Text("BOOK OF FIRSTS").font(.system(size: 7.5, weight: .semibold, design: .rounded)).tracking(1.4).opacity(0.85)
+            }
+            .foregroundStyle(.white)
+            .offset(y: 56)
+        }
+        .shadow(color: .black.opacity(0.22), radius: 8, y: 5)
+        .accessibilityHidden(true)
     }
 }
 
