@@ -110,7 +110,8 @@ enum Sounds {
     /// A second way for the mark (Tom, 3 December 2026, pointing at the opening of a hopeful orchestral and
     /// electronic track as the feeling to aim for; this is made here and takes nothing from it). A warm held
     /// chord swells in under the drawing, plucked notes climb in step at 124 beats a minute, landing on the
-    /// lines closing, and a fuller chord opens with the light. The first way is kept: "-debugMarkSound bells".
+    /// lines closing, and a fuller chord opens with the light. Tom chose this one "for now" (3 December 2026); a recorded
+    /// sound may replace it. The first way is kept: "-debugMarkSound bells".
     static let markHopeful: [Note] = {
         var notes: [Note] = []
         // The held chord, each note twice a hair apart so it is warm rather than pure.
