@@ -1674,6 +1674,12 @@ struct MedallionWelcomeMock: View {
     private let smallBook = UserDefaults.standard.string(forKey: "debugMedallionFly") == "book"
     @State private var barUp = false
     @State private var tabLit = false
+    /// Where the mark is pressed (Tom, 3 December 2026: "on a page within the passport, or on the front
+    /// leather(?) cover instead?"). A mock-up of the cover: the closed book slides under, and the mark turns
+    /// from ink to a stamping in the leather, as a passport's crest is. "-debugMedallionFly cover", with
+    /// "-debugMedallionFoil gold" (foil in the stamping, the default) or "bare" (pressed in and left).
+    private let onCover = UserDefaults.standard.string(forKey: "debugMedallionFly") == "cover"
+    private let bareStamp = UserDefaults.standard.string(forKey: "debugMedallionFoil") == "bare"
     private let flyHeldAt = UserDefaults.standard.string(forKey: "debugMedallionFlyAt").flatMap(Double.init)
     @State private var leaving: Date?
     /// When the light sets out, in seconds from the start: everything on the rim is in place by then.
@@ -1704,6 +1710,8 @@ struct MedallionWelcomeMock: View {
                 let small = 1 - 0.93 * shrink
                 let toTab = CGSize(width: (page.size.width - 48) * 0.4, height: page.size.height / 2 + 62 + 34)
                 let gone = 1 - ease((fly - 2.15) / 0.15)
+                // On the cover the ink gives way to the stamping as the leather comes under it.
+                let stamped = onCover ? ease((fly - 0.3) / 0.35) : 0
                 ZStack {
                 if going != nil, smallBook {
                     PassportCoverMock(name: name, colour: MedallionInk.line(child.colourIndex))
@@ -1712,7 +1720,32 @@ struct MedallionWelcomeMock: View {
                         .position(x: page.size.width / 2, y: bookY)
                 }
                 VStack(spacing: 30) {
-                    Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) }
+                    ZStack {
+                        Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) }
+                            .opacity(1 - stamped)
+                        if stamped > 0 {
+                            // The same drawing used as a cut-out: a shadow where the leather falls away, a
+                            // lit edge below, and foil (or the darkened leather itself) in the pressing.
+                            Group {
+                                Color.black.opacity(0.55)
+                                    .mask { Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) } }
+                                    .offset(x: -0.5, y: -0.8)
+                                if bareStamp {
+                                    Color.white.opacity(0.35)
+                                        .mask { Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) } }
+                                        .offset(x: 0.5, y: 0.8)
+                                }
+                                Group {
+                                    if bareStamp { Color.black.opacity(0.5) } else {
+                                        LinearGradient(colors: [Color(hex: 0xF6E3A4), Color(hex: 0xD2A640), Color(hex: 0xFBEFC4), Color(hex: 0xC9972E)],
+                                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                                    }
+                                }
+                                .mask { Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) } }
+                            }
+                            .opacity(stamped)
+                        }
+                    }
                         .frame(width: 330, height: 330)
                         // It comes up out of the page, a touch small, and grows to its size as it is drawn.
                         .scaleEffect(0.93 + 0.07 * ease(time / 3.4) + (glows ? 0.02 * swell((time - Self.glowAt) / 1.5) : 0))
@@ -1722,13 +1755,19 @@ struct MedallionWelcomeMock: View {
                         .background {
                             if going != nil, !smallBook {
                                 ZStack {
-                                    PassportPageMock(name: name, colour: MedallionInk.line(child.colourIndex))
+                                    Group {
+                                        if onCover {
+                                            PassportLeatherMock(name: name, colour: MedallionInk.line(child.colourIndex), bare: bareStamp)
+                                        } else {
+                                            PassportPageMock(name: name, colour: MedallionInk.line(child.colourIndex))
+                                        }
+                                    }
                                         .frame(width: 356, height: 470)
                                         .offset(y: 24 + (1 - slid) * page.size.height)
                                     // The impression: the paper gives under the mark, darker at the upper edge
                                     // where it falls away from the light and brighter at the lower.
                                     Circle().fill(.black.opacity(0.03)).frame(width: 308, height: 308).opacity(pressed)
-                                    Circle().strokeBorder(LinearGradient(colors: [.black.opacity(0.28), .clear, .white.opacity(0.9)],
+                                    Circle().strokeBorder(LinearGradient(colors: [.black.opacity(onCover ? 0.45 : 0.28), .clear, .white.opacity(onCover ? 0.3 : 0.9)],
                                                                          startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.5)
                                         .frame(width: 310, height: 310).blur(radius: 1.2).opacity(pressed)
                                 }
@@ -2154,6 +2193,44 @@ struct PassportPageMock: View {
             }
             .padding(.leading, 4).padding(.trailing, 9).padding(.vertical, 8)
         }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The passport's front cover for the mark to be stamped into: leather in the child's colour, deepened, with
+/// a grain, a pressed line round the edge, the spine on the left, and the child's name at the foot in the
+/// same foil (or bare pressing) as the mark.
+struct PassportLeatherMock: View {
+    let name: String
+    let colour: Color
+    var bare = false
+
+    var body: some View {
+        let board = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        ZStack {
+            board.fill(colour)
+            board.fill(.black.opacity(0.34))
+            // Light falls from the upper left.
+            board.fill(LinearGradient(colors: [.white.opacity(0.10), .clear, .black.opacity(0.14)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Image(uiImage: Grain.image).resizable(resizingMode: .tile).foregroundStyle(.black).opacity(0.22).clipShape(board)
+            Image(uiImage: Grain.image).resizable(resizingMode: .tile).foregroundStyle(.white).opacity(0.05).scaleEffect(x: -1).clipShape(board)
+            // A line pressed in round the edge: dark, with a lit line just inside it.
+            RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.black.opacity(0.35), lineWidth: 1.2).padding(12)
+            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.8).padding(13.2)
+            // The spine.
+            LinearGradient(colors: [.black.opacity(0.35), .clear, .white.opacity(0.06), .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 30).frame(maxWidth: .infinity, alignment: .leading).clipShape(board)
+            VStack(spacing: 5) {
+                Text(name.uppercased()).font(.system(size: 17, weight: .bold, design: .rounded)).tracking(5)
+                Text("BOOK OF FIRSTS").font(.system(size: 9.5, weight: .semibold, design: .rounded)).tracking(3)
+            }
+            .foregroundStyle(bare ? AnyShapeStyle(.black.opacity(0.45))
+                             : AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xF6E3A4), Color(hex: 0xD2A640), Color(hex: 0xFBEFC4)], startPoint: .leading, endPoint: .trailing)))
+            .shadow(color: .black.opacity(0.5), radius: 0, x: -0.4, y: -0.7)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, 44)
+        }
+        .shadow(color: .black.opacity(0.28), radius: 14, y: 8)
         .accessibilityHidden(true)
     }
 }
