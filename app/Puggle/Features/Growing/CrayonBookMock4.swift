@@ -1636,6 +1636,10 @@ struct MedallionWelcomeMock: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @State private var started = Date()
+    /// Set where the mark is shown for real, after a child is added (Tom, 3 December 2026): a button with this
+    /// label sits at the foot and calls `onDone`. Without it this is the mock-up, with no way on.
+    var doneLabel = "Continue"
+    var onDone: (() -> Void)? = nil
     /// For a still picture: "-debugMedallionAt 2.2" holds the animation at that many seconds.
     private let heldAt = UserDefaults.standard.string(forKey: "debugMedallionAt").flatMap(Double.init)
 
@@ -1666,6 +1670,15 @@ struct MedallionWelcomeMock: View {
         .foregroundStyle(Palette.ink)
         .contentShape(Rectangle())
         .onTapGesture { started = Date() }
+        .safeAreaInset(edge: .bottom) {
+            // There from the start, so nobody has to wait for the drawing to finish.
+            if let onDone {
+                Button(doneLabel) { onDone() }
+                    .buttonStyle(PillButtonStyle())
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 12)
+            }
+        }
     }
 
     private func ease(_ x: Double) -> Double { let c = min(1, max(0, x)); return c * c * (3 - 2 * c) }

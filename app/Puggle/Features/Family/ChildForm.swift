@@ -266,8 +266,18 @@ struct AddChildView: View {
     @Environment(\.dismiss) private var dismiss
     @FetchRequest(sortDescriptors: []) private var children: FetchedResults<Child>
     @State private var draft = ChildDraft()
+    /// The child just added: their mark is drawn before the sheet closes.
+    @State private var added: Child?
 
     var body: some View {
+        if let added {
+            MedallionWelcomeMock(child: added, doneLabel: "Done") { dismiss() }
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         NavigationStack {
             Form { ChildForm(draft: $draft) }
                 .scrollContentBackground(.hidden)
@@ -278,14 +288,23 @@ struct AddChildView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Add") {
-                            store.addChild(name: draft.trimmedName, birthDate: draft.birthDate, colourIndex: draft.colour,
-                                           feeding: draft.feedingToSave, pottyTraining: draft.pottyToSave)
-                            dismiss()
+                            let child = store.addChild(name: draft.trimmedName, birthDate: draft.birthDate, colourIndex: draft.colour,
+                                                       feeding: draft.feedingToSave, pottyTraining: draft.pottyToSave)
+                            Haptics.success()
+                            withAnimation { added = child }
                         }
                         .disabled(!draft.isComplete)
                     }
                 }
-                .onAppear { draft.colour = children.count % Palette.childColours.count }
+                .onAppear {
+                    draft.colour = children.count % Palette.childColours.count
+                    // For filming the mark after adding: "-debugSettings addchild -debugAddChild Kit".
+                    if let name = UserDefaults.standard.string(forKey: "debugAddChild") {
+                        draft.name = name
+                        draft.birthDate = Calendar.current.date(byAdding: .day, value: -40, to: .now) ?? .now
+                        draft.birthDateChosen = true
+                    }
+                }
         }
         .foregroundStyle(Palette.ink)
     }

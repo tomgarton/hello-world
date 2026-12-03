@@ -26,6 +26,8 @@ struct OnboardingView: View {
     @FocusState private var nameFocused: Bool
     /// True once a child is added on this phone; children arriving otherwise came from iCloud.
     @State private var addedHere = false
+    /// The child just added, while their mark is drawn.
+    @State private var marked: Child?
     /// Joining a family, or a family come back from iCloud: no children to add.
     @State private var foundFamily = false
     @State private var showingPromise = false
@@ -57,6 +59,11 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if step != .welcome && step != .family { topBar }
+            if let marked {
+                MedallionWelcomeMock(child: marked) { withAnimation { self.marked = nil } }
+                    .transition(.opacity)
+                    .zIndex(5)
+            }
         }
         .foregroundStyle(Palette.ink)
         .onAppear {
@@ -442,9 +449,10 @@ struct OnboardingView: View {
     @MainActor private func addChild() {
         guard draft.isComplete else { return }
         addedHere = true
-        store.addChild(name: draft.trimmedName, birthDate: draft.birthDate, colourIndex: draft.colour,
-                       feeding: draft.feedingToSave, pottyTraining: draft.pottyToSave)
+        marked = store.addChild(name: draft.trimmedName, birthDate: draft.birthDate, colourIndex: draft.colour,
+                                feeding: draft.feedingToSave, pottyTraining: draft.pottyToSave)
         Haptics.success()
+        // Their mark is drawn over this page; the next page is waiting under it.
         go(.more)
     }
 
