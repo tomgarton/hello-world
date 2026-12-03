@@ -413,10 +413,11 @@ struct RootView: View {
     }
 }
 
-/// The book of firsts' place on the bar, named in one spot because the name is not settled (Tom, 3 December
-/// 2026: "is passport the right name for it?").
+/// The book of firsts' place on the bar. Tom settled on Milestones (3 December 2026): it is the word the app
+/// already uses for what a parent logs, so it is "what parents would know to look for", and the page holds
+/// more than the passport. "Firsts" stays as the title on the books inside.
 enum PassportTab {
-    static let name = "Passport"
+    static let name = "Milestones"
     static let symbol = "book.closed"
 }
 

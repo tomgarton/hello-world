@@ -11,17 +11,32 @@ struct CrayonBookMock2: View {
     @EnvironmentObject private var store: FamilyStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var child: Child
-    private let page = UserDefaults.standard.integer(forKey: "debugBookPage")
+    /// The page showing: 0 is the cover, 1 and up are the firsts. It starts at "-debugBookPage".
+    @State private var page = UserDefaults.standard.integer(forKey: "debugBookPage")
     private let turns = UserDefaults.standard.string(forKey: "debugBookTurn") == "1"
     /// The third version: Puggle herself in the drawings, bill and all, in the more accurate wax crayon.
-    private let third = ["crayon3", "crayon4", "crayon5", "passport"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
+    private let third: Bool
     /// The fourth version: the page around the drawing (CrayonBookMock4).
-    private let fourth = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon4"
+    private let fourth: Bool
     /// The fifth version: the older layout again, with a sticker per first and a rubber stamp with more to it.
-    private let fifth = ["crayon5", "passport"].contains(UserDefaults.standard.string(forKey: "debugBookStyle") ?? "")
+    private let fifth: Bool
     /// The passport: only stamps on a page (PassportPage).
-    private let passport = UserDefaults.standard.string(forKey: "debugBookStyle") == "passport"
+    private let passport: Bool
+    /// True where the book is given its style, on the Milestones page: there a parent turns the pages
+    /// themselves. The mock-ups, which read the style from a launch setting, stay on the page they were given.
+    private let browses: Bool
     @State private var turn: Double = 0
+
+    /// `style` is one of the mock-ups' names ("passport", "crayon5" and so on). Nil reads "-debugBookStyle".
+    init(child: Child, style: String? = nil) {
+        self.child = child
+        let name = style ?? UserDefaults.standard.string(forKey: "debugBookStyle") ?? ""
+        third = ["crayon3", "crayon4", "crayon5", "passport"].contains(name)
+        fourth = name == "crayon4"
+        fifth = ["crayon5", "passport"].contains(name)
+        passport = name == "passport"
+        browses = style != nil
+    }
     /// In the passport, the first whose drawn page is open (counted from 1). Nil shows the page of stamps.
     @State private var opened: Int? = { let n = UserDefaults.standard.integer(forKey: "debugBookOpen"); return n > 0 ? n : nil }()
 
@@ -73,12 +88,36 @@ struct CrayonBookMock2: View {
                         sheet(firsts[index], number: index + 1, of: firsts.count, startAfter: 0.5)
                             .modifier(PageFlip(turn: turn, back: blankSheet))
                     }
+                    .id(page)
+                    .transition(.opacity)
                 }
             }
             .padding(.leading, 12)
             .padding(.trailing, 18)
             .padding(.top, 66)
-            .padding(.bottom, 34)
+            .padding(.bottom, browses && !passport && !firsts.isEmpty ? 64 : 34)
+            // Turning the pages, where a parent is reading the book and not a mock-up.
+            if browses, !passport, !firsts.isEmpty {
+                HStack(spacing: 6) {
+                    Button { withAnimation(.easeInOut(duration: 0.25)) { page = max(0, page - 1) } } label: {
+                        Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                    }
+                    .disabled(page == 0)
+                    .accessibilityLabel("Page before")
+                    Text(page == 0 ? "Cover" : "\(min(page, firsts.count)) of \(firsts.count)")
+                        .font(.subheadline.weight(.semibold)).monospacedDigit().frame(minWidth: 70)
+                    Button { withAnimation(.easeInOut(duration: 0.25)) { page = min(firsts.count, page + 1) } } label: {
+                        Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                    }
+                    .disabled(page >= firsts.count)
+                    .accessibilityLabel("Next page")
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 6)
+                .background(Palette.paper, in: Capsule())
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 8)
+            }
         }
         .foregroundStyle(Palette.ink)
         .task {
@@ -736,6 +775,10 @@ struct PassportBookTrial: View {
     @Environment(\.dismiss) private var dismiss
     @FetchRequest(sortDescriptors: [SortDescriptor(\Child.createdAt)]) private var allChildren: FetchedResults<Child>
     @State private var chosen: Child?
+    /// How the book looks (Tom, 3 December 2026: "an option to view a scrapbook in this tab as well, not just
+    /// the passport"): "passport", each milestone a stamp on a page, or "scrapbook", each with a page of its
+    /// own. One choice for the whole family for now, kept between launches.
+    @AppStorage("milestonesBookForm") private var form = "passport"
     /// False where the book is a page of its own on the bar at the foot, with nothing to close.
     var closes = true
 
@@ -750,7 +793,7 @@ struct PassportBookTrial: View {
         let child = chosen.flatMap { one in children.first { $0 == one } } ?? children.first
         ZStack(alignment: .top) {
             if let child {
-                CrayonBookMock2(child: child).id(child.objectID)
+                CrayonBookMock2(child: child, style: form == "scrapbook" ? "crayon5" : "passport").id("\(child.objectID) \(form)")
                 if store.milestones(for: child).isEmpty {
                     Text("\(child.displayName) has no firsts yet. Add a milestone and it is stamped here.")
                         .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
@@ -762,17 +805,25 @@ struct PassportBookTrial: View {
             }
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                if children.count > 1, let child {
+                if let child {
                     Menu {
-                        ForEach(children, id: \.objectID) { other in
-                            Button(other.displayName) { chosen = other }
+                        if children.count > 1 {
+                            Section("Whose book") {
+                                ForEach(children, id: \.objectID) { other in
+                                    Button(other.displayName) { chosen = other }
+                                }
+                            }
+                        }
+                        Picker("How it looks", selection: $form) {
+                            Label("Passport", systemImage: "book.closed").tag("passport")
+                            Label("Scrapbook", systemImage: "book.pages").tag("scrapbook")
                         }
                     } label: {
                         Label(child.displayName, systemImage: "chevron.down").font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).frame(minHeight: 44)
                             .background(Palette.paper, in: Capsule())
                     }
-                    .accessibilityLabel("Whose book: \(child.displayName)")
+                    .accessibilityLabel("\(child.displayName)\u{2019}s book. Choose whose book, and how it looks.")
                 }
                 if closes {
                     Button { dismiss() } label: {
