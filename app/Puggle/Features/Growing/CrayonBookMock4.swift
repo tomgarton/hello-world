@@ -1656,6 +1656,9 @@ struct MedallionWelcomeMock: View {
                 VStack(spacing: 30) {
                     Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) }
                         .frame(width: 330, height: 330)
+                        // It comes up out of the page, a touch small, and grows to its size as it is drawn.
+                        .scaleEffect(0.93 + 0.07 * ease(time / 4.5))
+                        .opacity(ease(time / 0.9))
                         .accessibilityHidden(true)
                     VStack(spacing: 8) {
                         Text("\(name)\u{2019}s mark").font(.title2.weight(.semibold))
@@ -1663,7 +1666,8 @@ struct MedallionWelcomeMock: View {
                             .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, 40)
-                    .opacity(min(1, max(0, (time - (dotted ? 5.2 : 4.6)) / 0.5)))
+                    .opacity(ease((time - (dotted ? 5.2 : 4.4)) / 1.0))
+                    .offset(y: 8 * (1 - ease((time - (dotted ? 5.2 : 4.4)) / 1.0)))
                 }
             }
         }
@@ -1723,21 +1727,34 @@ struct MedallionWelcomeMock: View {
             }
         }
 
-        // 2. The lines are drawn through the dots: the ring, then the petals, then the middle.
+        // 2. The lines are drawn: the ring, the petals and the middle, each starting before the last has finished
+        // (Tom, 3 December 2026: "smooth out the animation, it also maybe shouldn't have hard edges"). The pen has
+        // a soft tip: the newest stretch of each line fades out to nothing. And the whole rosette turns a little
+        // as it is drawn and comes to rest, as a wound thing does.
         let fine = StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round)
-        func line(_ path: Path, _ colour: Color, _ opacity: Double, from start: Double, taking length: Double) {
+        let tip = StrokeStyle(lineWidth: 0.9, lineCap: .butt, lineJoin: .round)
+        var wound = context
+        let settle = 1 - ease((time - 2.2) / 5.6)
+        wound.translateBy(x: centre.x, y: centre.y)
+        wound.rotate(by: .radians(-0.55 * settle * settle))
+        wound.translateBy(x: -centre.x, y: -centre.y)
+        func line(_ path: Path, _ colour: Color, _ opacity: Double, from start: Double, taking length: Double, soft: Double = 0.07) {
             let drawn = ease((time - start) / length)
             guard drawn > 0 else { return }
-            context.stroke(path.trimmedPath(from: 0, to: drawn), with: .color(colour.opacity(opacity)), style: fine)
+            // The soft stretch shrinks to nothing as the line closes, so the finished line is whole.
+            let fade = min(soft, drawn, (1 - drawn) * 2)
+            let firm = drawn - fade
+            if firm > 0 { wound.stroke(path.trimmedPath(from: 0, to: firm), with: .color(colour.opacity(opacity)), style: fine) }
+            let steps = 10
+            for step in 0..<steps where fade > 0.0005 {
+                let from = firm + fade * Double(step) / Double(steps), to = firm + fade * Double(step + 1) / Double(steps)
+                wound.stroke(path.trimmedPath(from: from, to: to), with: .color(colour.opacity(opacity * (1 - (Double(step) + 0.5) / Double(steps)))), style: tip)
+            }
         }
-        line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.5, taking: dotted ? 1.4 : 1.2)
-        if MedallionInk.childs {
-            let drawn = ease((time - 3.0) / 2.6)
-            if drawn > 0 { MedallionInk.stroke(petals.trimmedPath(from: 0, to: drawn), in: context, colour: child.colourIndex, style: fine) }
-        } else {
-            line(petals, Crayon.blue, night ? 0.85 : 0.7, from: dotted ? 2.7 : 3.0, taking: dotted ? 1.6 : 2.6)
-        }
-        line(middle, Crayon.slate, night ? 0.9 : 0.75, from: dotted ? 3.1 : 4.9, taking: dotted ? 1.2 : 1.0)
+        line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.4, taking: dotted ? 1.4 : 2.2, soft: 0.05)
+        let band = MedallionInk.childs ? MedallionInk.line(child.colourIndex) : Crayon.blue
+        line(petals, band, MedallionInk.childs ? 0.85 : (night ? 0.85 : 0.7), from: dotted ? 2.7 : 2.8, taking: dotted ? 1.6 : 3.2)
+        line(middle, Crayon.slate, night ? 0.9 : 0.75, from: dotted ? 3.1 : 3.9, taking: dotted ? 1.2 : 2.1)
         if !dotted { time -= 1.7 }
 
         // 3. The rim, set as a seal is (Tom, 3 December 2026: one line of letters spread round the whole rim was
@@ -1762,11 +1779,17 @@ struct MedallionWelcomeMock: View {
             }
         } else {
             let rim: CGFloat = 133
-            let held = ease((time - 2.5) / 1.2)
-            if held > 0 {
-                for radius in [rim - 13, rim + 13, rim + 15.5] as [CGFloat] {
-                    let circle = Path { $0.addArc(center: centre, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false) }
-                    context.stroke(circle.trimmedPath(from: 0, to: held), with: .color(Crayon.slate.opacity(night ? 0.9 : 0.7)), lineWidth: 0.8)
+            // The rim's circles come up out of nothing, the inner one first, as they are drawn round.
+            for (index, radius) in ([rim - 13, rim + 13, rim + 15.5] as [CGFloat]).enumerated() {
+                let held = ease((time - 1.3 - Double(index) * 0.25) / 2.4)
+                guard held > 0 else { continue }
+                let circle = Path { $0.addArc(center: centre, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false) }
+                let fade = min(0.12, held, (1 - held) * 2), firm = held - fade
+                let ink = Crayon.slate.opacity(night ? 0.9 : 0.7)
+                if firm > 0 { context.stroke(circle.trimmedPath(from: 0, to: firm), with: .color(ink), lineWidth: 0.8) }
+                for step in 0..<10 where fade > 0.0005 {
+                    context.stroke(circle.trimmedPath(from: firm + fade * Double(step) / 10, to: firm + fade * Double(step + 1) / 10),
+                                   with: .color(ink.opacity(1 - (Double(step) + 0.5) / 10)), lineWidth: 0.8)
                 }
             }
             /// Sets a line of letters on the rim, centred on the top or the foot, and returns how much of the circle it took.
@@ -1777,20 +1800,21 @@ struct MedallionWelcomeMock: View {
                 var along = -whole / 2
                 for (index, glyph) in glyphs.enumerated() {
                     let half = Double(widths[index] / rim) / 2
-                    let shown = ease((time - start - Double(index) * 0.035) / 0.18)
+                    let shown = ease((time - start - Double(index) * 0.05) / 0.5)
                     if shown > 0 {
                         var turned = context
                         turned.translateBy(x: centre.x, y: centre.y)
                         // Across the foot the letters stand the other way up, so they read from the left.
                         turned.rotate(by: .radians(foot ? -(along + half) : along + half))
                         turned.opacity = shown
-                        turned.draw(glyph, at: CGPoint(x: 0, y: foot ? rim : -rim))
+                        // Each letter settles on to the rim from a little outside it.
+                        turned.draw(glyph, at: CGPoint(x: 0, y: (foot ? rim : -rim) * (1 + 0.035 * (1 - shown))))
                     }
                     along += half * 2
                 }
                 return whole
             }
-            let top = set(child.displayName.uppercased(), size: 15, gap: 5, foot: false, from: 4.0)
+            let top = set(child.displayName.uppercased(), size: 15, gap: 5, foot: false, from: 3.5)
             var foot = 0.0
             // More to read, if a parent chooses to give it (Tom, 3 December 2026: "allow those other options for
             // the rim, but should make them optional"): the time, the place and the weight at birth. None is
@@ -1808,11 +1832,11 @@ struct MedallionWelcomeMock: View {
                 let day = born.formatted(.dateTime.weekday(.wide)).uppercased()
                 let date = born.formatted(.dateTime.day().month(.wide).year()).uppercased()
                 let time = timeBorn.map { " \u{00B7} \($0)" } ?? ""
-                foot = set("BORN \(day) \(date)\(time)", size: 11.5, gap: 2.4, foot: true, from: 4.15)
+                foot = set("BORN \(day) \(date)\(time)", size: 11.5, gap: 2.4, foot: true, from: 3.7)
             }
             let sides = [placeBorn, weightBorn]
             // The beads, from the end of the name round to the start of the date, on each side.
-            let beads = ease((time - 4.5) / 0.5)
+            let beads = ease((time - 4.3) / 1.0)
             if beads > 0 {
                 let from = top / 2 + 0.16, to = Double.pi - foot / 2 - 0.16
                 if to > from {
@@ -1853,9 +1877,9 @@ struct MedallionWelcomeMock: View {
         }
 
         // 4. The child's initial lands in the middle, in their colour.
-        let landed = ease((time - 4.6) / 0.35)
+        let landed = ease((time - 4.5) / 0.9)
         if landed > 0 {
-            let r = 19 * (0.6 + 0.4 * landed)
+            let r = 19 * (0.8 + 0.2 * landed)
             context.fill(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)),
                          with: .color(Palette.childColour(child.colourIndex).opacity(landed)))
             var middleText = context

@@ -60,7 +60,7 @@ struct OnboardingView: View {
             }
             if step != .welcome && step != .family { topBar }
             if let marked {
-                MedallionWelcomeMock(child: marked) { withAnimation { self.marked = nil } }
+                MedallionWelcomeMock(child: marked) { withAnimation(.easeInOut(duration: 0.6)) { self.marked = nil } }
                     .transition(.opacity)
                     .zIndex(5)
             }
@@ -449,8 +449,9 @@ struct OnboardingView: View {
     @MainActor private func addChild() {
         guard draft.isComplete else { return }
         addedHere = true
-        marked = store.addChild(name: draft.trimmedName, birthDate: draft.birthDate, colourIndex: draft.colour,
-                                feeding: draft.feedingToSave, pottyTraining: draft.pottyToSave)
+        let child = store.addChild(name: draft.trimmedName, birthDate: draft.birthDate, colourIndex: draft.colour,
+                                   feeding: draft.feedingToSave, pottyTraining: draft.pottyToSave)
+        withAnimation(.easeInOut(duration: 0.6)) { marked = child }
         Haptics.success()
         // Their mark is drawn over this page; the next page is waiting under it.
         go(.more)

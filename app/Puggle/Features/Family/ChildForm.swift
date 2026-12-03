@@ -272,8 +272,9 @@ struct AddChildView: View {
     var body: some View {
         if let added {
             MedallionWelcomeMock(child: added, doneLabel: "Done") { dismiss() }
+                .transition(.opacity)
         } else {
-            form
+            form.transition(.opacity)
         }
     }
 
@@ -291,7 +292,7 @@ struct AddChildView: View {
                             let child = store.addChild(name: draft.trimmedName, birthDate: draft.birthDate, colourIndex: draft.colour,
                                                        feeding: draft.feedingToSave, pottyTraining: draft.pottyToSave)
                             Haptics.success()
-                            withAnimation { added = child }
+                            withAnimation(.easeInOut(duration: 0.6)) { added = child }
                         }
                         .disabled(!draft.isComplete)
                     }
