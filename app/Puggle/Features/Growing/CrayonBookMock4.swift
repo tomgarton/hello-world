@@ -938,6 +938,8 @@ struct PassportBackdrop: View {
     var number = 1
     /// The child's birth date shapes the medallion in the sky, so each child's page has a pattern of its own.
     var born: Date? = nil
+    /// The child's own record number, which makes the medallion theirs alone.
+    var id: UUID? = nil
     /// The child's name, set very small round the frame in place of its hairline.
     var name = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -962,7 +964,7 @@ struct PassportBackdrop: View {
                 // Dark lines on the light page; light lines on the dark one. The lines themselves are in Guilloche.
                 if !quiet {
                     let lettered = !name.isEmpty && style != "apart" && style != "strong"
-                    Guilloche.draw(Guilloche.layers(size, mark: Guilloche.Medallion(born: born), lettered: lettered), in: context, night: night)
+                    Guilloche.draw(Guilloche.layers(size, mark: Guilloche.Medallion(born: born, id: id), lettered: lettered), in: context, night: night)
                     if lettered {
                         // Tiny lettering (Tom, 3 December 2026): the frame's inner line is the child's name, over and over,
                         // to be read only up close, as the fine lines on a passport page turn out to be words.
@@ -1128,10 +1130,10 @@ struct PassportBackdrop: View {
                 if sweep && !reduceMotion {
                     TimelineView(.animation) { timeline in
                         let t = timeline.date.timeIntervalSinceReferenceDate
-                        GuillocheShine(lean: CGSize(width: sin(t * 1.2), height: cos(t * 1.2) * 0.9), number: number, mark: Guilloche.Medallion(born: born))
+                        GuillocheShine(lean: CGSize(width: sin(t * 1.2), height: cos(t * 1.2) * 0.9), number: number, mark: Guilloche.Medallion(born: born, id: id))
                     }
                 } else {
-                    GuillocheShine(lean: held ?? (reduceMotion ? .zero : tilt.lean), number: number, mark: Guilloche.Medallion(born: born))
+                    GuillocheShine(lean: held ?? (reduceMotion ? .zero : tilt.lean), number: number, mark: Guilloche.Medallion(born: born, id: id))
                 }
             }
             Text("\(number)")
@@ -1158,14 +1160,19 @@ enum Guilloche {
     }
 
     /// A rosette: one wavy ring, turned a little and drawn again, until the rings weave.
-    static func rosette(_ centre: CGPoint, _ radius: CGFloat, petals: Double, turns: Int, depth: Double = 0.4) -> Path {
+    /// `overtone` lays a second, smaller wave over the petals; `lean` draws each pass a little smaller than the
+    /// last, so the weave winds inwards; `spin` turns the whole thing.
+    static func rosette(_ centre: CGPoint, _ radius: CGFloat, petals: Double, turns: Int, depth: Double = 0.4,
+                        overtone: (count: Double, amount: Double) = (0, 0), lean: Double = 0, spin: Double = 0) -> Path {
         var path = Path()
         for turn in 0..<turns {
             let phase = Double(turn) / Double(turns) * 2 * .pi / petals
+            let size = (1 - lean * Double(turn) / Double(max(1, turns))) / (1 + overtone.amount)
             for step in 0...300 {
                 let t = Double(step) / 300 * 2 * .pi
-                let r = radius * CGFloat(1 - depth + depth * cos(petals * (t + phase)))
-                let point = CGPoint(x: centre.x + r * CGFloat(cos(t)), y: centre.y + r * CGFloat(sin(t)))
+                let wave = 1 - depth + depth * cos(petals * (t + phase)) + overtone.amount * cos(overtone.count * (t - phase))
+                let r = radius * CGFloat(wave * size)
+                let point = CGPoint(x: centre.x + r * CGFloat(cos(t + spin)), y: centre.y + r * CGFloat(sin(t + spin)))
                 if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
             }
         }
@@ -1193,19 +1200,52 @@ enum Guilloche {
     /// sits the lines part and flow round it, so the medallions lie in the field and not on top of it.
     /// One blue-grey ink throughout, with orange only where the page number is.
     /// The first pass is kept: "-debugGuilloche apart".
-    /// The medallion in the sky, drawn from a child's birth date (Tom, 3 December 2026), so no two children's
-    /// pages need be the same: the day sets how many petals and how fine the ring is, the month how many
-    /// times the petals are woven and the shape of the middle. With no date it is the first medallion.
+    /// The medallion in the sky, a child's own (Tom, 3 December 2026). Two things make it:
+    ///   - the birthday, which a parent can read back out of it: the day sets how many petals and how fine the
+    ///     ring is, the month how many times the petals are woven and the shape of the middle;
+    ///   - the child's own record number, which no other child has, here or in any other family. It sets the
+    ///     things a birthday cannot: how deep the petals are, a second wave laid over them, how far the weave
+    ///     winds inwards, which way the whole thing is turned, and the ring's own wave.
+    /// So twins, and two children born on the same day anywhere, still get different medallions, and the same
+    /// child gets the same one on every phone in the family. Seven bytes of the number are used: about seventy
+    /// thousand million million medallions for each birthday.
+    /// With no date and no number it is the first medallion.
     struct Medallion: Equatable {
         var ring = 27.0, petals = 9.0, turns = 7, middle = 6.0
-        init(born: Date? = nil) {
-            guard let born else { return }
-            let parts = Calendar.current.dateComponents([.day, .month], from: born)
-            let day = parts.day ?? 1, month = parts.month ?? 1
-            petals = Double(5 + day % 8)
-            ring = Double(20 + day)
-            turns = 4 + month % 4
-            middle = Double(4 + month % 5)
+        var depth = 0.4, overtone = 0.0, overtoneAmount = 0.0, lean = 0.0, spin = 0.0, ringDepth = 0.07, middleDepth = 0.4
+
+        init(born: Date? = nil, id: UUID? = nil) {
+            if let born {
+                let parts = Calendar.current.dateComponents([.day, .month], from: born)
+                let day = parts.day ?? 1, month = parts.month ?? 1
+                petals = Double(5 + day % 8)
+                ring = Double(20 + day)
+                turns = 4 + month % 4
+                middle = Double(4 + month % 5)
+            }
+            if let id {
+                let u = id.uuid
+                // Bytes from the random part of the number (the version and variant bits are left alone).
+                let bytes = [u.0, u.1, u.2, u.3, u.10, u.11, u.12].map { Double($0) / 255 }
+                depth = 0.3 + bytes[0] * 0.2
+                overtone = [2.0, 3, 4, 5, 6, 7, 8, 10][Int(u.13) % 8] + petals
+                overtoneAmount = 0.03 + bytes[1] * 0.11
+                lean = bytes[2] * 0.22
+                spin = bytes[3] * 2 * .pi
+                ringDepth = 0.05 + bytes[4] * 0.06
+                middleDepth = 0.28 + bytes[5] * 0.22
+            }
+        }
+
+        /// The three woven parts, at any size: the ring, the petals and the middle.
+        func ring(_ centre: CGPoint, _ radius: CGFloat) -> Path {
+            Guilloche.rosette(centre, radius, petals: ring, turns: 3, depth: ringDepth, spin: spin)
+        }
+        func petals(_ centre: CGPoint, _ radius: CGFloat) -> Path {
+            Guilloche.rosette(centre, radius, petals: petals, turns: turns, depth: depth, overtone: (overtone, overtoneAmount), lean: lean, spin: spin)
+        }
+        func middle(_ centre: CGPoint, _ radius: CGFloat) -> Path {
+            Guilloche.rosette(centre, radius, petals: middle, turns: 5, depth: middleDepth, spin: -spin)
         }
     }
 
@@ -1256,10 +1296,10 @@ enum Guilloche {
         let counter = field(top: 70, bottom: h * 0.45, gap: 14) { x, line in 9 * sin(-x / 26 + line * 0.6) }
         layers.append(Layer(path: waves, colour: Crayon.slate, opacity: 0.55, fade: (66, h * 0.5), floor: 0.22))
         layers.append(Layer(path: counter, colour: Crayon.blue, opacity: 0.3, fade: (66, h * 0.44)))
-        layers.append(Layer(path: rosette(sky, skyRadius, petals: mark.ring, turns: 3, depth: 0.07), colour: Crayon.slate, opacity: 0.55))
+        layers.append(Layer(path: mark.ring(sky, skyRadius), colour: Crayon.slate, opacity: 0.55))
         if !hollow {
-            layers.append(Layer(path: rosette(sky, skyRadius - 13, petals: mark.petals, turns: mark.turns), colour: Crayon.blue, opacity: 0.45))
-            layers.append(Layer(path: rosette(sky, 27, petals: mark.middle, turns: 5), colour: Crayon.slate, opacity: 0.5))
+            layers.append(Layer(path: mark.petals(sky, skyRadius - 13), colour: Crayon.blue, opacity: 0.45))
+            layers.append(Layer(path: mark.middle(sky, 27), colour: Crayon.slate, opacity: 0.5))
         }
         layers.append(Layer(path: rosette(low, lowRadius, petals: 21, turns: 3, depth: 0.08), colour: Crayon.slate, opacity: 0.4))
         layers.append(Layer(path: rosette(low, lowRadius - 10, petals: 7, turns: 6), colour: Crayon.blue, opacity: 0.36))
@@ -1471,10 +1511,12 @@ final class TiltReader: ObservableObject {
 }
 
 /// A mock-up for the moment a child is added (Tom, 3 December 2026), after the way a watch is paired with a
-/// phone: there a cloud of dots swirls, winds itself into lines, and settles as a rosette with words round it.
-/// The idea is taken, not the picture. Ours is the child's own medallion, the one printed on their page of
-/// firsts and made from their birthday: dots gather out of the paper, the lines are drawn through them, the
-/// name and birthday are set round the rim a letter at a time, and the child's initial lands in the middle.
+/// phone, where lines wind themselves into a rosette with words round it. The idea is taken, not the picture.
+/// Ours is the child's own medallion, the one printed on their page of firsts: its lines are drawn one pass
+/// after another, as a pen on a wheel draws them, the name and birthday are set round the rim a letter at a
+/// time, and the child's initial lands in the middle.
+/// The first version began as a cloud of dots that gathered into the lines. Tom: the watch has dots because
+/// the phone reads them to pair, and we have nothing to pair, so they are gone ("-debugMedallionDots 1" shows them).
 /// Shown with "-debugBook Ollie -debugBookStyle medallion". Tap to play it again. With Reduce Motion it is
 /// simply there, finished.
 struct MedallionWelcomeMock: View {
@@ -1486,9 +1528,10 @@ struct MedallionWelcomeMock: View {
     private let heldAt = UserDefaults.standard.string(forKey: "debugMedallionAt").flatMap(Double.init)
 
     private struct Dot { var home: CGPoint; var from: CGPoint; var wait: Double }
+    private let dotted = UserDefaults.standard.string(forKey: "debugMedallionDots") == "1"
 
     var body: some View {
-        let mark = Guilloche.Medallion(born: child.birthDate)
+        let mark = Guilloche.Medallion(born: child.birthDate, id: child.id)
         let name = child.displayName
         ZStack {
             Palette.sand.ignoresSafeArea()
@@ -1504,7 +1547,7 @@ struct MedallionWelcomeMock: View {
                             .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, 40)
-                    .opacity(min(1, max(0, (time - 5.2) / 0.5)))
+                    .opacity(min(1, max(0, (time - (dotted ? 5.2 : 4.6)) / 0.5)))
                 }
             }
         }
@@ -1518,9 +1561,9 @@ struct MedallionWelcomeMock: View {
     private func draw(in context: GraphicsContext, size: CGSize, mark: Guilloche.Medallion, time: Double) {
         let night = scheme == .dark
         let centre = CGPoint(x: size.width / 2, y: size.height / 2)
-        let ring = Guilloche.rosette(centre, 112, petals: mark.ring, turns: 3, depth: 0.07)
-        let petals = Guilloche.rosette(centre, 94, petals: mark.petals, turns: mark.turns)
-        let middle = Guilloche.rosette(centre, 44, petals: mark.middle, turns: 5)
+        let ring = mark.ring(centre, 112), petals = mark.petals(centre, 94), middle = mark.middle(centre, 44)
+        // Without the dots everything starts sooner.
+        var time = dotted ? time : time + 2.2
 
         // 1. The dots: they drift in a loose cloud, then each swirls in to its place on a line.
         var random = SeededRandom(4242)
@@ -1540,7 +1583,7 @@ struct MedallionWelcomeMock: View {
         place(112, mark.ring, 3, 0.07, every: 3)
         place(94, mark.petals, mark.turns, 0.4, every: 5)
         place(44, mark.middle, 5, 0.4, every: 10)
-        let dotsGo = 1 - ease((time - 3.0) / 1.0)
+        let dotsGo = dotted ? 1 - ease((time - 3.0) / 1.0) : 0
         if dotsGo > 0 {
             let appear = ease(time / 0.6)
             for dot in dots {
@@ -1562,9 +1605,10 @@ struct MedallionWelcomeMock: View {
             guard drawn > 0 else { return }
             context.stroke(path.trimmedPath(from: 0, to: drawn), with: .color(colour.opacity(opacity)), style: fine)
         }
-        line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.5, taking: 1.4)
-        line(petals, Crayon.blue, night ? 0.85 : 0.7, from: 2.7, taking: 1.6)
-        line(middle, Crayon.slate, night ? 0.9 : 0.75, from: 3.1, taking: 1.2)
+        line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.5, taking: dotted ? 1.4 : 1.2)
+        line(petals, Crayon.blue, night ? 0.85 : 0.7, from: dotted ? 2.7 : 3.0, taking: dotted ? 1.6 : 2.6)
+        line(middle, Crayon.slate, night ? 0.9 : 0.75, from: dotted ? 3.1 : 4.9, taking: dotted ? 1.2 : 1.0)
+        if !dotted { time -= 1.7 }
 
         // 3. The name and the birthday, set round the rim a letter at a time.
         var words = child.displayName.uppercased()
