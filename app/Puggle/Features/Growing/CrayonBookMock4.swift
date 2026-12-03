@@ -1933,7 +1933,8 @@ struct MedallionWelcomeMock: View {
             // What colour the light is (Tom, 3 December 2026: "Should the glow be orange?" It was Bea's colour).
             // "child": the child's colour throughout. "gold": a warm gold for every child. "both": a gold
             // bloom behind, the lines lit in the child's colour. "-debugMedallionGlowColour".
-            let colouring = UserDefaults.standard.string(forKey: "debugMedallionGlowColour") ?? "child"
+            // Tom chose "both" (3 December 2026); the others are kept.
+            let colouring = UserDefaults.standard.string(forKey: "debugMedallionGlowColour") ?? "both"
             let gold = Color(hex: night ? 0xFFD98A : 0xE8B23C)
             let light = colouring == "gold" ? Color(hex: night ? 0xFFE7B0 : 0xC9942A) : MedallionInk.line(child.colourIndex)
             let bloom = colouring == "child" ? light : gold
