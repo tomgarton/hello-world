@@ -1665,6 +1665,15 @@ struct MedallionWelcomeMock: View {
     /// needs work"); closing at once is kept: "-debugMedallionFly off".
     /// "-debugMedallionFlyAt 0.8" holds it that many seconds in, for a still.
     private let flies = UserDefaults.standard.string(forKey: "debugMedallionFly") != "off"
+    /// How it goes (Tom, 3 December 2026): "The passport book should slide in underneath the mark and it
+    /// presses (think letterpress) into the page ... the bottom bar could slide up and then the passport could
+    /// shrink down in below the 'passport' tab". A passport page with its own paper comes up under the mark,
+    /// the mark is pressed into it, a bar with a Passport tab comes up, and the book shrinks away under that
+    /// tab. The bar is drawn here: the app has no Passport tab yet. The first try, a small book the mark
+    /// drops on to, is kept: "-debugMedallionFly book".
+    private let smallBook = UserDefaults.standard.string(forKey: "debugMedallionFly") == "book"
+    @State private var barUp = false
+    @State private var tabLit = false
     private let flyHeldAt = UserDefaults.standard.string(forKey: "debugMedallionFlyAt").flatMap(Double.init)
     @State private var leaving: Date?
     /// When the light sets out, in seconds from the start: everything on the rim is in place by then.
@@ -1687,8 +1696,16 @@ struct MedallionWelcomeMock: View {
                 let landed = swell((fly - 0.86) / 0.3)
                 let bookY = page.size.height - 150 + (1 - risen) * 320
                 let drop = (page.size.height - 172) - (page.size.height / 2 - 62)
+                // The newer way: the page slides under, the mark is pressed in, and both shrink to the tab.
+                let slid = ease(fly / 0.55)
+                let pressed = ease((fly - 0.62) / 0.14)
+                let dip = pressed - 0.55 * ease((fly - 0.85) / 0.3)
+                let shrink = ease((fly - 1.6) / 0.7)
+                let small = 1 - 0.93 * shrink
+                let toTab = CGSize(width: (page.size.width - 48) * 0.4, height: page.size.height / 2 + 62 + 34)
+                let gone = 1 - ease((fly - 2.15) / 0.15)
                 ZStack {
-                if going != nil {
+                if going != nil, smallBook {
                     PassportCoverMock(name: name, colour: MedallionInk.line(child.colourIndex))
                         .frame(width: 132, height: 184)
                         .scaleEffect(1 - 0.04 * landed)
@@ -1701,8 +1718,26 @@ struct MedallionWelcomeMock: View {
                         .scaleEffect(0.93 + 0.07 * ease(time / 3.4) + (glows ? 0.02 * swell((time - Self.glowAt) / 1.5) : 0))
                         .opacity(ease(time / 0.9))
                         // Leaving: it shrinks to a seal and goes down with the book.
-                        .scaleEffect(1 - 0.74 * travel)
-                        .offset(y: drop * travel + (1 - (ease(fly / 0.45) - ease((fly - 1.15) / 0.4))) * (fly > 1 ? 320 : 0))
+                        .scaleEffect(smallBook ? 1 - 0.74 * travel : 1 - 0.03 * dip)
+                        .background {
+                            if going != nil, !smallBook {
+                                ZStack {
+                                    PassportPageMock(name: name, colour: MedallionInk.line(child.colourIndex))
+                                        .frame(width: 356, height: 470)
+                                        .offset(y: 24 + (1 - slid) * page.size.height)
+                                    // The impression: the paper gives under the mark, darker at the upper edge
+                                    // where it falls away from the light and brighter at the lower.
+                                    Circle().fill(.black.opacity(0.03)).frame(width: 308, height: 308).opacity(pressed)
+                                    Circle().strokeBorder(LinearGradient(colors: [.black.opacity(0.28), .clear, .white.opacity(0.9)],
+                                                                         startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.5)
+                                        .frame(width: 310, height: 310).blur(radius: 1.2).opacity(pressed)
+                                }
+                            }
+                        }
+                        .scaleEffect(smallBook ? 1 : small)
+                        .offset(x: smallBook ? 0 : toTab.width * shrink,
+                                y: smallBook ? drop * travel + (1 - (ease(fly / 0.45) - ease((fly - 1.15) / 0.4))) * (fly > 1 ? 320 : 0) : toTab.height * shrink)
+                        .opacity(smallBook ? 1 : gone)
                         .accessibilityHidden(true)
                     VStack(spacing: 8) {
                         HStack(spacing: 10) {
@@ -1758,9 +1793,20 @@ struct MedallionWelcomeMock: View {
                     Sounds.stop()
                     leaving = Date()
                     Task {
-                        try? await Task.sleep(for: .seconds(0.9))
-                        Haptics.thud()
-                        try? await Task.sleep(for: .seconds(0.65))
+                        if smallBook {
+                            try? await Task.sleep(for: .seconds(0.9))
+                            Haptics.thud()
+                            try? await Task.sleep(for: .seconds(0.65))
+                        } else {
+                            try? await Task.sleep(for: .seconds(0.68))
+                            Haptics.thud()
+                            try? await Task.sleep(for: .seconds(0.5))
+                            withAnimation(.spring(duration: 0.45, bounce: 0.15)) { barUp = true }
+                            try? await Task.sleep(for: .seconds(1.0))
+                            Haptics.tap()
+                            withAnimation(.spring(duration: 0.3, bounce: 0.4)) { tabLit = true }
+                            try? await Task.sleep(for: .seconds(0.65))
+                        }
                         onDone()
                     }
                 }
@@ -1769,6 +1815,13 @@ struct MedallionWelcomeMock: View {
                     .padding(.bottom, 12)
                     .opacity(leaving == nil ? 1 : 0)
                     .animation(.easeOut(duration: 0.2), value: leaving)
+                    .overlay {
+                        TabBarMock(lit: tabLit, colour: MedallionInk.line(child.colourIndex))
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 12)
+                            .offset(y: barUp ? 0 : 140)
+                            .opacity(barUp ? 1 : 0)
+                    }
             }
         }
     }
@@ -2049,6 +2102,84 @@ struct MedallionWelcomeMock: View {
             middleText.draw(Text(String(child.displayName.prefix(1)).uppercased()).font(.system(size: small ? 11 : 19, weight: .bold, design: .rounded))
                 .foregroundStyle(night ? Palette.ink : Color(hex: 0x3A2A20)), at: centre)
         }
+    }
+}
+
+/// A passport page for the mark to be pressed into: the cover's edge in the child's colour behind, then a
+/// page of its own paper, with grain, fine security lines, a hairline frame and the gutter's shadow.
+struct PassportPageMock: View {
+    let name: String
+    let colour: Color
+
+    var body: some View {
+        ZStack {
+            // The cover, showing round the page: the child's colour, deepened, with a leather grain.
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colour)
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.black.opacity(0.22)))
+                .overlay(Image(uiImage: Grain.image).resizable(resizingMode: .tile).foregroundStyle(.black).opacity(0.16)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
+                .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
+            // The page.
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.scrap)
+                Canvas { context, size in
+                    // Fine waves across the page, two sets crossing, as on the paper of a passport.
+                    for set in 0..<2 {
+                        for row in stride(from: -10.0, through: size.height + 10, by: 7) {
+                            var wave = Path()
+                            for x in stride(from: 0.0, through: size.width, by: 4) {
+                                let y = row + 5 * sin(x / 26 + row / 40 + (set == 0 ? 0 : .pi)) * (set == 0 ? 1 : -1)
+                                if x == 0 { wave.move(to: CGPoint(x: x, y: y)) } else { wave.addLine(to: CGPoint(x: x, y: y)) }
+                            }
+                            context.stroke(wave, with: .color((set == 0 ? Crayon.slate : colour).opacity(0.13)), lineWidth: 0.4)
+                        }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Image(uiImage: Grain.image).resizable(resizingMode: .tile).foregroundStyle(Color(hex: 0x5A4320)).opacity(0.07)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Crayon.slate.opacity(0.35), lineWidth: 0.6).padding(10)
+                RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Crayon.slate.opacity(0.25), lineWidth: 0.4).padding(13)
+                // The gutter: the page falls away into the spine on the left.
+                LinearGradient(colors: [.black.opacity(0.16), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 26).frame(maxWidth: .infinity, alignment: .leading)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack {
+                    Text("\(name.uppercased())\u{2019}S FIRSTS").font(.system(size: 9, weight: .semibold, design: .rounded)).tracking(2.2)
+                    Spacer()
+                    Text("1").font(.system(size: 9, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(Crayon.slate.opacity(0.8))
+                .padding(.vertical, 22)
+            }
+            .padding(.leading, 4).padding(.trailing, 9).padding(.vertical, 8)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The bar at the foot with a Passport tab on it, drawn for the mock-up: the app has no such tab yet.
+struct TabBarMock: View {
+    var lit: Bool
+    let colour: Color
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array([("house", "Today"), ("calendar", "History"), ("chart.bar", "Insights"), ("person.2", "Family"), ("book.closed", "Passport")].enumerated()), id: \.offset) { index, tab in
+                VStack(spacing: 3) {
+                    Image(systemName: index == 4 && lit ? "book.closed.fill" : tab.0).font(.system(size: 19, weight: .medium))
+                    Text(tab.1).font(.system(size: 10, weight: .medium))
+                }
+                .foregroundStyle(index == 4 && lit ? colour : Palette.muted)
+                .scaleEffect(index == 4 && lit ? 1.12 : 1)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 58)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.6))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .accessibilityHidden(true)
     }
 }
 
