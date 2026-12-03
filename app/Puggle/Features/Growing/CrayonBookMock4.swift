@@ -1661,9 +1661,10 @@ struct MedallionWelcomeMock: View {
     /// A mock-up of the mark going to where it lives (Tom, 3 December 2026: "Yes please"): on Done a small
     /// book in the child's colour comes up from the foot, the mark shrinks and settles on its cover as a
     /// seal, and the book slips away again. The book has no home in the app yet (it is a trial under
-    /// Settings), so the book shown here stands for it. "-debugMedallionFly 1"; off until Tom chooses.
+    /// Settings), so the book shown here stands for it. Tom turned it on (3 December 2026: "Yes, but it still
+    /// needs work"); closing at once is kept: "-debugMedallionFly off".
     /// "-debugMedallionFlyAt 0.8" holds it that many seconds in, for a still.
-    private let flies = UserDefaults.standard.string(forKey: "debugMedallionFly") == "1"
+    private let flies = UserDefaults.standard.string(forKey: "debugMedallionFly") != "off"
     private let flyHeldAt = UserDefaults.standard.string(forKey: "debugMedallionFlyAt").flatMap(Double.init)
     @State private var leaving: Date?
     /// When the light sets out, in seconds from the start: everything on the rim is in place by then.
