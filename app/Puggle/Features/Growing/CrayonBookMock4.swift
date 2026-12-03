@@ -1644,20 +1644,23 @@ struct MedallionWelcomeMock: View {
     private let heldAt = UserDefaults.standard.string(forKey: "debugMedallionAt").flatMap(Double.init)
 
     private struct Dot { var home: CGPoint; var from: CGPoint; var wait: Double }
+    /// The mark and its three curves, worked out once when the page appears: doing it on every frame cost enough
+    /// to drop frames (Tom, 3 December 2026: the drawing wanted to be faster, or 60 frames a second).
+    @State private var kept: (mark: Guilloche.Medallion, lines: [Path])?
     private let dotted = UserDefaults.standard.string(forKey: "debugMedallionDots") == "1"
 
     var body: some View {
-        let mark = child.medallion
+        let mark = kept?.mark ?? child.medallion
         let name = child.displayName
         ZStack {
             Palette.sand.ignoresSafeArea()
-            TimelineView(.animation(paused: reduceMotion || heldAt != nil)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 120, paused: reduceMotion || heldAt != nil)) { timeline in
                 let time = heldAt ?? (reduceMotion ? 99 : timeline.date.timeIntervalSince(started))
                 VStack(spacing: 30) {
                     Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) }
                         .frame(width: 330, height: 330)
                         // It comes up out of the page, a touch small, and grows to its size as it is drawn.
-                        .scaleEffect(0.93 + 0.07 * ease(time / 4.5))
+                        .scaleEffect(0.93 + 0.07 * ease(time / 3.4))
                         .opacity(ease(time / 0.9))
                         .accessibilityHidden(true)
                     VStack(spacing: 8) {
@@ -1666,14 +1669,18 @@ struct MedallionWelcomeMock: View {
                             .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, 40)
-                    .opacity(ease((time - (dotted ? 5.2 : 4.4)) / 1.0))
-                    .offset(y: 8 * (1 - ease((time - (dotted ? 5.2 : 4.4)) / 1.0)))
+                    .opacity(ease((time - (dotted ? 5.2 : 3.3)) / 0.8))
+                    .offset(y: 8 * (1 - ease((time - (dotted ? 5.2 : 3.3)) / 0.8)))
                 }
             }
         }
         .foregroundStyle(Palette.ink)
         .contentShape(Rectangle())
         .onTapGesture { started = Date() }
+        .onAppear {
+            let mark = child.medallion, centre = CGPoint(x: 165, y: 165)
+            kept = (mark, [mark.ring(centre, 112), mark.petals(centre, 94), mark.middle(centre, 44)])
+        }
         .safeAreaInset(edge: .bottom) {
             // There from the start, so nobody has to wait for the drawing to finish.
             if let onDone {
@@ -1690,7 +1697,8 @@ struct MedallionWelcomeMock: View {
     private func draw(in context: GraphicsContext, size: CGSize, mark: Guilloche.Medallion, time: Double) {
         let night = scheme == .dark
         let centre = CGPoint(x: size.width / 2, y: size.height / 2)
-        let ring = mark.ring(centre, 112), petals = mark.petals(centre, 94), middle = mark.middle(centre, 44)
+        let lines = kept?.lines ?? [mark.ring(centre, 112), mark.petals(centre, 94), mark.middle(centre, 44)]
+        let ring = lines[0], petals = lines[1], middle = lines[2]
         // Without the dots everything starts sooner.
         var time = dotted ? time : time + 2.2
 
@@ -1734,7 +1742,7 @@ struct MedallionWelcomeMock: View {
         let fine = StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round)
         let tip = StrokeStyle(lineWidth: 0.9, lineCap: .butt, lineJoin: .round)
         var wound = context
-        let settle = 1 - ease((time - 2.2) / 5.6)
+        let settle = 1 - ease((time - 2.2) / 3.8)
         wound.translateBy(x: centre.x, y: centre.y)
         wound.rotate(by: .radians(-0.55 * settle * settle))
         wound.translateBy(x: -centre.x, y: -centre.y)
@@ -1745,16 +1753,16 @@ struct MedallionWelcomeMock: View {
             let fade = min(soft, drawn, (1 - drawn) * 2)
             let firm = drawn - fade
             if firm > 0 { wound.stroke(path.trimmedPath(from: 0, to: firm), with: .color(colour.opacity(opacity)), style: fine) }
-            let steps = 10
+            let steps = 6
             for step in 0..<steps where fade > 0.0005 {
                 let from = firm + fade * Double(step) / Double(steps), to = firm + fade * Double(step + 1) / Double(steps)
                 wound.stroke(path.trimmedPath(from: from, to: to), with: .color(colour.opacity(opacity * (1 - (Double(step) + 0.5) / Double(steps)))), style: tip)
             }
         }
-        line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.4, taking: dotted ? 1.4 : 2.2, soft: 0.05)
+        line(ring, Crayon.slate, night ? 0.95 : 0.8, from: 2.4, taking: dotted ? 1.4 : 1.5, soft: 0.05)
         let band = MedallionInk.childs ? MedallionInk.line(child.colourIndex) : Crayon.blue
-        line(petals, band, MedallionInk.childs ? 0.85 : (night ? 0.85 : 0.7), from: dotted ? 2.7 : 2.8, taking: dotted ? 1.6 : 3.2)
-        line(middle, Crayon.slate, night ? 0.9 : 0.75, from: dotted ? 3.1 : 3.9, taking: dotted ? 1.2 : 2.1)
+        line(petals, band, MedallionInk.childs ? 0.85 : (night ? 0.85 : 0.7), from: 2.7, taking: dotted ? 1.6 : 2.1)
+        line(middle, Crayon.slate, night ? 0.9 : 0.75, from: dotted ? 3.1 : 3.3, taking: dotted ? 1.2 : 1.5)
         if !dotted { time -= 1.7 }
 
         // 3. The rim, set as a seal is (Tom, 3 December 2026: one line of letters spread round the whole rim was
@@ -1781,7 +1789,7 @@ struct MedallionWelcomeMock: View {
             let rim: CGFloat = 133
             // The rim's circles come up out of nothing, the inner one first, as they are drawn round.
             for (index, radius) in ([rim - 13, rim + 13, rim + 15.5] as [CGFloat]).enumerated() {
-                let held = ease((time - 1.3 - Double(index) * 0.25) / 2.4)
+                let held = ease((time - 1.0 - Double(index) * 0.2) / 1.6)
                 guard held > 0 else { continue }
                 let circle = Path { $0.addArc(center: centre, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false) }
                 let fade = min(0.12, held, (1 - held) * 2), firm = held - fade
@@ -1800,7 +1808,7 @@ struct MedallionWelcomeMock: View {
                 var along = -whole / 2
                 for (index, glyph) in glyphs.enumerated() {
                     let half = Double(widths[index] / rim) / 2
-                    let shown = ease((time - start - Double(index) * 0.05) / 0.5)
+                    let shown = ease((time - start - Double(index) * 0.035) / 0.45)
                     if shown > 0 {
                         var turned = context
                         turned.translateBy(x: centre.x, y: centre.y)
@@ -1814,7 +1822,7 @@ struct MedallionWelcomeMock: View {
                 }
                 return whole
             }
-            let top = set(child.displayName.uppercased(), size: 15, gap: 5, foot: false, from: 3.5)
+            let top = set(child.displayName.uppercased(), size: 15, gap: 5, foot: false, from: 2.6)
             var foot = 0.0
             // More to read, if a parent chooses to give it (Tom, 3 December 2026: "allow those other options for
             // the rim, but should make them optional"): the time, the place and the weight at birth. None is
@@ -1832,11 +1840,11 @@ struct MedallionWelcomeMock: View {
                 let day = born.formatted(.dateTime.weekday(.wide)).uppercased()
                 let date = born.formatted(.dateTime.day().month(.wide).year()).uppercased()
                 let time = timeBorn.map { " \u{00B7} \($0)" } ?? ""
-                foot = set("BORN \(day) \(date)\(time)", size: 11.5, gap: 2.4, foot: true, from: 3.7)
+                foot = set("BORN \(day) \(date)\(time)", size: 11.5, gap: 2.4, foot: true, from: 2.8)
             }
             let sides = [placeBorn, weightBorn]
             // The beads, from the end of the name round to the start of the date, on each side.
-            let beads = ease((time - 4.3) / 1.0)
+            let beads = ease((time - 3.3) / 0.8)
             if beads > 0 {
                 let from = top / 2 + 0.16, to = Double.pi - foot / 2 - 0.16
                 if to > from {
@@ -1877,7 +1885,7 @@ struct MedallionWelcomeMock: View {
         }
 
         // 4. The child's initial lands in the middle, in their colour.
-        let landed = ease((time - 4.5) / 0.9)
+        let landed = ease((time - 3.4) / 0.8)
         if landed > 0 {
             let r = 19 * (0.8 + 0.2 * landed)
             context.fill(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)),
