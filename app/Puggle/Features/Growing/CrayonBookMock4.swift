@@ -937,9 +937,7 @@ struct PassportBackdrop: View {
     var scene = 0
     var number = 1
     /// The child's birth date shapes the medallion in the sky, so each child's page has a pattern of its own.
-    var born: Date? = nil
-    /// The child's own record number, which makes the medallion theirs alone.
-    var id: UUID? = nil
+    var mark = Guilloche.Medallion()
     /// The child's name, set very small round the frame in place of its hairline.
     var name = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -964,7 +962,7 @@ struct PassportBackdrop: View {
                 // Dark lines on the light page; light lines on the dark one. The lines themselves are in Guilloche.
                 if !quiet {
                     let lettered = !name.isEmpty && style != "apart" && style != "strong"
-                    Guilloche.draw(Guilloche.layers(size, mark: Guilloche.Medallion(born: born, id: id), lettered: lettered), in: context, night: night)
+                    Guilloche.draw(Guilloche.layers(size, mark: mark, lettered: lettered), in: context, night: night)
                     if lettered {
                         // Tiny lettering (Tom, 3 December 2026): the frame's inner line is the child's name, over and over,
                         // to be read only up close, as the fine lines on a passport page turn out to be words.
@@ -1130,10 +1128,10 @@ struct PassportBackdrop: View {
                 if sweep && !reduceMotion {
                     TimelineView(.animation) { timeline in
                         let t = timeline.date.timeIntervalSinceReferenceDate
-                        GuillocheShine(lean: CGSize(width: sin(t * 1.2), height: cos(t * 1.2) * 0.9), number: number, mark: Guilloche.Medallion(born: born, id: id))
+                        GuillocheShine(lean: CGSize(width: sin(t * 1.2), height: cos(t * 1.2) * 0.9), number: number, mark: mark)
                     }
                 } else {
-                    GuillocheShine(lean: held ?? (reduceMotion ? .zero : tilt.lean), number: number, mark: Guilloche.Medallion(born: born, id: id))
+                    GuillocheShine(lean: held ?? (reduceMotion ? .zero : tilt.lean), number: number, mark: mark)
                 }
             }
             Text("\(number)")
@@ -1200,52 +1198,145 @@ enum Guilloche {
     /// sits the lines part and flow round it, so the medallions lie in the field and not on top of it.
     /// One blue-grey ink throughout, with orange only where the page number is.
     /// The first pass is kept: "-debugGuilloche apart".
-    /// The medallion in the sky, a child's own (Tom, 3 December 2026). Two things make it:
-    ///   - the birthday, which a parent can read back out of it: the day sets how many petals and how fine the
-    ///     ring is, the month how many times the petals are woven and the shape of the middle;
-    ///   - the child's own record number, which no other child has, here or in any other family. It sets the
-    ///     things a birthday cannot: how deep the petals are, a second wave laid over them, how far the weave
-    ///     winds inwards, which way the whole thing is turned, and the ring's own wave.
-    /// So twins, and two children born on the same day anywhere, still get different medallions, and the same
-    /// child gets the same one on every phone in the family. Seven bytes of the number are used: about seventy
-    /// thousand million million medallions for each birthday.
-    /// With no date and no number it is the first medallion.
+    /// The medallion, a child's own (Tom, 3 December 2026). The second go: every curve in it is an even one, the
+    /// kind a toy with toothed wheels draws, the same all the way round (Tom: "more even with the
+    /// rosette/spirograph shapes"; the first go laid a second wave over the petals and wound them inwards,
+    /// which made them lopsided). And children's medallions differ in kind, not only in measure (Tom: Ollie's
+    /// and Bea's "still feel somewhat similar").
+    ///
+    /// What goes into it:
+    ///   - the birthday, which can be read back out: the day sets how many lobes the main band has (6 to 16),
+    ///     the month how many the middle has (5 to 10), and the day how fine the outer ring is;
+    ///   - the child's place among the family's children, by when they were added: it picks which of four
+    ///     kinds of curve the main band is, so the first four children of a family never share a kind;
+    ///   - the child's own record number, which no other child has, in this family or any other: it picks
+    ///     the kind of the middle (always a different kind from the main band), how many times each curve
+    ///     goes round before it closes, how open or tight its loops are, how the ring is woven, and which way
+    ///     the whole thing is turned.
+    /// A child's medallion is the same on every phone in the family, since all of this is stored and shared.
+    /// With nothing given it is a plain one. The first go is kept: "-debugMedallionCurves first".
     struct Medallion: Equatable {
+        /// The four kinds of even curve.
+        enum Kind: Int { case weave, star, loops, circles }
+
+        // The first go's measures, still used by "-debugMedallionCurves first".
         var ring = 27.0, petals = 9.0, turns = 7, middle = 6.0
         var depth = 0.4, overtone = 0.0, overtoneAmount = 0.0, lean = 0.0, spin = 0.0, ringDepth = 0.07, middleDepth = 0.4
 
-        init(born: Date? = nil, id: UUID? = nil) {
+        var mainKind = Kind.weave, mainLobes = 9, mainStep = 2, mainOpen = 0.5
+        var middleKind = Kind.star, middleLobes = 6, middleStep = 1, middleOpen = 0.5
+        var ringTurns = 3
+        private var even = false
+
+        init(born: Date? = nil, id: UUID? = nil, family: UUID? = nil, order: Int? = nil) {
+            var day = 1, month = 1
             if let born {
                 let parts = Calendar.current.dateComponents([.day, .month], from: born)
-                let day = parts.day ?? 1, month = parts.month ?? 1
+                day = parts.day ?? 1; month = parts.month ?? 1
                 petals = Double(5 + day % 8)
                 ring = Double(20 + day)
                 turns = 4 + month % 4
                 middle = Double(4 + month % 5)
+                mainLobes = 6 + day % 11
+                middleLobes = 5 + month % 6
             }
-            if let id {
-                let u = id.uuid
-                // Bytes from the random part of the number (the version and variant bits are left alone).
-                let bytes = [u.0, u.1, u.2, u.3, u.10, u.11, u.12].map { Double($0) / 255 }
-                depth = 0.3 + bytes[0] * 0.2
-                overtone = [2.0, 3, 4, 5, 6, 7, 8, 10][Int(u.13) % 8] + petals
-                overtoneAmount = 0.03 + bytes[1] * 0.11
-                lean = bytes[2] * 0.22
-                spin = bytes[3] * 2 * .pi
-                ringDepth = 0.05 + bytes[4] * 0.06
-                middleDepth = 0.28 + bytes[5] * 0.22
+            guard let id else { return }
+            let u = id.uuid
+            let bytes = [u.0, u.1, u.2, u.3, u.10, u.11, u.12].map { Double($0) / 255 }
+            depth = 0.3 + bytes[0] * 0.2
+            overtone = [2.0, 3, 4, 5, 6, 7, 8, 10][Int(u.13) % 8] + petals
+            overtoneAmount = 0.03 + bytes[1] * 0.11
+            lean = bytes[2] * 0.22
+            spin = bytes[3] * 2 * .pi
+            ringDepth = 0.05 + bytes[4] * 0.06
+            middleDepth = 0.28 + bytes[5] * 0.22
+            guard UserDefaults.standard.string(forKey: "debugMedallionCurves") != "first" else { return }
+            even = true
+            // Siblings take the four kinds in turn, starting from a place that differs from family to family.
+            let start = Int(family?.uuid.0 ?? u.4)
+            mainKind = Kind(rawValue: (start + (order ?? Int(u.5))) % 4) ?? .weave
+            middleKind = Kind(rawValue: (mainKind.rawValue + 1 + Int(u.10) % 3) % 4) ?? .star
+            mainStep = Self.step(for: mainLobes, pick: Int(u.11))
+            middleStep = Self.step(for: middleLobes, pick: Int(u.12))
+            mainOpen = bytes[1]
+            middleOpen = bytes[2]
+            ringTurns = 2 + Int(u.14) % 3
+        }
+
+        /// How many times a curve of this many lobes may go round before it closes: any number that shares no
+        /// factor with the lobes, up to half of them. One of those, chosen by `pick`.
+        private static func step(for lobes: Int, pick: Int) -> Int {
+            func shared(_ a: Int, _ b: Int) -> Int { b == 0 ? a : shared(b, a % b) }
+            let fits = (1...max(1, lobes / 2)).filter { shared($0, lobes) == 1 && $0 <= 5 }
+            return fits[pick % fits.count]
+        }
+
+        /// One even curve, the same all the way round, inside a circle of this radius.
+        private static func curve(_ kind: Kind, _ centre: CGPoint, _ radius: CGFloat, lobes: Int, step: Int, open: Double, spin: Double) -> Path {
+            var path = Path()
+            let k = Double(lobes), m = Double(step)
+            func trace(_ point: (Double) -> (Double, Double), samples: Int) {
+                for index in 0...samples {
+                    let t = Double(index) / Double(samples) * 2 * .pi
+                    let (x, y) = point(t)
+                    let turned = CGPoint(x: centre.x + radius * CGFloat(x * cos(spin) - y * sin(spin)),
+                                         y: centre.y + radius * CGFloat(x * sin(spin) + y * cos(spin)))
+                    if index == 0 { path.move(to: turned) } else { path.addLine(to: turned) }
+                }
             }
+            switch kind {
+            case .weave:
+                // One wavy ring drawn again and again, each a little turned: the lace of a banknote.
+                let depth = 0.26 + open * 0.2, passes = 3 + step
+                for pass in 0..<passes {
+                    let shift = Double(pass) / Double(passes) * 2 * .pi / k
+                    trace({ t in let r = 1 - depth + depth * cos(k * (t + shift)); return (r * cos(t), r * sin(t)) }, samples: 300)
+                }
+            case .star:
+                // A small wheel rolling inside a big one: points that cross through the middle.
+                let b = 0.36 + open * 0.2, a = 1 - b
+                // A curve with few lobes is drawn twice, the second half a lobe round, so none comes out thin.
+                for pass in 0..<(lobes * step < 12 ? 2 : 1) {
+                    let turn = Double(pass) * .pi / k
+                    trace({ t in
+                        let x = a * cos(m * t) + b * cos((k - m) * t), y = a * sin(m * t) - b * sin((k - m) * t)
+                        return (x * cos(turn) - y * sin(turn), x * sin(turn) + y * cos(turn))
+                    }, samples: 60 * lobes)
+                }
+            case .loops:
+                // A small wheel rolling round the outside of a big one: a chain of loops facing outwards.
+                let b = 0.2 + open * 0.16, a = 1 - b
+                for pass in 0..<(lobes * step < 12 ? 2 : 1) {
+                    let turn = Double(pass) * .pi / k
+                    trace({ t in
+                        let x = a * cos(m * t) + b * cos((k + m) * t), y = a * sin(m * t) + b * sin((k + m) * t)
+                        return (x * cos(turn) - y * sin(turn), x * sin(turn) + y * cos(turn))
+                    }, samples: 60 * lobes)
+                }
+            case .circles:
+                // A ring of circles, each overlapping the next.
+                let small = 0.34 + open * 0.14, count = lobes * (step > 2 ? 1 : 2)
+                for index in 0..<count {
+                    let turn = Double(index) / Double(count) * 2 * .pi
+                    trace({ t in ((1 - small) * cos(turn) + small * cos(t), (1 - small) * sin(turn) + small * sin(t)) }, samples: 72)
+                }
+            }
+            return path
         }
 
         /// The three woven parts, at any size: the ring, the petals and the middle.
         func ring(_ centre: CGPoint, _ radius: CGFloat) -> Path {
-            Guilloche.rosette(centre, radius, petals: ring, turns: 3, depth: ringDepth, spin: spin)
+            Guilloche.rosette(centre, radius, petals: ring, turns: even ? ringTurns : 3, depth: even ? 0.07 : ringDepth, spin: spin)
         }
         func petals(_ centre: CGPoint, _ radius: CGFloat) -> Path {
-            Guilloche.rosette(centre, radius, petals: petals, turns: turns, depth: depth, overtone: (overtone, overtoneAmount), lean: lean, spin: spin)
+            guard even else {
+                return Guilloche.rosette(centre, radius, petals: petals, turns: turns, depth: depth, overtone: (overtone, overtoneAmount), lean: lean, spin: spin)
+            }
+            return Self.curve(mainKind, centre, radius, lobes: mainLobes, step: mainStep, open: mainOpen, spin: spin)
         }
         func middle(_ centre: CGPoint, _ radius: CGFloat) -> Path {
-            Guilloche.rosette(centre, radius, petals: middle, turns: 5, depth: middleDepth, spin: -spin)
+            guard even else { return Guilloche.rosette(centre, radius, petals: middle, turns: 5, depth: middleDepth, spin: -spin) }
+            return Self.curve(middleKind, centre, radius, lobes: middleLobes, step: middleStep, open: middleOpen, spin: -spin)
         }
     }
 
@@ -1531,7 +1622,7 @@ struct MedallionWelcomeMock: View {
     private let dotted = UserDefaults.standard.string(forKey: "debugMedallionDots") == "1"
 
     var body: some View {
-        let mark = Guilloche.Medallion(born: child.birthDate, id: child.id)
+        let mark = child.medallion
         let name = child.displayName
         ZStack {
             Palette.sand.ignoresSafeArea()
@@ -1662,21 +1753,49 @@ struct MedallionWelcomeMock: View {
             }
             let top = set(child.displayName.uppercased(), size: 15, gap: 5, foot: false, from: 4.0)
             var foot = 0.0
+            // More to read, if a parent chooses to give it (Tom, 3 December 2026: "allow those other options for
+            // the rim, but should make them optional"): the time, the place and the weight at birth. None is
+            // stored yet, so here they come from launch settings: "-debugRimTime 7.42am", "-debugRimPlace
+            // Melbourne", "-debugRimWeight 3.4kg". The time joins the date; the place and the weight take
+            // the two sides, in place of the beads there.
+            let extra = { (key: String) in UserDefaults.standard.string(forKey: key)?.uppercased() }
             if let born = child.birthDate {
                 let day = born.formatted(.dateTime.weekday(.wide)).uppercased()
                 let date = born.formatted(.dateTime.day().month(.wide).year()).uppercased()
-                foot = set("BORN \(day) \(date)", size: 11.5, gap: 2.4, foot: true, from: 4.15)
+                let time = extra("debugRimTime").map { " \u{00B7} \($0)" } ?? ""
+                foot = set("BORN \(day) \(date)\(time)", size: 11.5, gap: 2.4, foot: true, from: 4.15)
             }
+            let sides = [extra("debugRimPlace"), extra("debugRimWeight")]
             // The beads, from the end of the name round to the start of the date, on each side.
             let beads = ease((time - 4.5) / 0.5)
             if beads > 0 {
                 let from = top / 2 + 0.16, to = Double.pi - foot / 2 - 0.16
                 if to > from {
                     let count = max(1, Int((to - from) / 0.075))
-                    for side in [1.0, -1.0] {
+                    for (which, side) in [-1.0, 1.0].enumerated() {
+                        // A side with words on it: they run down it, with beads above and below.
+                        var taken = 0.0
+                        if let words = sides[which] {
+                            let glyphs = Array(words).map { context.resolve(Text(String($0)).font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundStyle(Palette.ink)) }
+                            let widths = glyphs.map { Double(($0.measure(in: CGSize(width: 100, height: 100)).width + 2.4) / rim) }
+                            taken = widths.reduce(0, +)
+                            let middle = (from + to) / 2
+                            // On the left the words climb, on the right they come down, so both read from the left.
+                            var along = side < 0 ? -(middle + taken / 2) : middle - taken / 2
+                            for (index, glyph) in glyphs.enumerated() {
+                                var turned = context
+                                turned.translateBy(x: centre.x, y: centre.y)
+                                turned.rotate(by: .radians(along + widths[index] / 2))
+                                turned.opacity = beads
+                                turned.draw(glyph, at: CGPoint(x: 0, y: -rim))
+                                along += widths[index]
+                            }
+                        }
                         for bead in 0...count {
-                            let angle = side * (from + (to - from) * Double(bead) / Double(count))
-                            let big = bead == count / 2
+                            let reach = from + (to - from) * Double(bead) / Double(count)
+                            if taken > 0, abs(reach - (from + to) / 2) < taken / 2 + 0.07 { continue }
+                            let angle = side * reach
+                            let big = bead == count / 2 && taken == 0
                             let r: CGFloat = big ? 2.6 : 1.1
                             let x = centre.x + rim * CGFloat(sin(angle)), y = centre.y - rim * CGFloat(cos(angle))
                             context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
@@ -1698,5 +1817,53 @@ struct MedallionWelcomeMock: View {
             middleText.draw(Text(String(child.displayName.prefix(1)).uppercased()).font(.system(size: 19, weight: .bold, design: .rounded))
                 .foregroundStyle(night ? Palette.ink : Color(hex: 0x3A2A20)), at: centre)
         }
+    }
+}
+
+extension Child {
+    /// This child's medallion: from their birthday, their own record number, and their place among the
+    /// family's children by when they were added.
+    var medallion: Guilloche.Medallion {
+        let siblings = (family?.children ?? []).sorted { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") < ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
+        return Guilloche.Medallion(born: birthDate, id: id, family: family?.id, order: siblings.firstIndex(of: self))
+    }
+}
+
+/// A sheet of medallions for made-up children, to judge how different they come out: three families of four,
+/// one family to a row. Shown with "-debugBook Ollie -debugBookStyle medallions".
+struct MedallionSheetMock: View {
+    var body: some View {
+        var random = SeededRandom(UInt64(UserDefaults.standard.integer(forKey: "debugMedallionSeed")) &+ 31)
+        func number() -> UUID {
+            var bytes = (0..<16).map { _ in UInt8(truncatingIfNeeded: random.next()) }
+            bytes[6] = (bytes[6] & 0x0F) | 0x40; bytes[8] = (bytes[8] & 0x3F) | 0x80
+            return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                               bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+        }
+        var marks: [Guilloche.Medallion] = []
+        for _ in 0..<4 {
+            let family = number()
+            for order in 0..<3 {
+                let born = Calendar.current.date(from: DateComponents(year: 2024, month: Int(random.range(1, 13)), day: Int(random.range(1, 29))))
+                marks.append(Guilloche.Medallion(born: born, id: number(), family: family, order: order))
+            }
+        }
+        return ZStack {
+            Palette.sand.ignoresSafeArea()
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 14) {
+                ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
+                    Canvas { context, size in
+                        let centre = CGPoint(x: size.width / 2, y: size.height / 2), radius = min(size.width, size.height) / 2 - 2
+                        let fine = StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round)
+                        context.stroke(mark.ring(centre, radius), with: .color(Crayon.slate.opacity(0.8)), style: fine)
+                        context.stroke(mark.petals(centre, radius * 0.84), with: .color(Crayon.blue.opacity(0.7)), style: fine)
+                        context.stroke(mark.middle(centre, radius * 0.39), with: .color(Crayon.slate.opacity(0.75)), style: fine)
+                    }
+                    .aspectRatio(1, contentMode: .fit)
+                }
+            }
+            .padding(.horizontal, 10)
+        }
+        .accessibilityHidden(true)
     }
 }
