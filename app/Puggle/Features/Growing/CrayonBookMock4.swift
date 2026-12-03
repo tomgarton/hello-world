@@ -1539,7 +1539,7 @@ struct MedallionWelcomeMock: View {
                 let time = heldAt ?? (reduceMotion ? 99 : timeline.date.timeIntervalSince(started))
                 VStack(spacing: 30) {
                     Canvas { context, size in draw(in: context, size: size, mark: mark, time: time) }
-                        .frame(width: 320, height: 320)
+                        .frame(width: 330, height: 330)
                         .accessibilityHidden(true)
                     VStack(spacing: 8) {
                         Text("\(name)\u{2019}s mark").font(.title2.weight(.semibold))
@@ -1610,20 +1610,81 @@ struct MedallionWelcomeMock: View {
         line(middle, Crayon.slate, night ? 0.9 : 0.75, from: dotted ? 3.1 : 4.9, taking: dotted ? 1.2 : 1.0)
         if !dotted { time -= 1.7 }
 
-        // 3. The name and the birthday, set round the rim a letter at a time.
-        var words = child.displayName.uppercased()
-        if let born = child.birthDate { words += "  \u{00B7}  BORN " + born.formatted(.dateTime.day().month(.wide).year()).uppercased() }
-        words += "  \u{00B7}  "
-        let letters = Array(words)
-        for (index, letter) in letters.enumerated() {
-            let shown = ease((time - 4.0 - Double(index) * 0.03) / 0.18)
-            guard shown > 0 else { continue }
-            var turned = context
-            turned.translateBy(x: centre.x, y: centre.y)
-            turned.rotate(by: .radians(Double(index) / Double(letters.count) * 2 * .pi))
-            turned.opacity = shown
-            turned.draw(Text(String(letter)).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(Palette.ink),
-                        at: CGPoint(x: 0, y: -134 - (1 - shown) * 4))
+        // 3. The rim, set as a seal is (Tom, 3 December 2026: one line of letters spread round the whole rim was
+        // too widely spaced). The name sits across the top at its natural spacing; the day of the week and the
+        // date read left to right across the foot; a row of beads joins them at each side; and two fine circles
+        // hold the lettering in. The day of the week is the extra thing to read: it is in the date already.
+        // The first rim is kept: "-debugMedallionRim spread".
+        if UserDefaults.standard.string(forKey: "debugMedallionRim") == "spread" {
+            var words = child.displayName.uppercased()
+            if let born = child.birthDate { words += "  \u{00B7}  BORN " + born.formatted(.dateTime.day().month(.wide).year()).uppercased() }
+            words += "  \u{00B7}  "
+            let letters = Array(words)
+            for (index, letter) in letters.enumerated() {
+                let shown = ease((time - 4.0 - Double(index) * 0.03) / 0.18)
+                guard shown > 0 else { continue }
+                var turned = context
+                turned.translateBy(x: centre.x, y: centre.y)
+                turned.rotate(by: .radians(Double(index) / Double(letters.count) * 2 * .pi))
+                turned.opacity = shown
+                turned.draw(Text(String(letter)).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(Palette.ink),
+                            at: CGPoint(x: 0, y: -134 - (1 - shown) * 4))
+            }
+        } else {
+            let rim: CGFloat = 133
+            let held = ease((time - 2.5) / 1.2)
+            if held > 0 {
+                for radius in [rim - 13, rim + 13, rim + 15.5] as [CGFloat] {
+                    let circle = Path { $0.addArc(center: centre, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false) }
+                    context.stroke(circle.trimmedPath(from: 0, to: held), with: .color(Crayon.slate.opacity(night ? 0.9 : 0.7)), lineWidth: 0.8)
+                }
+            }
+            /// Sets a line of letters on the rim, centred on the top or the foot, and returns how much of the circle it took.
+            func set(_ words: String, size: CGFloat, gap: CGFloat, foot: Bool, from start: Double) -> Double {
+                let glyphs = Array(words).map { context.resolve(Text(String($0)).font(.system(size: size, weight: .semibold, design: .rounded)).foregroundStyle(Palette.ink)) }
+                let widths = glyphs.map { $0.measure(in: CGSize(width: 100, height: 100)).width + gap }
+                let whole = Double(widths.reduce(0, +) / rim)
+                var along = -whole / 2
+                for (index, glyph) in glyphs.enumerated() {
+                    let half = Double(widths[index] / rim) / 2
+                    let shown = ease((time - start - Double(index) * 0.035) / 0.18)
+                    if shown > 0 {
+                        var turned = context
+                        turned.translateBy(x: centre.x, y: centre.y)
+                        // Across the foot the letters stand the other way up, so they read from the left.
+                        turned.rotate(by: .radians(foot ? -(along + half) : along + half))
+                        turned.opacity = shown
+                        turned.draw(glyph, at: CGPoint(x: 0, y: foot ? rim : -rim))
+                    }
+                    along += half * 2
+                }
+                return whole
+            }
+            let top = set(child.displayName.uppercased(), size: 15, gap: 5, foot: false, from: 4.0)
+            var foot = 0.0
+            if let born = child.birthDate {
+                let day = born.formatted(.dateTime.weekday(.wide)).uppercased()
+                let date = born.formatted(.dateTime.day().month(.wide).year()).uppercased()
+                foot = set("BORN \(day) \(date)", size: 11.5, gap: 2.4, foot: true, from: 4.15)
+            }
+            // The beads, from the end of the name round to the start of the date, on each side.
+            let beads = ease((time - 4.5) / 0.5)
+            if beads > 0 {
+                let from = top / 2 + 0.16, to = Double.pi - foot / 2 - 0.16
+                if to > from {
+                    let count = max(1, Int((to - from) / 0.075))
+                    for side in [1.0, -1.0] {
+                        for bead in 0...count {
+                            let angle = side * (from + (to - from) * Double(bead) / Double(count))
+                            let big = bead == count / 2
+                            let r: CGFloat = big ? 2.6 : 1.1
+                            let x = centre.x + rim * CGFloat(sin(angle)), y = centre.y - rim * CGFloat(cos(angle))
+                            context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                                         with: .color((big ? Palette.childColour(child.colourIndex) : Crayon.slate).opacity((big ? 1 : 0.8) * beads)))
+                        }
+                    }
+                }
+            }
         }
 
         // 4. The child's initial lands in the middle, in their colour.
@@ -1635,7 +1696,7 @@ struct MedallionWelcomeMock: View {
             var middleText = context
             middleText.opacity = landed
             middleText.draw(Text(String(child.displayName.prefix(1)).uppercased()).font(.system(size: 19, weight: .bold, design: .rounded))
-                .foregroundStyle(Color(hex: 0x3A2A20)), at: centre)
+                .foregroundStyle(night ? Palette.ink : Color(hex: 0x3A2A20)), at: centre)
         }
     }
 }
