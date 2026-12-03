@@ -1651,7 +1651,8 @@ struct MedallionWelcomeMock: View {
     /// Where the child's initial goes (Tom, 3 December 2026: the disc in the middle covers some of the shapes).
     /// "disc" is the first way, in the middle; "small" a smaller disc there; "heading" beside the words
     /// under the mark; "none" nowhere, the name being on the rim already.
-    private let initialPlace = UserDefaults.standard.string(forKey: "debugMedallionInitial") ?? "disc"
+    /// Tom chose "heading" (3 December 2026); the others are kept.
+    private let initialPlace = UserDefaults.standard.string(forKey: "debugMedallionInitial") ?? "heading"
 
     var body: some View {
         let mark = kept?.mark ?? child.medallion
