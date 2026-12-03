@@ -112,7 +112,12 @@ enum Sounds {
     /// chord swells in under the drawing, plucked notes climb in step at 124 beats a minute, landing on the
     /// lines closing, and a fuller chord opens with the light. Tom chose this one "for now" (3 December 2026); a recorded
     /// sound may replace it. The first way is kept: "-debugMarkSound bells".
-    static let markHopeful: [Note] = {
+    ///
+    /// The ending was written for a glow opening outward. With the shine chosen instead, Tom asked for it to
+    /// fit better (3 December 2026): `glint` makes the chord lighter and quicker, and sends a run of small
+    /// high notes up with the glint as it crosses, the last one for the thinner glint behind it. The fuller
+    /// ending is kept: "-debugMarkSound chord".
+    static func markHopeful(glint: Bool) -> [Note] {
         var notes: [Note] = []
         // The held chord, each note twice a hair apart so it is warm rather than pure.
         for (pitch, loud) in [(146.83, 0.055), (220.0, 0.045), (369.99, 0.03)] {
@@ -123,6 +128,17 @@ enum Sounds {
         for (index, pitch) in climb.enumerated() {
             notes.append(Note(at: 3.6 - Double(12 - index) * 60 / 124 / 2, pitch: pitch, loud: 0.028 + 0.004 * Double(index), ring: 0.45))
         }
+        if glint {
+            for (pitch, loud) in [(146.83, 0.04), (220.0, 0.04), (293.66, 0.04), (369.99, 0.035), (440.0, 0.03)] {
+                for lean in [0.997, 1.003] { notes.append(Note(at: 3.6, pitch: pitch * lean, loud: loud, ring: 1.3, rise: 0.15)) }
+            }
+            let run = [880.0, 1174.66, 1479.98, 1760, 2349.32, 2959.96]
+            for (index, pitch) in run.enumerated() {
+                notes.append(Note(at: 3.72 + Double(index) * 0.11, pitch: pitch, loud: 0.026 - 0.003 * Double(index), ring: 0.7))
+            }
+            notes.append(Note(at: 4.75, pitch: 1760, loud: 0.012, ring: 0.9))
+            return notes
+        }
         // The light: the chord again, fuller, with a little shimmer on top.
         for (pitch, loud) in [(146.83, 0.07), (220.0, 0.06), (293.66, 0.05), (369.99, 0.045), (440.0, 0.035)] {
             for lean in [0.997, 1.003] { notes.append(Note(at: 3.6, pitch: pitch * lean, loud: loud, ring: 1.5, rise: 0.25)) }
@@ -131,7 +147,7 @@ enum Sounds {
             notes.append(Note(at: 3.6 + wait, pitch: pitch, loud: 0.03, ring: 1.2))
         }
         return notes
-    }()
+    }
 
     /// The notes as sound: each a soft bell, a pure tone with two quiet overtones that die away sooner.
     static func tune(_ notes: [Note], length: Double) -> AVAudioPCMBuffer? {
@@ -161,8 +177,8 @@ enum Sounds {
 
     static func mark() {
         if markTune == nil {
-            let bells = UserDefaults.standard.string(forKey: "debugMarkSound") == "bells"
-            markTune = tune(bells ? markNotes : markHopeful, length: 7)
+            let which = UserDefaults.standard.string(forKey: "debugMarkSound")
+            markTune = tune(which == "bells" ? markNotes : markHopeful(glint: which != "chord"), length: 7)
         }
         if let markTune { play(markTune) }
     }

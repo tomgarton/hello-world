@@ -1950,7 +1950,9 @@ struct MedallionWelcomeMock: View {
             // A second way (Tom, 3 December 2026: "a glow or shine/shimmer", which is sleeker?): no bloom, only a
             // narrow glint that crosses the mark on a slant, as light crosses foil, with a thinner one behind
             // it. The lines it crosses turn gold for a moment. "-debugMedallionLight shine".
-            if UserDefaults.standard.string(forKey: "debugMedallionLight") == "shine" {
+            // Tom chose the shine (3 December 2026: "I think the shine is better"); the glow is kept:
+            // "-debugMedallionLight glow".
+            if UserDefaults.standard.string(forKey: "debugMedallionLight") != "glow" {
                 let slant = CGVector(dx: cos(0.35), dy: sin(0.35))
                 func glint(_ along: Double, _ half: Double, _ colour: Color) -> GraphicsContext.Shading {
                     .linearGradient(Gradient(colors: [colour.opacity(0), colour, colour.opacity(0)]),
