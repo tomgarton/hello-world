@@ -87,7 +87,8 @@ enum Sounds {
     static var isOn: Bool { UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true }
 
     /// One struck note: when it starts, its pitch, how loud, and how long it rings.
-    struct Note { var at: Double; var pitch: Double; var loud: Double; var ring: Double }
+    /// `rise` is how long it takes to reach full: a struck note is there at once, a held one swells in.
+    struct Note { var at: Double; var pitch: Double; var loud: Double; var ring: Double; var rise = 0.012 }
 
     private static var engine: AVAudioEngine?
     private static var player: AVAudioPlayerNode?
@@ -106,6 +107,31 @@ enum Sounds {
         Note(at: 3.70, pitch: 1174.66, loud: 0.035, ring: 1.1),
     ]
 
+    /// A second way for the mark (Tom, 3 December 2026, pointing at the opening of a hopeful orchestral and
+    /// electronic track as the feeling to aim for; this is made here and takes nothing from it). A warm held
+    /// chord swells in under the drawing, plucked notes climb in step at 124 beats a minute, landing on the
+    /// lines closing, and a fuller chord opens with the light. The first way is kept: "-debugMarkSound bells".
+    static let markHopeful: [Note] = {
+        var notes: [Note] = []
+        // The held chord, each note twice a hair apart so it is warm rather than pure.
+        for (pitch, loud) in [(146.83, 0.055), (220.0, 0.045), (369.99, 0.03)] {
+            for lean in [0.997, 1.003] { notes.append(Note(at: 0, pitch: pitch * lean, loud: loud, ring: 3.2, rise: 1.6)) }
+        }
+        // The plucks: twelve, a half-beat apart, the last a half-beat before the light.
+        let climb = [293.66, 440, 587.33, 739.99, 440, 587.33, 739.99, 880, 587.33, 739.99, 880, 1174.66]
+        for (index, pitch) in climb.enumerated() {
+            notes.append(Note(at: 3.6 - Double(12 - index) * 60 / 124 / 2, pitch: pitch, loud: 0.028 + 0.004 * Double(index), ring: 0.45))
+        }
+        // The light: the chord again, fuller, with a little shimmer on top.
+        for (pitch, loud) in [(146.83, 0.07), (220.0, 0.06), (293.66, 0.05), (369.99, 0.045), (440.0, 0.035)] {
+            for lean in [0.997, 1.003] { notes.append(Note(at: 3.6, pitch: pitch * lean, loud: loud, ring: 1.5, rise: 0.25)) }
+        }
+        for (wait, pitch) in [(0.0, 880.0), (0.06, 1174.66), (0.12, 1479.98)] {
+            notes.append(Note(at: 3.6 + wait, pitch: pitch, loud: 0.03, ring: 1.2))
+        }
+        return notes
+    }()
+
     /// The notes as sound: each a soft bell, a pure tone with two quiet overtones that die away sooner.
     static func tune(_ notes: [Note], length: Double) -> AVAudioPCMBuffer? {
         let rate = 44_100.0
@@ -123,7 +149,7 @@ enum Sounds {
                 if fall < 0.0005 { break }
                 let turn = 2 * Double.pi * note.pitch * t
                 let wave = sin(turn) + 0.28 * sin(2 * turn) * exp(-t / (note.ring * 0.5)) + 0.08 * sin(3 * turn) * exp(-t / (note.ring * 0.3))
-                samples[index] += Float(wave * min(1, t / 0.012) * fall * note.loud)
+                samples[index] += Float(wave * min(1, t / note.rise) * fall * note.loud)
             }
         }
         // The very end is faded, so it cannot click.
@@ -133,7 +159,10 @@ enum Sounds {
     }
 
     static func mark() {
-        if markTune == nil { markTune = tune(markNotes, length: 7) }
+        if markTune == nil {
+            let bells = UserDefaults.standard.string(forKey: "debugMarkSound") == "bells"
+            markTune = tune(bells ? markNotes : markHopeful, length: 7)
+        }
         if let markTune { play(markTune) }
     }
 
