@@ -1093,7 +1093,7 @@ struct PassportBackdrop: View {
                 if sweep && !reduceMotion {
                     TimelineView(.animation) { timeline in
                         let t = timeline.date.timeIntervalSinceReferenceDate
-                        GuillocheShine(lean: CGSize(width: sin(t * 1.3), height: 0.5 * sin(t * 0.8)), number: number)
+                        GuillocheShine(lean: CGSize(width: sin(t * 1.2), height: cos(t * 1.2) * 0.9), number: number)
                     }
                 } else {
                     GuillocheShine(lean: reduceMotion ? .zero : tilt.lean, number: number)
@@ -1118,6 +1118,8 @@ enum Guilloche {
         var opacity: Double
         /// Full strength at the first height, gone by the second.
         var fade: (from: CGFloat, to: CGFloat)? = nil
+        /// How much of the line is left below the fade: 0 is none.
+        var floor: Double = 0
     }
 
     /// A rosette: one wavy ring, turned a little and drawn again, until the rings weave.
@@ -1151,7 +1153,74 @@ enum Guilloche {
         return path
     }
 
+    /// The second pass (Tom, 3 December 2026: "all connected, rather than multiple elements"). One field of
+    /// lines runs from the band under the page's name to the foot, and ends on the frame. Where a medallion
+    /// sits the lines part and flow round it, so the medallions lie in the field and not on top of it.
+    /// One blue-grey ink throughout, with orange only where the page number is.
+    /// The first pass is kept: "-debugGuilloche apart".
     static func layers(_ size: CGSize) -> [Layer] {
+        if UserDefaults.standard.string(forKey: "debugGuilloche") == "apart" || UserDefaults.standard.string(forKey: "debugGuilloche") == "strong" {
+            return apart(size)
+        }
+        let w = size.width, h = size.height
+        let inset: CGFloat = 14
+        let sky = CGPoint(x: w * 0.27, y: h * 0.26), low = CGPoint(x: w * 0.8, y: h * 0.63), corner = CGPoint(x: 30, y: h - 32)
+        let skyRadius: CGFloat = 70, lowRadius: CGFloat = 48, cornerRadius: CGFloat = 36
+        let wells: [(CGPoint, CGFloat)] = [(sky, skyRadius + 5), (low, lowRadius + 4), (corner, cornerRadius + 3)]
+        /// Pushes a point out of each medallion's circle, less the further away it is.
+        func parted(_ point: CGPoint) -> CGPoint {
+            var moved = point
+            for (centre, radius) in wells {
+                let dx = point.x - centre.x, dy = point.y - centre.y
+                let distance = max(0.001, (dx * dx + dy * dy).squareRoot())
+                let push = (distance * distance + radius * radius).squareRoot() - distance
+                moved.x += dx / distance * push
+                moved.y += dy / distance * push
+            }
+            return CGPoint(x: min(max(moved.x, inset), w - inset), y: min(max(moved.y, inset), h - inset))
+        }
+        func field(top: CGFloat, bottom: CGFloat, gap: CGFloat, _ height: (Double, Double) -> Double) -> Path {
+            var path = Path()
+            var line = 0
+            var base = top
+            while base < bottom {
+                var x = inset
+                var first = true
+                while x <= w - inset {
+                    let point = parted(CGPoint(x: x, y: base + CGFloat(height(Double(x), Double(line)))))
+                    if first { path.move(to: point); first = false } else { path.addLine(to: point) }
+                    x += 3
+                }
+                base += gap
+                line += 1
+            }
+            return path
+        }
+        var layers: [Layer] = []
+        let waves = field(top: 66, bottom: h - 18, gap: 7) { x, line in 6 * sin(x / 34 + line * 0.32) + 2.5 * sin(x / 11 - line * 0.5) }
+        let counter = field(top: 70, bottom: h * 0.45, gap: 14) { x, line in 9 * sin(-x / 26 + line * 0.6) }
+        layers.append(Layer(path: waves, colour: Crayon.slate, opacity: 0.55, fade: (66, h * 0.5), floor: 0.22))
+        layers.append(Layer(path: counter, colour: Crayon.blue, opacity: 0.3, fade: (66, h * 0.44)))
+        layers.append(Layer(path: rosette(sky, skyRadius, petals: 27, turns: 3, depth: 0.07), colour: Crayon.slate, opacity: 0.55))
+        layers.append(Layer(path: rosette(sky, skyRadius - 13, petals: 9, turns: 7), colour: Crayon.blue, opacity: 0.45))
+        layers.append(Layer(path: rosette(sky, 27, petals: 6, turns: 5), colour: Crayon.slate, opacity: 0.5))
+        layers.append(Layer(path: rosette(low, lowRadius, petals: 21, turns: 3, depth: 0.08), colour: Crayon.slate, opacity: 0.4))
+        layers.append(Layer(path: rosette(low, lowRadius - 10, petals: 7, turns: 6), colour: Crayon.blue, opacity: 0.36))
+        layers.append(Layer(path: rosette(corner, cornerRadius, petals: 8, turns: 6), colour: Crayon.orange, opacity: 0.55))
+        // The frame, and the woven band under the page's name, which runs from one side of it to the other.
+        var frame = Path()
+        frame.addPath(band(from: CGPoint(x: 8, y: 8), length: w - 16, strands: 4, swing: 3.2, wave: 5.2))
+        frame.addPath(band(from: CGPoint(x: 8, y: h - 8), length: w - 16, strands: 4, swing: 3.2, wave: 5.2))
+        frame.addPath(band(from: CGPoint(x: 8, y: 8), length: h - 16, strands: 4, swing: 3.2, wave: 5.2, upright: true))
+        frame.addPath(band(from: CGPoint(x: w - 8, y: 8), length: h - 16, strands: 4, swing: 3.2, wave: 5.2, upright: true))
+        frame.addPath(Path(CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2)))
+        frame.addPath(band(from: CGPoint(x: inset, y: 59), length: w - inset * 2, strands: 5, swing: 4.5, wave: 6.5))
+        layers.append(Layer(path: frame, colour: Crayon.slate, opacity: 0.6))
+        return layers
+    }
+
+    /// The first pass: waves, medallions, a band and a border, each its own piece.
+    static func apart(_ size: CGSize) -> [Layer] {
         let w = size.width, h = size.height
         var layers: [Layer] = []
         // Two families of waves across the sky, running against each other.
@@ -1211,7 +1280,7 @@ enum Guilloche {
         for layer in layers {
             let colour = plain ? Color.white : layer.colour.opacity(min(1, layer.opacity * (night ? 1.15 : lightStrength)))
             if let fade = layer.fade {
-                context.stroke(layer.path, with: .linearGradient(Gradient(colors: [colour, colour.opacity(0)]),
+                context.stroke(layer.path, with: .linearGradient(Gradient(colors: [colour, colour.opacity(layer.floor)]),
                                                                  startPoint: CGPoint(x: 0, y: fade.from), endPoint: CGPoint(x: 0, y: fade.to)), style: style)
             } else {
                 context.stroke(layer.path, with: .color(colour), style: style)
@@ -1229,7 +1298,9 @@ private struct GuillocheLines: View {
     }
 }
 
-/// A band of coloured light that lies across the line work and moves over it as the phone leans.
+/// Light on the line work, which moves over it as the phone leans. The second pass (Tom, 3 December 2026):
+/// a soft pool of pale light that goes whichever way the phone tips, up and down as well as side to side,
+/// in place of a rainbow band that slid one way. The band is kept: "-debugShine band".
 struct GuillocheShine: View {
     @Environment(\.colorScheme) private var scheme
     /// How far the phone leans from where it was held, each way, from -1 to 1.
@@ -1238,16 +1309,26 @@ struct GuillocheShine: View {
 
     var body: some View {
         let night = scheme == .dark
-        let middle = 0.42 + lean.width * 0.62, rise = lean.height * 0.35
-        let strength = night ? 1.0 : (Guilloche.lightStrength < 1 ? 0.7 : 0.95)
-        LinearGradient(stops: [.init(color: .clear, location: 0.39),
-                               .init(color: (night ? Color(hex: 0x8FF2E3) : Color(hex: 0x00A7A0)).opacity(strength), location: 0.45),
-                               .init(color: (night ? Color(hex: 0xFFF1A8) : Color(hex: 0xE8A200)).opacity(strength), location: 0.5),
-                               .init(color: (night ? Color(hex: 0xFFB3D9) : Color(hex: 0xE0368A)).opacity(strength), location: 0.55),
-                               .init(color: .clear, location: 0.61)],
-                       startPoint: UnitPoint(x: middle - 0.9, y: 0.25 + rise), endPoint: UnitPoint(x: middle + 0.9, y: 0.75 + rise))
-            .mask { GuillocheLines(number: number) }
-            .allowsHitTesting(false)
+        Group {
+            if UserDefaults.standard.string(forKey: "debugShine") == "band" {
+                let middle = 0.42 + lean.width * 0.62, rise = lean.height * 0.35
+                let strength = night ? 1.0 : (Guilloche.lightStrength < 1 ? 0.7 : 0.95)
+                LinearGradient(stops: [.init(color: .clear, location: 0.39),
+                                       .init(color: (night ? Color(hex: 0x8FF2E3) : Color(hex: 0x00A7A0)).opacity(strength), location: 0.45),
+                                       .init(color: (night ? Color(hex: 0xFFF1A8) : Color(hex: 0xE8A200)).opacity(strength), location: 0.5),
+                                       .init(color: (night ? Color(hex: 0xFFB3D9) : Color(hex: 0xE0368A)).opacity(strength), location: 0.55),
+                                       .init(color: .clear, location: 0.61)],
+                               startPoint: UnitPoint(x: middle - 0.9, y: 0.25 + rise), endPoint: UnitPoint(x: middle + 0.9, y: 0.75 + rise))
+            } else {
+                // Pale gold at the middle, cooling to a sea green before it goes.
+                let core = night ? Color(hex: 0xFFF3D2).opacity(0.8) : Color(hex: 0xB98A2E).opacity(0.6)
+                let rim = night ? Color(hex: 0xBDE9E2).opacity(0.4) : Color(hex: 0x3F9A96).opacity(0.3)
+                RadialGradient(stops: [.init(color: core, location: 0), .init(color: rim, location: 0.6), .init(color: rim.opacity(0), location: 1)],
+                               center: UnitPoint(x: 0.5 + lean.width * 0.5, y: 0.42 + lean.height * 0.46), startRadius: 0, endRadius: 200)
+            }
+        }
+        .mask { GuillocheLines(number: number) }
+        .allowsHitTesting(false)
     }
 }
 
@@ -1279,6 +1360,6 @@ final class TiltReader: ObservableObject {
         held.x += (x - held.x) * 0.004
         held.y += (y - held.y) * 0.004
         rest = held
-        lean = CGSize(width: max(-1, min(1, (x - held.x) / 0.4)), height: max(-1, min(1, (y - held.y) / 0.4)))
+        lean = CGSize(width: max(-1, min(1, (x - held.x) / 0.35)), height: max(-1, min(1, (held.y - y) / 0.35)))
     }
 }
