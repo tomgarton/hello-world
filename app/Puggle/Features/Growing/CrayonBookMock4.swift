@@ -171,6 +171,8 @@ struct FirstStamp: View {
     var age = ""
     var tilt: Double = -7
     var seed: Double = 41
+    /// The name of the first, for a stamp that stands alone on a passport page (PassportPage). Nil leaves it off.
+    var title: String?
 
     private var picture: some View {
         Group {
@@ -213,8 +215,16 @@ struct FirstStamp: View {
             case .rim:
                 // A postmark: the date round the top, the age round the bottom, the picture large in the middle.
                 ZStack {
-                    picture.scaleEffect(1.25).mask { StampWearMask(wear: wear) }
-                    rim(day, size: 12.5, step: 9.6, top: true)
+                    if let title {
+                        VStack(spacing: 1) {
+                            picture.scaleEffect(0.8).frame(height: 27).mask { StampWearMask(wear: wear) }
+                            Text(day).font(.system(size: 10.5, weight: .heavy, design: .rounded)).tracking(0.3)
+                        }
+                        rim(title.uppercased(), size: 12.5, step: 9.6, top: true)
+                    } else {
+                        picture.scaleEffect(1.25).mask { StampWearMask(wear: wear) }
+                        rim(day, size: 12.5, step: 9.6, top: true)
+                    }
                     if !age.isEmpty { rim("AT \(age.uppercased())", size: 9.5, step: 7.6, top: false) }
                 }
                 .frame(width: 126, height: 126)
@@ -222,14 +232,17 @@ struct FirstStamp: View {
                 // A round stamp stacks: picture, date, age.
                 VStack(spacing: 1) {
                     picture.scaleEffect(0.82).frame(height: 28).mask { StampWearMask(wear: wear) }
-                    Text(day).font(.system(.caption, design: .rounded).weight(.heavy)).tracking(0.6)
+                    if let title {
+                        Text(title.uppercased()).font(.system(.footnote, design: .rounded).weight(.heavy)).tracking(0.4)
+                    }
+                    Text(day).font(.system(title == nil ? .caption : .caption2, design: .rounded).weight(.heavy)).tracking(0.6)
                     if !age.isEmpty {
                         Text("AT \(age.uppercased())").font(.system(.caption2, design: .rounded).weight(.bold)).tracking(1.0)
                     }
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .padding(.horizontal, 14).frame(width: 122, height: 122)
+                .padding(.horizontal, 14).frame(width: title == nil ? 122 : 138, height: title == nil ? 122 : 138)
             case .row:
                 HStack(spacing: 9) {
                     picture.mask { StampWearMask(wear: wear) }
@@ -243,9 +256,15 @@ struct FirstStamp: View {
                             .mask { StampWearMask(wear: wear).padding(-3) }
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(day).font(.system(.callout, design: .rounded).weight(.heavy)).tracking(1.0)
-                        if !age.isEmpty {
-                            Text("AT \(age.uppercased())").font(.system(.caption2, design: .rounded).weight(.bold)).tracking(1.6)
+                        if let title {
+                            Text(title.uppercased()).font(.system(.callout, design: .rounded).weight(.heavy)).tracking(0.8)
+                            Text(day + (age.isEmpty ? "" : "  ·  AT \(age.uppercased())"))
+                                .font(.system(.caption2, design: .rounded).weight(.bold)).tracking(1.0)
+                        } else {
+                            Text(day).font(.system(.callout, design: .rounded).weight(.heavy)).tracking(1.0)
+                            if !age.isEmpty {
+                                Text("AT \(age.uppercased())").font(.system(.caption2, design: .rounded).weight(.bold)).tracking(1.6)
+                            }
                         }
                     }
                     .lineLimit(1)
@@ -272,7 +291,7 @@ struct FirstStamp: View {
         .dynamicTypeSize(.large)
         .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(date.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
+        .accessibilityLabel((title.map { $0 + ", " } ?? "") + date.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
     }
 }
 
@@ -793,6 +812,35 @@ struct StampedDate: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
                 .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+/// The book as a passport (Tom, 3 December 2026): a page holds only stamps. Each first is one stamp that carries its
+/// name, date, age and picture, pressed at its own angle, and the page fills as the child grows. No drawing, label
+/// or sticker. "-debugBookStyle passport"; "-debugBookFull 1" adds made-up firsts to show a fuller page.
+struct PassportPage: View {
+    struct Entry { let title: String; let date: Date; let age: String }
+
+    let entries: [Entry]
+
+    var body: some View {
+        GeometryReader { area in
+            let count = max(entries.count, 1)
+            let slot = area.size.height / CGFloat(count)
+            ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
+                let look = FirstStamp.look(for: entry.title)
+                let seed = entry.title.unicodeScalars.reduce(UInt64(7)) { ($0 &* 31) &+ UInt64($1.value) }
+                var random = SeededRandom(seed)
+                let tilt = random.range(4, 10) * (index.isMultiple(of: 2) ? -1 : 1)
+                let side: CGFloat = (index.isMultiple(of: 2) ? -1 : 1) * CGFloat(random.range(10, 30))
+                FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: entry.date, age: entry.age,
+                           tilt: tilt, seed: Double(seed % 8999), title: entry.title)
+                    .frame(maxWidth: (area.size.width - 36) / (count > 5 ? 0.86 : (count > 3 ? 0.96 : 1.08)))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .scaleEffect(count > 5 ? 0.86 : (count > 3 ? 0.96 : 1.08))
+                    .position(x: area.size.width / 2 + side, y: slot * (CGFloat(index) + 0.5))
             }
         }
     }

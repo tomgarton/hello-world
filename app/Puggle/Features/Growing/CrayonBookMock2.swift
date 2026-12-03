@@ -19,6 +19,8 @@ struct CrayonBookMock2: View {
     private let fourth = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon4"
     /// The fifth version: the older layout again, with a sticker per first and a rubber stamp with more to it.
     private let fifth = UserDefaults.standard.string(forKey: "debugBookStyle") == "crayon5"
+    /// The passport: only stamps on a page (PassportPage).
+    private let passport = UserDefaults.standard.string(forKey: "debugBookStyle") == "passport"
     @State private var turn: Double = 0
 
     /// When the page turns. The fourth book waits for its own drawing and sticker; the earlier ones keep their fixed time.
@@ -38,7 +40,9 @@ struct CrayonBookMock2: View {
         ZStack {
             Palette.sand.ignoresSafeArea()
             Group {
-                if page == 0 || firsts.isEmpty {
+                if passport, !firsts.isEmpty {
+                    passportSheet(firsts)
+                } else if page == 0 || firsts.isEmpty {
                     cover
                 } else {
                     let index = min(page, firsts.count) - 1
@@ -239,6 +243,35 @@ struct CrayonBookMock2: View {
                     }
                     if space == "low" { Color.clear.frame(height: 18) } else { Spacer(minLength: space == "even" ? 16 : 0) }
                     Text("\(number) of \(count)").font(.footnote).monospacedDigit().foregroundStyle(Palette.muted)
+                }
+                .padding(.leading, 34)
+                .padding(.trailing, 16)
+                .padding(.vertical, 20)
+            }
+            .overlay(alignment: .leading) { spine }
+        )
+    }
+
+    /// One passport page: every first as a stamp, oldest at the top.
+    private func passportSheet(_ firsts: [Event]) -> some View {
+        var entries = firsts.compactMap { event in
+            event.startedAt.map { PassportPage.Entry(title: event.detail ?? "A first", date: $0, age: child.ageText(at: $0)) }
+        }
+        if UserDefaults.standard.string(forKey: "debugBookFull") == "1", let last = entries.last {
+            // Made up, to show a page with more on it.
+            for (offset, title) in ["First tooth", "First bath", "Slept all night"].enumerated() {
+                let date = Calendar.current.date(byAdding: .day, value: 9 * (offset + 1), to: last.date) ?? last.date
+                entries.append(PassportPage.Entry(title: title, date: date, age: child.ageText(at: date)))
+            }
+        }
+        return stacked(
+            ZStack {
+                paper
+                VStack(spacing: 0) {
+                    Text("\(child.displayName)'s firsts").font(.footnote.weight(.semibold)).textCase(.uppercase).tracking(2)
+                        .foregroundStyle(Palette.muted)
+                    PassportPage(entries: entries).padding(.vertical, 8)
+                    Text("1").font(.footnote).monospacedDigit().foregroundStyle(Palette.muted)
                 }
                 .padding(.leading, 34)
                 .padding(.trailing, 16)
