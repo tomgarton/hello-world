@@ -2430,3 +2430,140 @@ enum MedallionInk {
         context.stroke(path, with: .color(line(colour).opacity(0.85)), style: style)
     }
 }
+
+// MARK: The notebook that fills in
+
+/// A mock-up of the scrapbook adding to itself between visits (Tom, 3 December 2026, after the journal in
+/// Red Dead Redemption II; the idea only): pages nobody asked for, drawn from what was logged. Three made-up
+/// examples, none wired to real records: "-debugBook Ollie -debugBookStyle notebook -debugNotebookPage 0",
+/// 1 or 2. Each carries a slip saying it is new, which would show once.
+struct NotebookMock: View {
+    @ObservedObject var child: Child
+    private let page = UserDefaults.standard.integer(forKey: "debugNotebookPage")
+
+    private struct Entry { let title: String; let note: String; let slip: String }
+
+    var body: some View {
+        let name = child.displayName
+        let entries = [
+            Entry(title: "Longest sleep yet", note: "6 hours 10 minutes, on Tuesday night.", slip: "New since Sunday"),
+            Entry(title: "Five months old", note: "\(name) turned five months on 24 November.", slip: "New since Monday"),
+            Entry(title: "A rainy week", note: "Rain on five days. \(name) went out on three of them.", slip: "New since last week"),
+        ]
+        let entry = entries[min(max(page, 0), entries.count - 1)]
+        let colour = Palette.childColour(child.colourIndex)
+        ZStack {
+            Palette.sand.ignoresSafeArea()
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.scrap)
+                Image(uiImage: Grain.image).resizable(resizingMode: .tile)
+                    .foregroundStyle(Color(light: 0x5A4320, dark: 0xFFFFFF)).opacity(0.07)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                LinearGradient(colors: [.black.opacity(0.13), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 46).frame(maxWidth: .infinity, alignment: .leading)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(spacing: 0) {
+                    // The slip that says the page is new: a scrap of the child's colour, held by tape.
+                    Text(entry.slip.uppercased())
+                        .font(.system(size: 11, weight: .bold, design: .rounded)).tracking(1.2)
+                        .foregroundStyle(Color(hex: 0x3A2A20))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(colour, in: RoundedRectangle(cornerRadius: 3))
+                        .shadow(color: .black.opacity(0.14), radius: 1, y: 1)
+                        .rotationEffect(.degrees(-4))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.trailing, 18).padding(.top, 20)
+                        .environment(\.colorScheme, .light)
+                    Spacer(minLength: 0)
+                    sketch(page).frame(width: 300, height: 210)
+                    StampedWords(text: entry.title, size: 28, seed: UInt64(page + 11))
+                        .padding(.horizontal, 20).padding(.vertical, 10)
+                        .background {
+                            Rectangle().fill(Color(light: 0xFFFDF6, dark: 0x3A322B)).shadow(color: .black.opacity(0.16), radius: 1.5, y: 1)
+                        }
+                        .rotationEffect(.degrees(page.isMultiple(of: 2) ? -1.8 : 1.6))
+                        .padding(.top, 26)
+                    Text(entry.note)
+                        .font(.system(.body, design: .rounded)).foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center).padding(.horizontal, 36).padding(.top, 22)
+                    Spacer(minLength: 0)
+                    Text("The book added this page.").font(.footnote).foregroundStyle(Palette.muted.opacity(0.8)).padding(.bottom, 18)
+                }
+            }
+            .padding(.leading, 12).padding(.trailing, 18).padding(.top, 66).padding(.bottom, 34)
+        }
+        .foregroundStyle(Palette.ink)
+    }
+
+    private func crayon(_ colour: Color, _ width: CGFloat, _ build: (inout Path) -> Void) -> CrayonStroke {
+        var path = Path(); build(&path)
+        return CrayonStroke(path: path, colour: colour, width: width, paper: Palette.scrap)
+    }
+
+    /// Each drawn on a board 300 wide and 210 tall.
+    @ViewBuilder private func sketch(_ page: Int) -> some View {
+        ZStack {
+            if page == 0 {
+                // A moon, three stars and some sleep rising from a cot rail.
+                crayon(Crayon.yellow, 7) { path in
+                    path.addArc(center: CGPoint(x: 205, y: 70), radius: 44, startAngle: .degrees(60), endAngle: .degrees(280), clockwise: false)
+                    path.addQuadCurve(to: CGPoint(x: 227, y: 108), control: CGPoint(x: 196, y: 74))
+                }
+                crayon(Crayon.yellow, 4) { path in
+                    for (x, y) in [(70.0, 40.0), (120.0, 86.0), (268.0, 150.0)] {
+                        path.move(to: CGPoint(x: x - 8, y: y)); path.addLine(to: CGPoint(x: x + 8, y: y))
+                        path.move(to: CGPoint(x: x, y: y - 8)); path.addLine(to: CGPoint(x: x, y: y + 8))
+                    }
+                }
+                crayon(Crayon.blue, 4.5) { path in
+                    for (x, y, size) in [(60.0, 160.0, 11.0), (88.0, 132.0, 15.0), (124.0, 150.0, 9.0)] {
+                        path.move(to: CGPoint(x: x, y: y)); path.addLine(to: CGPoint(x: x + size, y: y))
+                        path.addLine(to: CGPoint(x: x, y: y + size)); path.addLine(to: CGPoint(x: x + size, y: y + size))
+                    }
+                }
+                crayon(Crayon.brown, 5) { path in
+                    path.move(to: CGPoint(x: 30, y: 196)); path.addLine(to: CGPoint(x: 170, y: 196))
+                    for x in stride(from: 40.0, through: 160, by: 24) { path.move(to: CGPoint(x: x, y: 196)); path.addLine(to: CGPoint(x: x, y: 178)) }
+                }
+            } else if page == 1 {
+                // A cake with five candles.
+                crayon(Crayon.pink, 8) { path in
+                    path.addRoundedRect(in: CGRect(x: 70, y: 118, width: 160, height: 66), cornerSize: CGSize(width: 14, height: 14))
+                    path.move(to: CGPoint(x: 78, y: 150))
+                    for x in stride(from: 78.0, to: 222, by: 24) { path.addQuadCurve(to: CGPoint(x: x + 24, y: 150), control: CGPoint(x: x + 12, y: 166)) }
+                }
+                crayon(Crayon.blue, 5) { path in
+                    for x in stride(from: 94.0, through: 206, by: 28) { path.move(to: CGPoint(x: x, y: 114)); path.addLine(to: CGPoint(x: x, y: 76)) }
+                }
+                crayon(Crayon.yellow, 5) { path in
+                    for x in stride(from: 94.0, through: 206, by: 28) {
+                        path.move(to: CGPoint(x: x, y: 66)); path.addQuadCurve(to: CGPoint(x: x, y: 46), control: CGPoint(x: x + 9, y: 58))
+                        path.addQuadCurve(to: CGPoint(x: x, y: 66), control: CGPoint(x: x - 9, y: 58))
+                    }
+                }
+                crayon(Crayon.brown, 5) { path in path.move(to: CGPoint(x: 46, y: 192)); path.addLine(to: CGPoint(x: 254, y: 192)) }
+            } else {
+                // A cloud, rain and a puddle.
+                crayon(Crayon.slate, 7) { path in
+                    path.move(to: CGPoint(x: 78, y: 96))
+                    path.addQuadCurve(to: CGPoint(x: 118, y: 62), control: CGPoint(x: 70, y: 52))
+                    path.addQuadCurve(to: CGPoint(x: 186, y: 56), control: CGPoint(x: 150, y: 18))
+                    path.addQuadCurve(to: CGPoint(x: 226, y: 96), control: CGPoint(x: 246, y: 56))
+                    path.addLine(to: CGPoint(x: 78, y: 96))
+                }
+                crayon(Crayon.blue, 4.5) { path in
+                    for (x, y) in [(96.0, 116.0), (132.0, 124.0), (168.0, 114.0), (204.0, 126.0), (114.0, 150.0), (150.0, 156.0), (188.0, 150.0)] {
+                        path.move(to: CGPoint(x: x, y: y)); path.addLine(to: CGPoint(x: x - 6, y: y + 16))
+                    }
+                }
+                crayon(Crayon.blue, 5) { path in
+                    path.addEllipse(in: CGRect(x: 92, y: 182, width: 116, height: 18))
+                }
+                crayon(Crayon.green, 4.5) { path in
+                    for x in [52.0, 66.0, 236.0, 250.0] { path.move(to: CGPoint(x: x, y: 200)); path.addLine(to: CGPoint(x: x + 3, y: 184)) }
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
