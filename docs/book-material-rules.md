@@ -41,7 +41,7 @@ an ink stamp, stickers and tape**. If it could not be made that way, it does not
 ## Not decided
 
 - Whether a page can hold a photo, taped in.
-- The scrapbook as a notebook that fills in between visits (Tom, 3 December 2026, after the journal in Red Dead Redemption II; the idea only, none of its art): the scrapbook is "somewhat of a free for all", and coming back to it now and then shows something new, a sketch or a note added since the last look. Not built. It must keep rule 10: a surprise marks what happened and is never promised in exchange for doing something.
+- The scrapbook as a notebook that fills in between visits (Tom, 3 December 2026, after the journal in Red Dead Redemption II; the idea only, none of its art): the scrapbook is "somewhat of a free for all", and coming back to it now and then shows something new, a sketch or a note added since the last look. The first is built: a page for each month birthday. The book itself draws these pages, not Puggle (Tom, 3 December 2026). It must keep rule 10: a surprise marks what happened and is never promised in exchange for doing something.
 - Whether a parent can change their child's passport cover: gold foil or a bare pressing for the mark, and perhaps the leather. Tom liked both finishes and said "at a later stage, if they so choose" (3 December 2026). Gold foil is the default until then; both are built as mock-ups.
 - Whether a toddler can draw on their own page.
 - Whether a stamp card starts with one stamp already on it.

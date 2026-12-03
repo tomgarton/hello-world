@@ -949,6 +949,7 @@ struct MonthBirthday: Equatable {
     }
 }
 
+/// The book itself draws these pages, not Puggle (Tom, 3 December 2026), so she is not in the sketch.
 /// The month birthday's page: a cake with a candle for each month or year, the title on a label, one line
 /// saying when, and a slip the first time it is seen.
 struct MonthBirthdayPage: View {
