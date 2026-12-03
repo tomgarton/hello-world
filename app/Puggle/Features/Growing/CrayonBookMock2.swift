@@ -27,6 +27,27 @@ struct CrayonBookMock2: View {
     private let browses: Bool
     @State private var turn: Double = 0
 
+    /// Counts pages torn out, so the book is read again without them.
+    @State private var removed = 0
+
+    /// A page of the scrapbook: a milestone a parent logged, or one the book added itself.
+    enum BookPage {
+        case first(Event)
+        case birthday(MonthBirthday)
+        var date: Date {
+            switch self {
+            case .first(let event): return event.startedAt ?? .distantPast
+            case .birthday(let birthday): return birthday.date
+            }
+        }
+    }
+
+    private func bookPages(_ firsts: [Event]) -> [BookPage] {
+        _ = removed
+        let added = MonthBirthday.pages(for: child).map(BookPage.birthday)
+        return (firsts.map(BookPage.first) + added).sorted { $0.date < $1.date }
+    }
+
     /// `style` is one of the mock-ups' names ("passport", "crayon5" and so on). Nil reads "-debugBookStyle".
     init(child: Child, style: String? = nil) {
         self.child = child
@@ -77,6 +98,26 @@ struct CrayonBookMock2: View {
                             .offset(x: 4, y: -52)
                         }
                     }
+                } else if browses, !passport {
+                    // The scrapbook a parent reads: the milestones, and the pages the book added, by date.
+                    let pages = bookPages(firsts)
+                    if page == 0 || pages.isEmpty {
+                        cover
+                    } else {
+                        let index = min(page, pages.count) - 1
+                        Group {
+                            switch pages[index] {
+                            case .first(let event):
+                                sheet(event, number: index + 1, of: pages.count, startAfter: 0.5)
+                            case .birthday(let birthday):
+                                stacked(MonthBirthdayPage(child: child, birthday: birthday, number: index + 1, of: pages.count,
+                                                          onRemove: { withAnimation(.easeInOut(duration: 0.25)) { page = max(0, page - 1); removed += 1 } })
+                                    .background(paper))
+                            }
+                        }
+                        .id(page)
+                        .transition(.opacity)
+                    }
                 } else if page == 0 || firsts.isEmpty {
                     cover
                 } else {
@@ -95,9 +136,10 @@ struct CrayonBookMock2: View {
             .padding(.leading, 12)
             .padding(.trailing, 18)
             .padding(.top, 66)
-            .padding(.bottom, browses && !passport && !firsts.isEmpty ? 64 : 34)
+            .padding(.bottom, browses && !passport && !bookPages(firsts).isEmpty ? 64 : 34)
             // Turning the pages, where a parent is reading the book and not a mock-up.
-            if browses, !passport, !firsts.isEmpty {
+            if browses, !passport, !bookPages(firsts).isEmpty {
+                let firsts = bookPages(firsts)
                 HStack(spacing: 6) {
                     Button { withAnimation(.easeInOut(duration: 0.25)) { page = max(0, page - 1) } } label: {
                         Image(systemName: "chevron.left").frame(width: 44, height: 44)
@@ -838,5 +880,158 @@ struct PassportBookTrial: View {
             .padding(.horizontal, 16)
             .padding(.top, 6)
         }
+    }
+}
+
+// MARK: Pages the book adds itself
+
+/// A month birthday, the first thing the scrapbook notices without being told (Tom, 3 December 2026: "Yes,
+/// month birthday"). It needs only the birth date, and it is never a comparison, so it cannot sting.
+struct MonthBirthday: Equatable {
+    /// Whole months old: 1 to 12, then 24, 36 and so on.
+    let months: Int
+    /// The day it fell on.
+    let date: Date
+
+    var years: Int? { months >= 12 && months.isMultiple(of: 12) ? months / 12 : nil }
+
+    /// "Five months old", "One year old".
+    var title: String {
+        let count = years ?? months
+        let spelled = NumberFormatter.localizedString(from: NSNumber(value: count), number: .spellOut)
+        let unit = years != nil ? (count == 1 ? "year" : "years") : (count == 1 ? "month" : "months")
+        return "\(spelled.prefix(1).uppercased())\(spelled.dropFirst()) \(unit) old"
+    }
+
+    /// "Ollie turned five months on 24 November." / "Bea turned two on 29 April 2026."
+    func note(name: String) -> String {
+        let count = years ?? months
+        let spelled = NumberFormatter.localizedString(from: NSNumber(value: count), number: .spellOut)
+        if years != nil {
+            return "\(name) turned \(spelled) on \(date.formatted(.dateTime.day().month(.wide).year()))."
+        }
+        return "\(name) turned \(spelled) \(count == 1 ? "month" : "months") on \(date.formatted(.dateTime.day().month(.wide)))."
+    }
+
+    /// Every month birthday up to the first year, then each year, that has come round by `now`. The book only
+    /// notices from when the child was added to it (`since`), plus the latest one before that, so a child
+    /// added at two and a half does not arrive with fourteen pages.
+    static func all(born: Date, since: Date, now: Date = .now, calendar: Calendar = .current) -> [MonthBirthday] {
+        let birth = calendar.startOfDay(for: born)
+        var found: [MonthBirthday] = []
+        var months = 1
+        while months <= 12 * 21, let day = calendar.date(byAdding: .month, value: months, to: birth), day <= now {
+            found.append(MonthBirthday(months: months, date: day))
+            months += months < 12 ? 1 : 12
+        }
+        let start = calendar.startOfDay(for: since)
+        let before = found.last { $0.date < start }
+        return (before.map { [$0] } ?? []) + found.filter { $0.date >= start }
+    }
+
+    // What has been seen and what was torn out is kept on this phone only: it is not part of the family's
+    // shared records, so nothing about sync changes.
+    private static func key(_ child: Child, _ months: Int) -> String { "\(child.id?.uuidString ?? "") \(months)" }
+    private static func stored(_ name: String) -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: name) ?? []) }
+
+    static func pages(for child: Child, now: Date = .now) -> [MonthBirthday] {
+        guard let born = child.birthDate else { return [] }
+        let torn = stored("notebookRemoved")
+        return all(born: born, since: child.createdAt ?? now, now: now).filter { !torn.contains(key(child, $0.months)) }
+    }
+
+    func isNew(for child: Child) -> Bool { !Self.stored("notebookSeen").contains(Self.key(child, months)) }
+    func markSeen(for child: Child) {
+        UserDefaults.standard.set(Array(Self.stored("notebookSeen").union([Self.key(child, months)])), forKey: "notebookSeen")
+    }
+    func remove(for child: Child) {
+        UserDefaults.standard.set(Array(Self.stored("notebookRemoved").union([Self.key(child, months)])), forKey: "notebookRemoved")
+    }
+}
+
+/// The month birthday's page: a cake with a candle for each month or year, the title on a label, one line
+/// saying when, and a slip the first time it is seen.
+struct MonthBirthdayPage: View {
+    @ObservedObject var child: Child
+    let birthday: MonthBirthday
+    let number: Int
+    let of: Int
+    var onRemove: () -> Void = {}
+    @State private var fresh = false
+    @State private var asking = false
+
+    var body: some View {
+        let candles = min(birthday.years ?? birthday.months, 12)
+        VStack(spacing: 0) {
+            Text("NEW")
+                .font(.system(size: 11, weight: .bold, design: .rounded)).tracking(1.6)
+                .foregroundStyle(Color(hex: 0x3A2A20))
+                .padding(.horizontal, 14).padding(.vertical, 6)
+                .background(Palette.childColour(child.colourIndex), in: RoundedRectangle(cornerRadius: 3))
+                .shadow(color: .black.opacity(0.14), radius: 1, y: 1)
+                .rotationEffect(.degrees(-4))
+                .environment(\.colorScheme, .light)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 18).padding(.top, 20)
+                .opacity(fresh ? 1 : 0)
+                .accessibilityHidden(!fresh)
+            Spacer(minLength: 0)
+            cake(candles).frame(width: 300, height: 200)
+            StampedWords(text: birthday.title, size: 28, seed: UInt64(birthday.months + 11))
+                .padding(.horizontal, 20).padding(.vertical, 10)
+                .background {
+                    Rectangle().fill(Color(light: 0xFFFDF6, dark: 0x3A322B)).shadow(color: .black.opacity(0.16), radius: 1.5, y: 1)
+                }
+                .rotationEffect(.degrees(number.isMultiple(of: 2) ? 1.6 : -1.8))
+                .padding(.top, 24)
+            Text(birthday.note(name: child.displayName))
+                .font(.system(.body, design: .rounded)).foregroundStyle(Palette.muted)
+                .multilineTextAlignment(.center).padding(.horizontal, 36).padding(.top, 22)
+            Spacer(minLength: 0)
+            Button("The book added this page. Remove it") { asking = true }
+                .font(.footnote).foregroundStyle(Palette.muted.opacity(0.9))
+                .frame(minHeight: 44)
+                .padding(.bottom, 6)
+        }
+        .confirmationDialog("Remove this page?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Remove page", role: .destructive) { birthday.remove(for: child); onRemove() }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("It will not come back on this phone.")
+        }
+        .onAppear {
+            fresh = birthday.isNew(for: child)
+            birthday.markSeen(for: child)
+        }
+    }
+
+    private func crayon(_ colour: Color, _ width: CGFloat, _ build: (inout Path) -> Void) -> CrayonStroke {
+        var path = Path(); build(&path)
+        return CrayonStroke(path: path, colour: colour, width: width, paper: Palette.scrap)
+    }
+
+    /// Drawn on a board 300 wide and 200 tall.
+    private func cake(_ candles: Int) -> some View {
+        let gap = candles > 1 ? min(28.0, 132.0 / Double(candles - 1)) : 0
+        let first = 150 - gap * Double(candles - 1) / 2
+        let places = (0..<candles).map { first + gap * Double($0) }
+        return ZStack {
+            crayon(Crayon.pink, 8) { path in
+                path.addRoundedRect(in: CGRect(x: 70, y: 110, width: 160, height: 66), cornerSize: CGSize(width: 14, height: 14))
+                path.move(to: CGPoint(x: 78, y: 142))
+                for x in stride(from: 78.0, to: 222, by: 24) { path.addQuadCurve(to: CGPoint(x: x + 24, y: 142), control: CGPoint(x: x + 12, y: 158)) }
+            }
+            crayon(Crayon.blue, candles > 8 ? 4 : 5) { path in
+                for x in places { path.move(to: CGPoint(x: x, y: 106)); path.addLine(to: CGPoint(x: x, y: 68)) }
+            }
+            crayon(Crayon.yellow, candles > 8 ? 4 : 5) { path in
+                for x in places {
+                    path.move(to: CGPoint(x: x, y: 58)); path.addQuadCurve(to: CGPoint(x: x, y: 38), control: CGPoint(x: x + 8, y: 50))
+                    path.addQuadCurve(to: CGPoint(x: x, y: 58), control: CGPoint(x: x - 8, y: 50))
+                }
+            }
+            crayon(Crayon.brown, 5) { path in path.move(to: CGPoint(x: 46, y: 184)); path.addLine(to: CGPoint(x: 254, y: 184)) }
+        }
+        .accessibilityHidden(true)
     }
 }
