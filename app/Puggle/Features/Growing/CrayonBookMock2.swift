@@ -185,10 +185,11 @@ struct CrayonBookMock2: View {
         let drawing = HandSketchView.seconds(for: title, seed: seed, puggle: third)
         // Ways to use the space left under the stamp (Tom, 30 November 2026), each kept: "-debugBookSpace big" draws
         // the picture larger, "spread" shares the space out between the three things, "low" stamps larger and lower.
+        // "even" is the one Tom chose (3 December 2026) and is what the page uses; "-debugBookSpace centre" is the page before it.
         // "even" (Tom, 3 December 2026: evenly spaced, a clear order, four things no longer competing): the drawing is
         // largest, then the label, then the stamp; all three sit on the centre line with equal gaps, and the sticker is
         // smaller and tucked into the drawing's corner.
-        let space = fifth ? (UserDefaults.standard.string(forKey: "debugBookSpace") ?? "") : ""
+        let space = fifth ? (UserDefaults.standard.string(forKey: "debugBookSpace") ?? "even") : ""
         return stacked(
             ZStack {
                 paper

@@ -777,7 +777,7 @@ struct StampedDate: View {
         VStack(spacing: small ? 2 : 12) {
             FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: date, age: age, tilt: tilt, seed: seed)
                 .scaleEffect(small ? 0.7 : 1)
-                .padding(.vertical, small ? -14 : 0)
+                .padding(.vertical, small ? -4 : 0)
                 .offset(x: shift)
                 .accessibilityHidden(textSize > .xLarge)
             if textSize > .xLarge {
