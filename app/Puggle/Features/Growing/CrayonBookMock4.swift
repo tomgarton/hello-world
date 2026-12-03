@@ -1930,7 +1930,13 @@ struct MedallionWelcomeMock: View {
         if passing > 0, passing < 1 {
             let reach = 165 * (0.05 + 1.1 * ease(passing)), wide = 46.0
             let strength = min(1, passing / 0.15) * min(1, (1 - passing) / 0.3)
-            let light = MedallionInk.line(child.colourIndex)
+            // What colour the light is (Tom, 3 December 2026: "Should the glow be orange?" It was Bea's colour).
+            // "child": the child's colour throughout. "gold": a warm gold for every child. "both": a gold
+            // bloom behind, the lines lit in the child's colour. "-debugMedallionGlowColour".
+            let colouring = UserDefaults.standard.string(forKey: "debugMedallionGlowColour") ?? "child"
+            let gold = Color(hex: night ? 0xFFD98A : 0xE8B23C)
+            let light = colouring == "gold" ? Color(hex: night ? 0xFFE7B0 : 0xC9942A) : MedallionInk.line(child.colourIndex)
+            let bloom = colouring == "child" ? light : gold
             func band(_ colour: Color) -> GraphicsContext.Shading {
                 let stops: [Gradient.Stop] = [
                     .init(color: colour.opacity(0), location: max(0, (reach - wide) / 220)),
@@ -1944,7 +1950,7 @@ struct MedallionWelcomeMock: View {
             wound.drawLayer { halo in
                 halo.addFilter(.blur(radius: 5))
                 halo.opacity = (night ? 0.9 : 0.75) * strength
-                for path in lines + rims { halo.stroke(path, with: band(light), lineWidth: 3.2) }
+                for path in lines + rims { halo.stroke(path, with: band(bloom), lineWidth: colouring == "child" ? 3.2 : 4.5) }
             }
             wound.drawLayer { lit in
                 lit.opacity = strength
