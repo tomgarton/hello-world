@@ -70,6 +70,32 @@ struct CrayonBookMock2: View {
     /// Counts up each time the menu outside asks for the book to be shut.
     var shut = 0
 
+    /// The inner edge of the pages already turned: all of each page but this strip is off the screen to the
+    /// left. One more edge shows below for each page turned, up to three, as the stack on the right shows.
+    @ViewBuilder private func turnedPages(_ count: Int) -> some View {
+        if count > 0 {
+            ZStack {
+                ForEach((0..<min(count, 3)).reversed(), id: \.self) { layer in
+                    Rectangle().fill(Palette.scrap)
+                        .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.12)).frame(height: 1) }
+                        .overlay(alignment: .top) { Rectangle().fill(.black.opacity(0.08)).frame(height: 1) }
+                        .offset(y: CGFloat(layer) * 2.2)
+                }
+                Image(uiImage: Grain.image).resizable(resizingMode: .tile)
+                    .foregroundStyle(Color(light: 0x5A4320, dark: 0xFFFFFF)).opacity(0.07)
+                // The turned page curves down into the fold, as the page on the right does.
+                LinearGradient(stops: [.init(color: .clear, location: 0.55),
+                                       .init(color: .white.opacity(0.10), location: 0.72),
+                                       .init(color: .black.opacity(0.14), location: 0.90),
+                                       .init(color: .black.opacity(0.34), location: 1)],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+            .shadow(color: .black.opacity(0.18), radius: 7, y: 5)
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        }
+    }
+
     /// One page of the scrapbook: 0 is its cover.
     @ViewBuilder private func scrapPage(_ number: Int, _ pages: [BookPage]) -> some View {
         if number == 0 || pages.isEmpty {
@@ -286,8 +312,13 @@ struct CrayonBookMock2: View {
                     .transition(.opacity)
                 }
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 18)
+            // Where the book is being read, the pages already turned lie to the left of the fold (Tom,
+            // 4 December 2026: "should the flipped over page completely vanish?" then "The strip on the left").
+            .background(alignment: .leading) {
+                if browses { turnedPages(passport ? min(opened ?? 0, firsts.count) : page).frame(width: 80).offset(x: -80) }
+            }
+            .padding(.leading, browses ? 26 : 12)
+            .padding(.trailing, browses ? 16 : 18)
             .padding(.top, 66)
             .padding(.bottom, browses && !passport && !bookPages(firsts).isEmpty ? 64 : 34)
             // Turning the pages, where a parent is reading the book and not a mock-up.
@@ -1240,7 +1271,8 @@ struct PassportBookTrial: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous).fill(MedallionInk.line(child.colourIndex))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.48)))
                         .shadow(color: .black.opacity(0.28), radius: 10, y: 7)
-                        .padding(.leading, 10).padding(.trailing, 7).padding(.top, 63).padding(.bottom, 23)
+                        // Once the cover is open its inside lies to the left, running off the screen.
+                        .padding(.leading, opened || coverTurn > 0.5 ? -40 : 24).padding(.trailing, 5).padding(.top, 63).padding(.bottom, 23)
                 }
                 if form == "scrapbook" || opened || coverTurn > 0 {
                     CrayonBookMock2(child: child, style: form == "scrapbook" ? "crayon5" : "passport", shut: shut,
@@ -1265,7 +1297,7 @@ struct PassportBookTrial: View {
                         StampedPassportCover(child: child, fills: true)
                             .modifier(PageFlip(turn: coverTurn, back: RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.scrap), bend: 0.35))
                     }
-                    .padding(.leading, 12).padding(.trailing, 18).padding(.top, 66).padding(.bottom, 34)
+                    .padding(.leading, 26).padding(.trailing, 16).padding(.top, 66).padding(.bottom, 34)
                     .overlay(alignment: .bottom) {
                         Text("Tap or drag to open").font(.footnote).foregroundStyle(Palette.muted).opacity(coverTurn > 0 ? 0 : 1).padding(.bottom, 6)
                     }
