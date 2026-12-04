@@ -73,3 +73,7 @@ Uploaded with `zsh tools/testflight.sh` from `c2f9e66f` and accepted for process
 ## Second build sent, 4 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `1ef30e25` and accepted for processing. It carries the fixes for the review's three serious problems (a typed medicine name now gets the family's rule; the passport no longer closes the app or leaves its cover stuck), the passport cover with thickness and no jump as it opens, the page framed to its edges, characters with room above their heads, Digby's digging arms, and the time beside its moon in the closed Dynamic Island. It does not carry the rest of the review's top ten, which were fixed after it was sent. Not tried on a phone before this build.
+
+## Third build sent, 4 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `04e15ea0` and accepted for processing. It carries everything since the build from `1ef30e25`: the rest of the first review's top ten, the selected tab in honey when the app is dark, the second review's worst four, the "Last saved" bar as wide as the tab bar, and two fixes for an Undo that lost an entry (Undo after bringing an entry back, and deleting from the Edit sheet). No change to what is stored. Most of these were checked in the simulator only; nothing was tried on a phone before this build.
