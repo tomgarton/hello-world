@@ -30,6 +30,13 @@ struct CrayonBookMock2: View {
     /// How far a page is turned under a finger: 0 to 1 turns this page over to show the next; 0 to -1 brings
     /// the page before back over this one.
     @State private var drag: Double = 0
+    /// How pages turn, for comparing (Tom, 4 December 2026: "Let's compare both"): "flip", the flat sheet
+    /// swinging on its spine; "fold", the paper folded over along a line that follows the finger, the way
+    /// the web's page-flip books do it; "curl", Apple's own page curl. Set with "-debugPageTurn".
+    private let turnStyle = UserDefaults.standard.string(forKey: "debugPageTurn") ?? "flip"
+    /// For the fold: how far the finger has moved up or down, and whether it took hold of the top corner.
+    @State private var lift: Double = 0
+    @State private var fromTop = false
     /// True while a let-go page finishes its turn, so a second finger cannot catch it halfway.
     @State private var settling = false
 
@@ -38,8 +45,9 @@ struct CrayonBookMock2: View {
         let forward = drag > 0
         settling = true
         if turn { Haptics.tap() }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: turnStyle == "fold" ? 0.42 : 0.28)) {
             drag = turn ? (forward ? 1 : -1) : 0
+            lift = 0
         } completion: {
             var plain = Transaction()
             plain.disablesAnimations = true
@@ -60,6 +68,22 @@ struct CrayonBookMock2: View {
     @State private var backTo: Int? = nil
     /// Counts up each time the menu outside asks for the book to be shut.
     var shut = 0
+
+    /// One page of the scrapbook: 0 is its cover.
+    @ViewBuilder private func scrapPage(_ number: Int, _ pages: [BookPage]) -> some View {
+        if number == 0 || pages.isEmpty {
+            cover
+        } else {
+            switch pages[min(number, pages.count) - 1] {
+            case .first(let event):
+                sheet(event, number: number, of: pages.count, startAfter: 0.5)
+            case .birthday(let birthday):
+                stacked(MonthBirthdayPage(child: child, birthday: birthday, number: number, of: pages.count,
+                                          onRemove: { withAnimation(.easeInOut(duration: 0.25)) { page = max(0, page - 1); removed += 1 } })
+                    .background(paper))
+            }
+        }
+    }
 
     /// The buttons turn a page the same way a finger does.
     private func leaf(forward: Bool) {
@@ -188,6 +212,15 @@ struct CrayonBookMock2: View {
                             .offset(x: 4, y: -52)
                         }
                     }
+                } else if browses, !passport, turnStyle == "curl" {
+                    // Apple's page curl. Its pages live in views of their own, so each is handed what it needs.
+                    let pages = bookPages(firsts)
+                    CurlPages(page: $page, count: pages.count + 1) { number in
+                        AnyView(scrapPage(number, pages).padding(12).foregroundStyle(Palette.ink).environmentObject(store)
+                            .environment(\.managedObjectContext, child.managedObjectContext ?? store.context))
+                    }
+                    .padding(-12)
+                    .onChange(of: shut) { if page > 0 { page = 0 } }
                 } else if browses, !passport {
                     // The scrapbook a parent reads: the milestones, and the pages the book added, by date.
                     let pages = bookPages(firsts)
@@ -197,21 +230,15 @@ struct CrayonBookMock2: View {
                     ZStack {
                         ForEach(showing, id: \.self) { number in
                             let turning = number != showing.first
+                            let turn = turning ? (drag > 0 ? drag : 1 + drag) : 0
                             Group {
-                                if number == 0 || pages.isEmpty {
-                                    cover
+                                // The cover is a board and swings; in the fold trial the paper pages fold.
+                                if turnStyle == "fold", number > 0 {
+                                    scrapPage(number, pages).modifier(PageFold(turn: turn, lift: turning ? lift : 0, top: fromTop, back: blankSheet))
                                 } else {
-                                    switch pages[min(number, pages.count) - 1] {
-                                    case .first(let event):
-                                        sheet(event, number: number, of: pages.count, startAfter: 0.5)
-                                    case .birthday(let birthday):
-                                        stacked(MonthBirthdayPage(child: child, birthday: birthday, number: number, of: pages.count,
-                                                                  onRemove: { withAnimation(.easeInOut(duration: 0.25)) { page = max(0, page - 1); removed += 1 } })
-                                            .background(paper))
-                                    }
+                                    scrapPage(number, pages).modifier(PageFlip(turn: turn, back: blankSheet))
                                 }
                             }
-                            .modifier(PageFlip(turn: turning ? (drag > 0 ? drag : 1 + drag) : 0, back: blankSheet))
                             .zIndex(turning ? 1 : 0)
                         }
                     }
@@ -230,6 +257,8 @@ struct CrayonBookMock2: View {
                             guard !settling else { return }
                             let pull = -value.translation.width / 300
                             drag = pull > 0 ? (page < pages.count ? min(1, pull) : 0) : (page > 0 ? max(-1, pull) : 0)
+                            fromTop = value.startLocation.y < 280
+                            lift = value.translation.height
                         }
                         .onEnded { value in
                             guard !settling, drag != 0 else { return }
@@ -640,6 +669,169 @@ private struct PageFlip<Back: View>: ViewModifier, Animatable {
         .rotation3DEffect(.degrees(-178 * turn), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35)
         .shadow(color: .black.opacity(0.25 * sin(turn * .pi)), radius: 14, x: 10, y: 4)
         .opacity(turn > 0.97 ? 0 : 1)
+    }
+}
+
+/// A page folded over as it turns, in flat 2D, the way the web's page-flip books do it (StPageFlip is the
+/// reference; the idea only). The corner under the finger is carried towards the spine; the paper folds
+/// along the line halfway between where the corner was and where it is now. This side of the line the
+/// page stays; beyond it the page is cut away and its back is drawn mirrored across the line.
+private struct PageFold<Back: View>: ViewModifier, Animatable {
+    /// 0 lying flat, 1 turned right over.
+    var turn: Double
+    /// How far the corner is carried up or down, in points.
+    var lift: Double
+    /// True when the top corner is the one held.
+    var top: Bool
+    let back: Back
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(turn, lift) }
+        set { turn = newValue.first; lift = newValue.second }
+    }
+
+    private struct Line {
+        /// A point on the fold, the direction across it towards the corner, and how far the corner has come.
+        var middle: CGPoint, across: CGVector, reach: CGFloat
+        var along: CGVector { CGVector(dx: -across.dy, dy: across.dx) }
+        /// Everything on one side of the fold: `far` is the corner's side, which is cut away.
+        func side(far: Bool) -> Path {
+            let long: CGFloat = 4000, sign: CGFloat = far ? 1 : -1
+            let a = CGPoint(x: middle.x + along.dx * long, y: middle.y + along.dy * long)
+            let b = CGPoint(x: middle.x - along.dx * long, y: middle.y - along.dy * long)
+            var path = Path()
+            path.move(to: a); path.addLine(to: b)
+            path.addLine(to: CGPoint(x: b.x + across.dx * long * sign, y: b.y + across.dy * long * sign))
+            path.addLine(to: CGPoint(x: a.x + across.dx * long * sign, y: a.y + across.dy * long * sign))
+            path.closeSubpath()
+            return path
+        }
+        /// Mirrors a point across the fold.
+        var mirror: CGAffineTransform {
+            let a = across.dx, b = across.dy, k = 2 * (middle.x * a + middle.y * b)
+            return CGAffineTransform(a: 1 - 2 * a * a, b: -2 * a * b, c: -2 * a * b, d: 1 - 2 * b * b, tx: k * a, ty: k * b)
+        }
+        func unit(_ distance: CGFloat, in size: CGSize) -> UnitPoint {
+            UnitPoint(x: (middle.x + across.dx * distance) / size.width, y: (middle.y + across.dy * distance) / size.height)
+        }
+    }
+
+    private func line(in size: CGSize) -> Line? {
+        guard turn > 0.002, size.width > 1 else { return nil }
+        let w = size.width, h = size.height
+        let corner = CGPoint(x: w, y: top ? 0 : h)
+        // The corner rises a little of its own accord in mid-turn, as paper does, plus whatever the finger adds.
+        let own = (top ? 1.0 : -1.0) * 0.16 * h * sin(turn * .pi)
+        var point = CGPoint(x: w - 2 * w * turn, y: corner.y + own + lift * sin(min(1, turn * 3) * .pi / 2) * (turn > 0.7 ? (1 - turn) / 0.3 : 1))
+        // The page is held at the spine: the corner cannot go further from either end of it than it began.
+        for (pin, far) in [(CGPoint(x: 0, y: top ? 0 : h), w), (CGPoint(x: 0, y: top ? h : 0), (w * w + h * h).squareRoot())] {
+            let dx = point.x - pin.x, dy = point.y - pin.y, length = (dx * dx + dy * dy).squareRoot()
+            if length > far { point = CGPoint(x: pin.x + dx / length * far, y: pin.y + dy / length * far) }
+        }
+        let dx = corner.x - point.x, dy = corner.y - point.y, length = (dx * dx + dy * dy).squareRoot()
+        guard length > 0.5 else { return nil }
+        return Line(middle: CGPoint(x: (corner.x + point.x) / 2, y: (corner.y + point.y) / 2),
+                    across: CGVector(dx: dx / length, dy: dy / length), reach: length / 2)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .mask {
+                GeometryReader { area in
+                    if let line = line(in: area.size) { line.side(far: false).fill(.black) } else { Rectangle().fill(.black) }
+                }
+            }
+            .overlay {
+                GeometryReader { area in
+                    if let line = line(in: area.size) {
+                        let strength = min(1, turn * 6) * min(1, (1 - turn) * 6)
+                        ZStack {
+                            // The shadow the lifted paper throws on the page uncovered beside the fold.
+                            LinearGradient(colors: [.black.opacity(0.28 * strength), .clear],
+                                           startPoint: line.unit(0, in: area.size), endPoint: line.unit(34, in: area.size))
+                                .mask { line.side(far: true).fill(.black) }
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            // The back of the page, folded over: darker in the crease, lit where it bows.
+                            back
+                                .overlay {
+                                    LinearGradient(stops: [.init(color: .black.opacity(0.26), location: 0),
+                                                           .init(color: .white.opacity(0.20), location: 0.16),
+                                                           .init(color: .clear, location: 0.45),
+                                                           .init(color: .black.opacity(0.10), location: 1)],
+                                                   startPoint: line.unit(0, in: area.size), endPoint: line.unit(line.reach * 2, in: area.size))
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                                .brightness(-0.03)
+                                .mask { line.side(far: true).fill(.black) }
+                                .transformEffect(line.mirror)
+                                .shadow(color: .black.opacity(0.30 * strength), radius: 12, x: -6, y: 5)
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .opacity(turn > 0.995 ? 0 : 1)
+    }
+}
+
+/// Apple's own page curl (UIPageViewController), for comparing with the fold. Each page is a SwiftUI view
+/// in a holder of its own; the curl, its shadow and its finger-following are Apple's and cannot be tuned.
+private struct CurlPages: UIViewControllerRepresentable {
+    @Binding var page: Int
+    let count: Int
+    let content: (Int) -> AnyView
+
+    final class Leaf: UIHostingController<AnyView> { var number = 0 }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        let book = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal,
+                                        options: [.spineLocation: NSNumber(value: UIPageViewController.SpineLocation.min.rawValue)])
+        book.dataSource = context.coordinator
+        book.delegate = context.coordinator
+        book.isDoubleSided = false
+        book.view.backgroundColor = .clear
+        book.setViewControllers([context.coordinator.leaf(page)], direction: .forward, animated: false)
+        return book
+    }
+
+    func updateUIViewController(_ book: UIPageViewController, context: Context) {
+        context.coordinator.parent = self
+        guard !context.coordinator.turning, let shown = (book.viewControllers?.first as? Leaf)?.number, shown != page else { return }
+        book.setViewControllers([context.coordinator.leaf(page)], direction: page > shown ? .forward : .reverse, animated: true)
+    }
+
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+        var parent: CurlPages
+        var turning = false
+        init(_ parent: CurlPages) { self.parent = parent }
+
+        func leaf(_ number: Int) -> Leaf {
+            let leaf = Leaf(rootView: parent.content(number))
+            leaf.number = number
+            leaf.view.backgroundColor = .clear
+            return leaf
+        }
+
+        func pageViewController(_ book: UIPageViewController, viewControllerBefore shown: UIViewController) -> UIViewController? {
+            guard let number = (shown as? Leaf)?.number, number > 0 else { return nil }
+            return leaf(number - 1)
+        }
+
+        func pageViewController(_ book: UIPageViewController, viewControllerAfter shown: UIViewController) -> UIViewController? {
+            guard let number = (shown as? Leaf)?.number, number < parent.count - 1 else { return nil }
+            return leaf(number + 1)
+        }
+
+        func pageViewController(_ book: UIPageViewController, willTransitionTo pending: [UIViewController]) { turning = true }
+
+        func pageViewController(_ book: UIPageViewController, didFinishAnimating finished: Bool,
+                                previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+            turning = false
+            if let number = (book.viewControllers?.first as? Leaf)?.number, number != parent.page { parent.page = number }
+        }
     }
 }
 
