@@ -44,7 +44,10 @@ struct CrayonBookMock2: View {
             var plain = Transaction()
             plain.disablesAnimations = true
             withTransaction(plain) {
-                if turn { page += forward ? 1 : -1 }
+                if turn {
+                    if passport { let next = (opened ?? 0) + (forward ? 1 : -1); opened = next > 0 ? next : nil }
+                    else { page += forward ? 1 : -1 }
+                }
                 drag = 0
                 settling = false
             }
@@ -57,6 +60,13 @@ struct CrayonBookMock2: View {
         drag = forward ? 0.02 : -0.02
         settle(turn: true)
     }
+
+    /// In the passport, how far the cover is pulled back over the page of stamps, 0 to 1. The cover belongs
+    /// to the view outside, which is told through these two.
+    @State private var coverPull: Double = 0
+    var onCoverPull: ((Double) -> Void)? = nil
+    /// True when the cover was let go far enough over to shut.
+    var onCoverLetGo: ((Bool) -> Void)? = nil
 
     /// Counts pages torn out, so the book is read again without them.
     @State private var removed = 0
@@ -80,8 +90,10 @@ struct CrayonBookMock2: View {
     }
 
     /// `style` is one of the mock-ups' names ("passport", "crayon5" and so on). Nil reads "-debugBookStyle".
-    init(child: Child, style: String? = nil) {
+    init(child: Child, style: String? = nil, onCoverPull: ((Double) -> Void)? = nil, onCoverLetGo: ((Bool) -> Void)? = nil) {
         self.child = child
+        self.onCoverPull = onCoverPull
+        self.onCoverLetGo = onCoverLetGo
         let name = style ?? UserDefaults.standard.string(forKey: "debugBookStyle") ?? ""
         third = ["crayon3", "crayon4", "crayon5", "passport"].contains(name)
         fourth = name == "crayon4"
@@ -110,14 +122,52 @@ struct CrayonBookMock2: View {
             Palette.sand.ignoresSafeArea()
             Group {
                 if passport, !firsts.isEmpty {
+                    // The page of stamps, then a drawn page for each first. A finger turns them as in the
+                    // scrapbook, and pulling the page of stamps to the right brings the cover back over it
+                    // (Tom, 4 December 2026: "Yes, both").
+                    let at = min(opened ?? 0, firsts.count)
+                    let showing: [Int] = drag > 0 ? [at + 1, at] : drag < 0 ? [at, at - 1] : [at]
                     ZStack {
-                        passportSheet(firsts)
-                        if let opened, opened <= firsts.count {
-                            sheet(firsts[opened - 1], number: opened, of: firsts.count, startAfter: 0.7)
-                                .id(opened)
-                                .transition(.asymmetric(insertion: .scale(scale: 0.35).combined(with: .opacity), removal: .opacity))
+                        ForEach(showing, id: \.self) { number in
+                            let turning = number != showing.first
+                            Group {
+                                if number == 0 {
+                                    passportSheet(firsts)
+                                } else {
+                                    sheet(firsts[min(number, firsts.count) - 1], number: number, of: firsts.count, startAfter: 0.7)
+                                }
+                            }
+                            .modifier(PageFlip(turn: turning ? (drag > 0 ? drag : 1 + drag) : 0, back: blankSheet))
+                            .zIndex(turning ? 1 : 0)
+                            .transition(.asymmetric(insertion: number == 0 ? .opacity : .scale(scale: 0.35).combined(with: .opacity), removal: .opacity))
                         }
                     }
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(DragGesture(minimumDistance: 12)
+                        .onChanged { value in
+                            guard !settling else { return }
+                            let pull = -value.translation.width / 300
+                            var cover = 0.0
+                            if pull > 0 {
+                                drag = at < firsts.count ? min(1, pull) : 0
+                            } else if at > 0 {
+                                drag = max(-1, pull)
+                            } else {
+                                drag = 0
+                                cover = min(1, -pull)
+                            }
+                            if cover != coverPull { coverPull = cover; onCoverPull?(cover) }
+                        }
+                        .onEnded { value in
+                            let flung = -value.predictedEndTranslation.width / 300
+                            if coverPull > 0 {
+                                onCoverLetGo?(coverPull > 0.35 || flung < -0.9)
+                                coverPull = 0
+                                return
+                            }
+                            guard !settling, drag != 0 else { return }
+                            settle(turn: abs(drag) > 0.35 || abs(flung) > 0.9)
+                        })
                     .overlay(alignment: .topLeading) {
                         if opened != nil {
                             Button { withAnimation(.easeInOut(duration: 0.3)) { opened = nil } } label: {
@@ -902,9 +952,14 @@ struct PassportBookTrial: View {
         ZStack(alignment: .top) {
             if let child {
                 if form == "scrapbook" || opened || coverTurn > 0 {
-                    CrayonBookMock2(child: child, style: form == "scrapbook" ? "crayon5" : "passport").id("\(child.objectID) \(form)")
+                    CrayonBookMock2(child: child, style: form == "scrapbook" ? "crayon5" : "passport",
+                                    onCoverPull: { coverTurn = 1 - $0 },
+                                    onCoverLetGo: { shut in
+                                        if shut { Haptics.tap(); opened = false }
+                                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { coverTurn = shut ? 0 : 1 }
+                                    }).id("\(child.objectID) \(form)")
                 }
-                if form != "scrapbook", !opened {
+                if form != "scrapbook", !opened || coverTurn < 1 {
                     // The cover lies over the pages and turns on its spine, under a finger or at a tap.
                     VStack(spacing: 14) {
                         StampedPassportCover(child: child)
@@ -922,6 +977,7 @@ struct PassportBookTrial: View {
                                 withAnimation(.easeOut(duration: 0.25)) { coverTurn = 0 }
                             }
                         })
+                    .allowsHitTesting(!opened)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Opens the passport")
                 }
