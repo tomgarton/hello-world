@@ -817,6 +817,8 @@ struct LastSavedRow: View {
         }
     }
 
+    private var matched: Bool { UserDefaults.standard.string(forKey: "debugSavedBar") == "match" }
+
     private func bar(title: String, text: String, dismiss: @escaping () -> Void,
                      @ViewBuilder buttons: () -> some View) -> some View {
         // At the largest text sizes the buttons go underneath, so the words are never squeezed out.
@@ -831,15 +833,23 @@ struct LastSavedRow: View {
                     .lineLimit(big ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // The words keep their own room above and below. On one line the buttons set the bar's height and
+            // this changes little; wrapped to two, the words were 6 points from the bar's edges and looked
+            // pressed against the bottom (Tom, 4 December 2026).
+            .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
             if !big { Spacer(minLength: 0) }
             HStack(spacing: 8) { buttons() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
-        .padding(.vertical, 6)
-        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.leading, matched ? 20 : 14)
+        .padding(.trailing, matched ? 10 : 8)
+        .padding(.vertical, matched ? 8 : 6)
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: matched ? 30 : 18, style: .continuous))
+        // A trial, for Tom to choose: the bar as wide as the tab bar under it, with its rounder corners and
+        // a little more air between the two. "-debugSavedBar match" shows it; the default is the bar as it was.
+        .padding(.horizontal, matched ? 5 : 0)
+        .padding(.bottom, matched ? 4 : 0)
         .shadow(color: .black.opacity(0.25), radius: 14, y: 5)
         .modifier(SwipeAway(perform: dismiss))
         .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
