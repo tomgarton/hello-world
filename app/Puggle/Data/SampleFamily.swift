@@ -149,6 +149,16 @@ private struct SampleData {
         let bea = store.addChild(name: "Bea", birthDate: ago(months: 31, days: 4), colourIndex: 1,
                                  feeding: .neither, pottyTraining: true)
         // Made up, so the rim of Ollie's medallion has everything on it. Bea's is left with the date alone.
+        // Their marks are made from the same things every time, so a cover is the same at each visit. They used
+        // to come from that launch's ids and the moment it began, and changed each time (review, 4 December 2026).
+        for (order, pair) in [(ollie, "00000000-0000-4000-8000-00000000011E"), (bea, "00000000-0000-4000-8000-0000000000BE")].enumerated() {
+            let (child, id) = pair
+            let born = DateComponents(calendar: .init(identifier: .gregorian), timeZone: TimeZone(identifier: "UTC"),
+                                      year: order == 0 ? 2026 : 2024, month: order == 0 ? 6 : 5, day: order == 0 ? 25 : 1).date
+            let mark = Guilloche.Medallion(born: born, id: UUID(uuidString: id), family: UUID(uuidString: "00000000-0000-4000-8000-000000000FA1"),
+                                           order: order, name: child.name ?? "")
+            if let data = try? JSONEncoder().encode(mark) { child.medallionRecipe = String(data: data, encoding: .utf8) }
+        }
         ollie.birthMinutes = NSNumber(value: 7 * 60 + 42)
         ollie.birthPlace = "Melbourne"
         ollie.birthWeight = NSNumber(value: 3420.0)
