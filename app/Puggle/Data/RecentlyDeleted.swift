@@ -123,7 +123,7 @@ extension FamilyStore {
         event.wakings = entry.wakings
         persistence.save()
         if !isSample { RecentlyDeleted.shared.remove(entry) }
-        lastSaved = LastSaved(events: [event], undo: .delete)
+        lastSaved = LastSaved(events: [event], undo: .deleteAgain)
         return event
     }
 }

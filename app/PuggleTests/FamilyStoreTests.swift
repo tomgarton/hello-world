@@ -74,6 +74,20 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual(back.sortedChildren, [ollie])
     }
 
+    func testUndoingARestoreKeepsTheEntryToBringBack() {
+        let nappy = store.logEach(.nappy, for: [ollie], at: ago(minutes: 10), detail: "Wet")[0]
+        let id = nappy.id
+        store.delete(nappy)
+        _ = try! XCTUnwrap(store.restore(try! XCTUnwrap(store.justDeleted)))
+        XCTAssertNil(store.justDeleted)
+        store.undoLastSaved()
+        XCTAssertNil(store.latest(.nappy, for: ollie))
+        // Undone again, it is a delete like any other: the bar offers it back.
+        let gone = try! XCTUnwrap(store.justDeleted)
+        XCTAssertEqual(gone.id, id)
+        XCTAssertEqual(try! XCTUnwrap(store.restore(gone)).detail, "Wet")
+    }
+
     func testRestoreWaitsUntilAnotherSaveClearsTheUndo() {
         let nappy = store.logEach(.nappy, for: [ollie], detail: "Wet")[0]
         store.delete(nappy)

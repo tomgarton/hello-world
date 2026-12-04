@@ -3,7 +3,9 @@ import SwiftUI
 
 /// What the "Last saved" row on Today points at. It stays until the next save, or for half a minute.
 struct LastSaved: Identifiable {
-    enum Undo { case delete, resumeSleep, backToSleep, none }
+    /// `deleteAgain` is the undo of bringing an entry back: it goes the way of any delete, so the entry is kept
+    /// in Recently deleted. `delete` is for an entry just made, which leaves no copy.
+    enum Undo { case delete, deleteAgain, resumeSleep, backToSleep, none }
     var id = UUID()
     let events: [Event]
     let undo: Undo
@@ -381,6 +383,8 @@ final class FamilyStore: ObservableObject {
     private func apply(_ undo: LastSaved.Undo, to live: [Event]) {
         switch undo {
         case .delete: live.forEach(context.delete)
+        // An entry brought back and then undone was once deleted for good, with no copy kept (review, 4 December 2026).
+        case .deleteAgain: live.forEach(delete)
         case .resumeSleep: live.forEach { $0.endedAt = nil }
         case .backToSleep:
             // Take the last waking out again and end the sleep where it was.
