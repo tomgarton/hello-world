@@ -187,13 +187,17 @@ private struct CompactTrailing: View {
     }
 
     /// A self-updating text asks for all the width there is, which would stretch the island across the status
-    /// bar. So it gets a fixed, small width, with its digits at the outer end.
+    /// bar. So it gets a fixed, small width. Its digits start beside the glyph, at the camera's end, so a short
+    /// time ("57m") leaves no gap between the moon and the number (Tom, 4 December 2026); what is spare lies
+    /// at the outer end, where it is the island's own black. Apple asks for the content to sit snug against
+    /// the camera. With the digits at the outer end, as it was: "-debugIslandDigits outer" in the widget's defaults.
     private var figure: some View {
-        HStack(spacing: 3) {
+        let outer = UserDefaults.standard.string(forKey: "debugIslandDigits") == "outer"
+        return HStack(spacing: 3) {
             if state.mode != "glance" { TimerGlyph(mode: state.mode, size: 12) }
             Figure(state: state, narrow: true)
-                .multilineTextAlignment(.trailing)
-                .frame(width: state.mode == "feed" ? 26 : 40, alignment: .trailing)
+                .multilineTextAlignment(outer ? .trailing : .leading)
+                .frame(width: state.mode == "feed" ? 26 : 40, alignment: outer ? .trailing : .leading)
         }
         .font(.caption2.weight(.semibold))
         .foregroundStyle(Tone.moon)
