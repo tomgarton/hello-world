@@ -63,6 +63,10 @@ struct LogSheet: View {
     @State private var tooSoon: String?
     @State private var twice: String?
     @State private var confirmedTwice = false
+    /// A sleep whose times look wrong: "Woke up" before "Fell asleep", or on top of another sleep.
+    @State private var backwards = false
+    @State private var overlap: String?
+    @State private var confirmedOverlap = false
     /// Solids: how it went. Nappy: the colour. Both optional.
     @State private var extra = ""
     @State private var confirmedTooSoon = false
@@ -204,6 +208,20 @@ struct LogSheet: View {
                 Button("Don't save", role: .cancel) {}
             } message: {
                 Text(tooSoon ?? "")
+            }
+            .alert("Woke up before falling asleep?", isPresented: $backwards) {
+                Button("Change the times", role: .cancel) {}
+            } message: {
+                Text("Woke up is set earlier than Fell asleep. Change one of them to save.")
+            }
+            .alert("Two sleeps at once?", isPresented: Binding(get: { overlap != nil }, set: { if !$0 { overlap = nil } })) {
+                Button("Save anyway") {
+                    confirmedOverlap = true
+                    save()
+                }
+                Button("Don't save", role: .cancel) {}
+            } message: {
+                Text(overlap ?? "")
             }
             .alert("Logged twice?", isPresented: Binding(get: { twice != nil }, set: { if !$0 { twice = nil } })) {
                 Button("Save anyway") {
@@ -455,6 +473,22 @@ struct LogSheet: View {
 
     /// A second bottle for the same child within five minutes is probably the
     /// same feed logged twice (two parents, or a double tap).
+    /// Another sleep of the same child that shares some of this one's time.
+    private func overlapWarning(for who: [Child]) -> String? {
+        let end = stillAsleep ? Date.now : endTime
+        for child in who {
+            let other = (child.events ?? []).first { event in
+                guard event.kind == .sleep, event.isLive, event != editing, let start = event.startedAt else { return false }
+                return start < end && (event.endedAt ?? .now) > time
+            }
+            guard let other, let start = other.startedAt else { continue }
+            let from = start.formatted(date: .omitted, time: .shortened)
+            let to = other.endedAt.map { "from \(from) to \($0.formatted(date: .omitted, time: .shortened))" } ?? "that began at \(from)"
+            return "\(child.displayName) already has a sleep \(to). Save this one as well?"
+        }
+        return nil
+    }
+
     private func loggedTwiceWarning(for who: [Child]) -> String? {
         for child in who {
             guard let last = store.latest(.bottle, for: child), let at = last.startedAt,
@@ -1220,6 +1254,21 @@ struct LogSheet: View {
             twice = warning
             Haptics.warning()
             return
+        }
+
+        // A sleep that ends before it starts used to save with its times swapped, as a 24 hour sleep, and one
+        // laid over another saved without a word (review, 4 December 2026).
+        if kind == .sleep {
+            if !stillAsleep, endTime < time {
+                backwards = true
+                Haptics.warning()
+                return
+            }
+            if !confirmedOverlap, let warning = overlapWarning(for: who) {
+                overlap = warning
+                Haptics.warning()
+                return
+            }
         }
 
         if kind == .medicine {

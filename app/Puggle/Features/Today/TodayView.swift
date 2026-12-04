@@ -326,7 +326,7 @@ struct TodayView: View {
             case "nappy": log(.nappy, for: child)
             case "potty": log(.potty, for: child)
             case "asleep":
-                if let sleep = store.activeSleep(for: child) { editing = EditTarget(event: sleep, endingSleep: true) } else { pastSleepFor = child }
+                if let sleep = store.activeSleep(for: child) { editing = EditTarget(event: sleep, endingSleep: !store.canChange(sleep)) } else { pastSleepFor = child }
             default: pastSleepFor = child
             }
         }

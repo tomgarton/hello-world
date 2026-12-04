@@ -345,7 +345,9 @@ struct ChildCard: View {
         case .nappy: onLog(.nappy)
         case .potty: onLog(.potty)
         case .awake: onPastSleep()
-        case .asleep: if let sleep { onEdit(EditTarget(event: sleep, endingSleep: true)) }
+        // Opens with "Still asleep" on, as History does: it used to open set to wake now, so saving without a
+        // change ended the sleep (review, 4 December 2026). A helper who did not start it may only set the wake time.
+        case .asleep: if let sleep { onEdit(EditTarget(event: sleep, endingSleep: !store.canChange(sleep))) }
         }
     }
 
