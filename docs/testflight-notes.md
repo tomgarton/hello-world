@@ -2,6 +2,24 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Build of 4 December 2026 (draft, not yet sent)
+
+What's new: a Milestones tab, and a mark made for each child.
+
+Please try:
+
+- Adding a child. Their own mark is drawn, with a sound, then pressed into the cover of their book.
+- The Milestones tab. The book starts closed: tap or drag the cover to open it.
+- Dragging a page to turn it, forwards and back. Drag the first page to the right to close the cover.
+- The menu under the child's name: switch between Passport and Scrapbook, or close the book.
+- Adding a milestone, then finding its stamp in the book.
+
+Good to know:
+
+- The book is a trial. How it looks may change.
+- The scrapbook adds a page by itself on each month birthday. You can remove it.
+- The mark's sound is off in night mode.
+
 ## First build for testers outside the family (draft, 23 November 2026)
 
 Three pieces for App Store Connect. The first two go under TestFlight, Test Information. The third is the
