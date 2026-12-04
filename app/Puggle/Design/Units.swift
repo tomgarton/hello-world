@@ -52,7 +52,11 @@ enum Units {
     /// Reads a typed weight. Kilograms as "3.42" or "3,42"; pounds and ounces as two numbers. Nil if empty or not a weight.
     static func grams(kilograms text: String) -> Double? {
         let cleaned = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(cleaned), value > 0, value < 20 else { return nil }
+        guard let value = Double(cleaned), value > 0 else { return nil }
+        // "3420" is grams, typed by someone reading it off the hospital card. It used to be thrown away
+        // without a word (review, 4 December 2026).
+        if value >= 500, value < 20_000 { return value }
+        guard value < 20 else { return nil }
         return value * 1000
     }
     static func grams(pounds: String, ounces: String) -> Double? {

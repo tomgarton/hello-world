@@ -75,6 +75,9 @@ extension FamilyStore {
 
         // Milestones.
         for event in milestones(for: child) {
+            // A first the book already gave a sticker for ("First food") is not given a second one.
+            let title = (event.detail ?? "Milestone").lowercased()
+            if earned.contains(where: { $0.title.lowercased() == title }) { continue }
             add(event.objectID.uriRepresentation().absoluteString, event.detail ?? "Milestone",
                 StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"), "", on: event.startedAt)
         }

@@ -65,6 +65,8 @@ struct LogSheet: View {
     @State private var confirmedTwice = false
     /// A sleep whose times look wrong: "Woke up" before "Fell asleep", or on top of another sleep.
     @State private var backwards = false
+    /// The times a new entry opened with, to tell whether one has been moved.
+    @State private var openedWith: (time: Date, end: Date)?
     /// A first dated before the child's birthday.
     @State private var beforeBirth: String?
     @State private var confirmedBeforeBirth = false
@@ -250,6 +252,8 @@ struct LogSheet: View {
         // The title bar, and the Save button pinned below when there is one.
         .fittedSheet(chrome: 64 + (needsSaveButton ? 70 : 0))
         .onAppear(perform: load)
+        // Once something is entered, a tap above the sheet or a pull down no longer throws it away; Cancel does.
+        .interactiveDismissDisabled(begun)
         .onChange(of: selected) { _, _ in rememberLastBottle() }
     }
 
@@ -310,7 +314,15 @@ struct LogSheet: View {
             care = careKey ?? CareItem.bath.key
             chooseDefaultChild()
             rememberLastBottle()
+            openedWith = (time, endTime)
         }
+    }
+
+    /// A new entry with something typed or a time moved (review, 4 December 2026: a stray tap closed a half-filled sheet).
+    private var begun: Bool {
+        guard !isEditing, let openedWith else { return false }
+        let typed = [note, food, medicine, doseText, vaccine, milestone].contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        return typed || abs(time.timeIntervalSince(openedWith.time)) > 30 || abs(endTime.timeIntervalSince(openedWith.end)) > 30
     }
 
     /// Open on the child last logged for this activity. For children born on the

@@ -39,9 +39,9 @@ struct YourAvatar: View {
 
     var body: some View {
         Group {
-            if let image = photo.image {
+            if let image = photo.image, !MedicineRules.inSample {
                 Image(uiImage: image).resizable().scaledToFill()
-            } else if let first = yourName.trimmingCharacters(in: .whitespaces).first {
+            } else if let first = SampleFamily.name(yourName).trimmingCharacters(in: .whitespaces).first {
                 Text(String(first).uppercased())
                     .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
                     .foregroundStyle(Palette.ink)

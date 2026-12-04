@@ -41,7 +41,7 @@ struct FamilyView: View {
                         HStack(spacing: 14) {
                             YourAvatar(size: 56)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(yourName.trimmingCharacters(in: .whitespaces).isEmpty ? "Add your name" : yourName)
+                                Text(SampleFamily.name(yourName).trimmingCharacters(in: .whitespaces).isEmpty ? "Add your name" : SampleFamily.name(yourName))
                                     .font(.title3.weight(.semibold))
                                     .foregroundStyle(Palette.ink)
                                     // Two lines at the largest text sizes, where one cut it to "Add y…".

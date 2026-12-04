@@ -228,7 +228,12 @@ struct EventRow: View {
             Group {
                 if event.kind == .sleep, let end = event.endedAt {
                     VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 1) {
-                        Text(at, style: .time)
+                        // A night is listed on the morning it ended, so a start on another day says which.
+                        if Calendar.current.isDate(at, inSameDayAs: end) {
+                            Text(at, style: .time)
+                        } else {
+                            Text(at.formatted(.dateTime.weekday(.abbreviated)) + " ") + Text(at, style: .time)
+                        }
                         Text("to ") + Text(end, style: .time)
                     }
                     .accessibilityElement(children: .combine)

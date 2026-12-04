@@ -6,6 +6,10 @@ import SwiftUI
 /// gone when the app closes or the parent leaves it. Nothing here syncs.
 @MainActor
 final class SampleFamily: ObservableObject {
+    /// Who you are while the sample family is on screen. Your own name and photo belong to your own family and
+    /// used to show here: "Evening, Sam" over a family whose list said "Alex · You" (review, 4 December 2026).
+    static let you = "Alex"
+    static func name(_ yours: String) -> String { MedicineRules.inSample ? you : yours }
     @Published private(set) var store: FamilyStore?
     /// True for the moment it takes to make the sample entries.
     @Published private(set) var loading = false
@@ -29,7 +33,8 @@ final class SampleFamily: ObservableObject {
             SampleData(store: sample).fill()
             sample.persistence.holdingSaves = false
             sample.persistence.save()
-            sample.authorOverride = nil
+            // In the sample you are Alex: what you log there says "by Alex", as the rows beside it do.
+            sample.authorOverride = SampleFamily.you
             #if DEBUG
             // For checking the app with a long history, as after an import: "-debugBig 150" adds that many
             // days of feeds, sleeps and changes for each child, about 18 a day each.

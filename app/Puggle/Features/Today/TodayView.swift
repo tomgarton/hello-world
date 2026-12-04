@@ -474,7 +474,7 @@ struct TodayView: View {
     /// The greeting as the heading, and one line under it: see `TodayHeading` for what it chooses from.
     private var headerWords: (title: String, line: String) {
         let hour = Room.hourNow
-        let hello = TodayHeading.greeting(hour: hour, name: yourName)
+        let hello = TodayHeading.greeting(hour: hour, name: SampleFamily.name(yourName))
         guard !children.isEmpty else { return (hello, "") }
         let now = Date.now
         var facts = TodayHeading.Facts()
