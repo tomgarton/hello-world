@@ -123,6 +123,10 @@ enum PuggleModel {
             attribute("feedingRaw", .stringAttributeType),
             attribute("pottyTraining", .booleanAttributeType, optional: false, defaultValue: false),
             attribute("archived", .booleanAttributeType, optional: false, defaultValue: false),
+            attribute("birthMinutes", .integer16AttributeType),
+            attribute("birthPlace", .stringAttributeType),
+            attribute("birthWeight", .doubleAttributeType),
+            attribute("medallionRecipe", .stringAttributeType),
             childFamily, childEvents,
         ]
         event.properties = [
@@ -151,4 +155,9 @@ enum PuggleModel {
         model.entities = [family, child, event, person, guide]
         return model
     }
+}
+
+extension String {
+    /// With a capital first letter, for a fact that follows an interpunct: "Nappy · Wet".
+    var firstUpper: String { prefix(1).uppercased() + dropFirst() }
 }
