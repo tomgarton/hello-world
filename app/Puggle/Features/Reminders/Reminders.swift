@@ -52,7 +52,14 @@ final class ReminderStore: ObservableObject {
     private static let key = "reminders"
     private static let prefix = "puggle.reminder."
 
-    @Published private(set) var reminders: [Reminder] = []
+    /// The reminders for the family on screen.
+    var reminders: [Reminder] { tried ?? own }
+    /// This person's own, the only ones kept and the only ones that send anything.
+    @Published private var own: [Reminder] = []
+    /// Ones tried out on the sample family: never kept, never sent, and gone on leaving. Before, the sample showed
+    /// the real ones, and deleting one there deleted it for good (Tom, 5 December 2026: a separate list).
+    /// Nil when the sample is off.
+    @Published private var tried: [Reminder]?
     /// False when the person has said no to notifications for this app.
     @Published private(set) var allowed = true
 
@@ -61,26 +68,31 @@ final class ReminderStore: ObservableObject {
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.key),
            let saved = try? JSONDecoder().decode([Reminder].self, from: data) {
-            reminders = saved
+            own = saved
         }
     }
 
+    /// Called as the sample family comes on screen and as it goes.
+    func showSample(_ on: Bool) { tried = on ? [] : nil }
+
     func save(_ reminder: Reminder) {
-        if let index = reminders.firstIndex(where: { $0.id == reminder.id }) {
-            reminders[index] = reminder
+        var list = reminders
+        if let index = list.firstIndex(where: { $0.id == reminder.id }) {
+            list[index] = reminder
         } else {
-            reminders.append(reminder)
+            list.append(reminder)
         }
-        persist()
+        keep(list)
     }
 
     func delete(_ reminder: Reminder) {
-        reminders.removeAll { $0.id == reminder.id }
-        persist()
+        keep(reminders.filter { $0.id != reminder.id })
     }
 
-    private func persist() {
-        if let data = try? JSONEncoder().encode(reminders) {
+    private func keep(_ list: [Reminder]) {
+        guard tried == nil else { tried = list; return }
+        own = list
+        if let data = try? JSONEncoder().encode(own) {
             UserDefaults.standard.set(data, forKey: Self.key)
         }
         reschedule(with: FamilyStore.live)
@@ -88,6 +100,8 @@ final class ReminderStore: ObservableObject {
 
     /// Asked only when a reminder is first switched on, with the reason shown on screen first.
     func askPermission() async -> Bool {
+        // Nothing is sent for the sample family, so there is nothing to ask.
+        guard tried == nil else { return true }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
@@ -122,7 +136,7 @@ final class ReminderStore: ObservableObject {
         let ours = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.prefix) }
         center.removePendingNotificationRequests(withIdentifiers: ours)
         let tins = Self.rowNoticesOn ? store.guides(.formula).filter { $0.table != nil } : []
-        guard reminders.contains(where: \.isOn) || !tins.isEmpty else { return }
+        guard own.contains(where: \.isOn) || !tins.isEmpty else { return }
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
 
@@ -132,7 +146,7 @@ final class ReminderStore: ObservableObject {
         let children = (try? store.context.fetch(request)) ?? []
         scheduleRowNotices(tins, children: children, store: store)
 
-        for reminder in reminders where reminder.isOn {
+        for reminder in own where reminder.isOn {
             guard let child = children.first(where: { $0.id?.uuidString == reminder.childID }) else { continue }
             let name = child.displayName
             switch reminder.kind {
@@ -304,7 +318,7 @@ struct RemindersView: View {
                     offsets.map { reminders.reminders[$0] }.forEach(reminders.delete)
                 }
             } footer: {
-                Text("Reminders show on this iPhone only.")
+                Text(store.isSample ? "Reminders for the sample family don't send anything." : "Reminders show on this iPhone only.")
             }
             .listRowBackground(Palette.paper)
 

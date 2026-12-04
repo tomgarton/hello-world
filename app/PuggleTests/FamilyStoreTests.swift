@@ -742,4 +742,22 @@ final class FamilyStoreTests: XCTestCase {
         ollie.birthDate = nil
         XCTAssertTrue(ollie.oldEnoughToPlay)
     }
+
+    /// Reminders tried on the sample family never touch the real ones.
+    func testSampleRemindersAreKeptApart() {
+        let before = UserDefaults.standard.data(forKey: "reminders")
+        defer { UserDefaults.standard.set(before, forKey: "reminders") }
+        let mine = Reminder(kind: .feed, childID: "real")
+        UserDefaults.standard.set(try? JSONEncoder().encode([mine]), forKey: "reminders")
+        let kept = UserDefaults.standard.data(forKey: "reminders")
+        let reminders = ReminderStore()
+        reminders.showSample(true)
+        XCTAssertTrue(reminders.reminders.isEmpty)
+        reminders.save(Reminder(kind: .potty, childID: "sample"))
+        XCTAssertEqual(reminders.reminders.map(\.childID), ["sample"])
+        reminders.delete(mine)
+        XCTAssertEqual(UserDefaults.standard.data(forKey: "reminders"), kept)
+        reminders.showSample(false)
+        XCTAssertEqual(reminders.reminders.map(\.id), [mine.id])
+    }
 }

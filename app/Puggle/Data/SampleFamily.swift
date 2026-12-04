@@ -87,6 +87,7 @@ final class SampleFamily: ObservableObject {
             }
             sample.refreshRole()
             MedicineRules.inSample = true
+            ReminderStore.shared.showSample(true)
             store = sample
             loading = false
         }
@@ -95,6 +96,7 @@ final class SampleFamily: ObservableObject {
     func leave() {
         store = nil
         MedicineRules.inSample = false
+        ReminderStore.shared.showSample(false)
     }
 }
 
