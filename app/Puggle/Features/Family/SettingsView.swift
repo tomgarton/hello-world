@@ -49,6 +49,7 @@ enum Setting {
 /// and data, and help. Every section has a heading. A line of help sits inside the row it explains, so it
 /// is never read as being about the whole group. Appearance, units, weather and reminders have their own screens.
 struct SettingsView: View {
+    @Environment(\.dynamicTypeSize) private var rowTextSize
     @EnvironmentObject private var sample: SampleFamily
     @AppStorage(Setting.justLog) private var justLog = false
     @AppStorage(Setting.todayLayout) private var todayLayout = TodayLayout.children.rawValue
@@ -101,9 +102,19 @@ struct SettingsView: View {
         .padding(.vertical, 3)
     }
 
+    /// A setting with a menu beside it. At the largest text sizes the menu goes underneath, where its value
+    /// has the whole width: beside the words it was cut to "C…first".
+    @ViewBuilder private func menuRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if rowTextSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) { content() }
+        } else {
+            HStack { content() }
+        }
+    }
+
     private var todaySection: some View {
         Section {
-            HStack {
+            menuRow {
                 named("Layout", todayLayout == TodayLayout.tiles.rawValue ? "One set of tiles for the family, under the children."
                                                                           : "Each child has their own facts and actions.")
                 Spacer(minLength: 8)
@@ -113,7 +124,7 @@ struct SettingsView: View {
                 .labelsHidden()
                 .tint(Palette.muted)
             }
-            HStack {
+            menuRow {
                 named("Show", justLog ? "Only the buttons for logging. Everything is still saved."
                                       : "Timers, the day's totals and Insights.")
                 Spacer(minLength: 8)
@@ -302,6 +313,8 @@ struct SampleStrip: ViewModifier {
     @EnvironmentObject private var sample: SampleFamily
     /// On Today the pill sits to the left, clear of the faces in the picture.
     var overScene = false
+    /// On Milestones the foot of the screen belongs to the book and its page arrows, so the pill stays up.
+    var staysHigh = false
 
     func body(content: Content) -> some View {
         switch sample.isOn ? Self.style : "off" {
@@ -317,7 +330,11 @@ struct SampleStrip: ViewModifier {
                     .padding(.bottom, 58)
             }
         case "pill":
-            content.overlay(alignment: overScene ? .topLeading : .top) {
+            // Away from Today the top of the screen belongs to the page: its title, Back, "All firsts", the
+            // child picker. There the pill sits low, just above the tab bar, where it covers nothing that can
+            // be tapped. "-debugPillPlace top" puts it back at the top.
+            let low = !overScene && !staysHigh && UserDefaults.standard.string(forKey: "debugPillPlace") != "top"
+            content.overlay(alignment: overScene ? .topLeading : (low ? .bottom : .top)) {
                 // The label, then a small button of its own to leave: only the button leaves, so a stray tap on
                 // the words does nothing. "-debugPillLeave x" draws it as a cross, "underline" as it first was.
                 let leave = UserDefaults.standard.string(forKey: "debugPillLeave") ?? "button"
@@ -356,6 +373,7 @@ struct SampleStrip: ViewModifier {
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
                 .frame(minHeight: 44)
                 .padding(.horizontal, 16)
+                .padding(.bottom, low ? 54 : 0)
                 // Like a bar title, it stops growing early, so it never covers the page's own heading.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityElement(children: .contain)

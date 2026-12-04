@@ -158,6 +158,15 @@ struct LogSheet: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if needsSaveButton {
+                    VStack(spacing: 6) {
+                    // A dimmed Save says what it is waiting for, right where the thumb is.
+                    if let whyNot {
+                        Text(whyNot)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Palette.muted)
+                            .frame(maxWidth: .infinity)
+                            .multilineTextAlignment(.center)
+                    }
                     HStack(spacing: 8) {
                         // Solid on purpose: as glass, the main action let the form show through
                         // and all but vanished when disabled.
@@ -177,6 +186,7 @@ struct LogSheet: View {
                             .accessibilityLabel("Hide keyboard")
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
                         }
+                    }
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
@@ -353,6 +363,22 @@ struct LogSheet: View {
     /// then save, for the usual check of a dry nappy and then a wee on the potty (Tom, 19 November 2026).
     private var pottyAndNappy: Bool {
         kind == .potty && !isEditing && !chosenChildren.isEmpty && chosenChildren.allSatisfy { $0.uses(.nappy) }
+    }
+
+    /// What Save is waiting for, or nil when it can be pressed.
+    private var whyNot: String? {
+        guard !canSave else { return nil }
+        if chosenChildren.isEmpty { return "Choose who this is for to save." }
+        if pottyAndNappy { return "Choose what happened to save." }
+        switch kind {
+        case .medicine: return "Add the medicine's name to save."
+        case .temperature: return "Add a temperature to save."
+        case .vaccination: return "Add the vaccine's name to save."
+        case .weight: return "Add a weight to save."
+        case .milestone: return "Add what happened to save."
+        case .care: return "Choose what was done to save."
+        default: return nil
+        }
     }
 
     private var canSave: Bool {

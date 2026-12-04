@@ -429,16 +429,27 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 24)
             .padding(.top, 20)
-            Form { ChildForm(draft: $draft) }
+            Form { ChildForm(draft: $draft, showsMissing: false) }
                 .scrollContentBackground(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .background(Palette.sand)
         }
         .safeAreaInset(edge: .bottom) {
-            Button(draft.trimmedName.isEmpty ? "Add" : "Add \(draft.trimmedName)") { addChild() }
-                .buttonStyle(PillButtonStyle())
-                .disabled(!draft.isComplete)
-                .opacity(draft.isComplete ? 1 : 0.5)
+            VStack(spacing: 6) {
+                // What is still needed sits with the button, so it stays in view with the keyboard or the
+                // date wheel open.
+                if let missing = draft.missing {
+                    Text(missing)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.muted)
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+                }
+                Button(draft.trimmedName.isEmpty ? "Add" : "Add \(draft.trimmedName)") { addChild() }
+                    .buttonStyle(PillButtonStyle())
+                    .disabled(!draft.isComplete)
+                    .opacity(draft.isComplete ? 1 : 0.5)
+            }
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
                 .padding(.bottom, 12)

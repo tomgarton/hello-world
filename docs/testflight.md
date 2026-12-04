@@ -69,3 +69,7 @@ Puggle Check's Development build was installed on Tom's iPhone and run; it repor
 ## Build sent, 4 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `c2f9e66f` and accepted for processing. It carries everything since the build from `93454e9d` (3 December): Milestones as a fifth tab with the passport and the scrapbook, the child's mark with its shine and sound pressed into the leather cover, the cover and pages turned by dragging, pages that fold as they turn, the passport's sewn middle, and turned pages lying in a strip on the left. The schema was deployed first (see above). Nothing from this stretch has been tried on a phone before this build.
+
+## Second build sent, 4 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `1ef30e25` and accepted for processing. It carries the fixes for the review's three serious problems (a typed medicine name now gets the family's rule; the passport no longer closes the app or leaves its cover stuck), the passport cover with thickness and no jump as it opens, the page framed to its edges, characters with room above their heads, Digby's digging arms, and the time beside its moon in the closed Dynamic Island. It does not carry the rest of the review's top ten, which were fixed after it was sent. Not tried on a phone before this build.

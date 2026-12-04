@@ -24,14 +24,29 @@ struct HistoryView: View {
     @AppStorage("historyChild") private var childFilter = ""
     @State private var looking: EditTarget?
 
-    private var isFiltered: Bool { !kindFilter.isEmpty || !childFilter.isEmpty }
+    /// The child filter only counts while that child is in the family on screen: a filter set in one family
+    /// used to empty History in the sample family, with nothing to say why.
+    private var filterChild: Child? { childFilter.isEmpty ? nil : children.first { $0.id?.uuidString == childFilter } }
+    private var isFiltered: Bool { !kindFilter.isEmpty || filterChild != nil }
+
+    /// The filter in words, for the row at the top of the list.
+    private var filterWords: String {
+        let what = EventKind(rawValue: kindFilter)?.title.lowercased()
+        let who = filterChild?.displayName
+        switch (what, who) {
+        case let (what?, who?): return "Only \(what) for \(who)"
+        case let (what?, nil): return "Only \(what)"
+        case let (nil, who?): return "Only \(who)"
+        default: return ""
+        }
+    }
 
     private var filtered: [Event] {
         events.filter { event in
             // A visit booked ahead is on Today's care card until it is done; History is what has happened.
             guard !event.isBooked else { return false }
             let kindOK = kindFilter.isEmpty || event.kindRaw == kindFilter
-            let childOK = childFilter.isEmpty
+            let childOK = filterChild == nil
                 || (event.children ?? []).contains { $0.id?.uuidString == childFilter }
             return kindOK && childOK
         }
@@ -81,6 +96,26 @@ struct HistoryView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 }
+                // A filter that is on says so in the list itself, with the way out beside it: the filled icon in
+                // the corner was easy to miss, and the filter stays on across launches.
+                if isFiltered && !days.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "line.3.horizontal.decrease").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+                        Text(filterWords).font(.subheadline.weight(.semibold))
+                        Spacer(minLength: 8)
+                        Button("Show everything") { kindFilter = ""; childFilter = "" }
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 32)
+                            .background(Palette.field, in: Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .listRowBackground(Palette.paper)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 8))
+                }
                 ForEach(days) { group in
                     Section(header: SquiggleLabel(group.day.formatted(.dateTime.weekday(.wide).day().month(.wide))).textCase(nil)) {
                         ForEach(group.events) { event in
@@ -109,7 +144,7 @@ struct HistoryView: View {
                     .animation(.spring(duration: 0.4, bounce: 0), value: store.justDeleted?.deletedAt)
             }
             .sheet(item: $looking) { EntryDetailView(event: $0.event) }
-            .task(id: "\(allEvents.count)|\(kindFilter)|\(childFilter)|\(changes)") {
+            .task(id: "\(allEvents.count)|\(kindFilter)|\(filterChild?.id?.uuidString ?? "")|\(changes)") {
                 days = makeDays()
                 sorted = true
             }

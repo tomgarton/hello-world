@@ -173,7 +173,7 @@ struct RootView: View {
 
     var body: some View {
         content
-            .modifier(SampleStrip(overScene: tab == 0))
+            .modifier(SampleStrip(overScene: tab == 0, staysHigh: tab == 4))
             // A mock-up of one book per child: "-debugBook Bea".
             .modifier(ChildBookMockHook())
             .environment(\.splashing, splashing)

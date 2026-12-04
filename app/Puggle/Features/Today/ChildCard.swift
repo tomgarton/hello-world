@@ -389,6 +389,10 @@ struct ChildCard: View {
         .accessibilityLabel(open ? "Close \(child.displayName)'s other actions" : "More to log for \(child.displayName)")
     }
 
+    /// The last sleep started from a card, and when, so a tap that follows the cards changing places can be told apart.
+    private static var lastSleepStart: (child: NSManagedObjectID, at: Date)?
+    private static let strayTapWindow: TimeInterval = 1.2
+
     private func sleepButton(now: Date, sleep: Event?) -> some View {
         let name = child.displayName
         let asleep = sleep != nil
@@ -397,16 +401,25 @@ struct ChildCard: View {
         let title = !asleep ? "Start sleep" : (justStarted ? "Cancel" : "Woke up")
         let spoken = !asleep ? "Start \(name)'s sleep" : (justStarted ? "Cancel \(name)'s sleep" : "\(name) woke up")
         return Button {
-            if let start = store.activeSleep(for: child)?.startedAt {
-                if Date.now.timeIntervalSince(start) < 60 {
+            // The button does what it said when it was pressed: "Cancel" takes the sleep back even if the
+            // minute ran out between the last redraw and the tap.
+            if store.activeSleep(for: child) != nil {
+                if justStarted {
                     store.cancelSleep(for: child)
                 } else {
                     store.endSleep(for: child)
                 }
-            } else if let last = store.recentNightSleep(for: child) {
+                return
+            }
+            // Starting a sleep moves that child's card to the top, which puts another child's "Start sleep"
+            // where the thumb just was. A second tap that lands there straight away is not meant for them.
+            if let last = Self.lastSleepStart, last.child != child.objectID,
+               Date.now.timeIntervalSince(last.at) < Self.strayTapWindow { return }
+            if let last = store.recentNightSleep(for: child) {
                 backToSleep = last
             } else {
                 store.startSleep(for: child)
+                Self.lastSleepStart = (child.objectID, .now)
             }
         } label: {
             HStack(spacing: 6) {

@@ -207,7 +207,9 @@ struct ChildInsights: View {
                         withAnimation(.easeInOut(duration: 0.2)) { period = one; picked = nil }
                     } label: {
                         // Shrinks to stay on one line at the largest text sizes, where "Patterns" broke in two.
+                        // The three stop growing together, so one is never smaller than the others.
                         Text(one.title).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 4)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -226,6 +228,20 @@ struct ChildInsights: View {
     @State private var model = InsightModel()
     @EnvironmentObject private var store: FamilyStore
 
+    /// What to say while a child's entries are too new to count: the day they began is a part day and is left
+    /// out, and today is not over, so the first numbers come on the third day. Nil once there is a whole day.
+    private func firstDaysWords(_ name: String) -> String? {
+        let everyday: Set<EventKind> = [.sleep, .bottle, .breastfeed, .solids, .nappy, .potty]
+        guard let began = events.filter({ everyday.contains($0.kind) }).compactMap(\.startedAt).min() else { return nil }
+        let calendar = Calendar.current
+        let age = calendar.dateComponents([.day], from: calendar.startOfDay(for: began), to: calendar.startOfDay(for: .now)).day ?? 0
+        switch age {
+        case 0: return "Insights count whole days. \(name)'s first whole day is tomorrow, so the numbers start the day after. Until then, today is on the Today tab."
+        case 1: return "Insights count whole days. \(name)'s first whole day is today, so the numbers start tomorrow. Until then, today is on the Today tab."
+        default: return nil
+        }
+    }
+
     private var periodBody: some View {
         let days = days
         let metrics = InsightMetric.allCases.filter { metric in model.days.contains { $0.value(metric) > 0 } }
@@ -235,7 +251,9 @@ struct ChildInsights: View {
             periodPicker
 
             if metrics.isEmpty {
-                Text("Nothing logged for \(name) in \(period.words).")
+                // Insights count whole days, so the day a child's entries begin has nothing to show yet.
+                // Saying "nothing logged" then would be untrue.
+                Text(firstDaysWords(name) ?? "Nothing logged for \(name) in \(period.words).")
                     .foregroundStyle(Palette.muted)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -389,6 +407,8 @@ struct ChildInsights: View {
                 }
             }
             .padding(.trailing, 36)
+            // The chart keeps its size, so its own labels stop growing where seven of them still fit.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityHidden(true)
 
             if metrics.count > 1 {

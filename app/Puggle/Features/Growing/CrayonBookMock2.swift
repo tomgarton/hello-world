@@ -235,6 +235,15 @@ struct CrayonBookMock2: View {
                             guard !settling, drag != 0 else { return }
                             settle(turn: abs(drag) > 0.35 || abs(flung) > 0.9)
                         })
+                    // Dragging is not something VoiceOver or Switch Control can do, so the pages also turn by a
+                    // three-finger swipe and by two named actions (review, 4 December 2026).
+                    .accessibilityElement(children: .contain)
+                    .accessibilityScrollAction { edge in
+                        if edge == .trailing, at < firsts.count { leaf(forward: true) }
+                        if edge == .leading, at > 0 { leaf(forward: false) }
+                    }
+                    .accessibilityAction(named: "Next page") { if at < firsts.count { leaf(forward: true) } }
+                    .accessibilityAction(named: "Page before") { if at > 0 { leaf(forward: false) } }
                     .overlay(alignment: .topLeading) {
                         if opened != nil {
                             Button {
@@ -287,6 +296,8 @@ struct CrayonBookMock2: View {
                     .contentShape(Rectangle())
                     // The scrapbook opens as the passport does: a tap on its cover turns it.
                     .onTapGesture { if page == 0, !pages.isEmpty { leaf(forward: true) } }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAction(named: "Open the book") { if page == 0, !pages.isEmpty { leaf(forward: true) } }
                     .onChange(of: shut) {
                         guard page > 0, !settling else { return }
                         backTo = 0

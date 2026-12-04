@@ -83,6 +83,8 @@ struct ChildForm: View {
     @Binding var draft: ChildDraft
     /// The optional questions about the birth. Left off when a child is first added, to keep that short.
     var birthDetails = false
+    /// The line saying what is still needed. Off where the screen says it beside its own button.
+    var showsMissing = true
     /// True once "Choose" has been tapped here, so the date wheel is open and ready.
     @State private var picking = false
 
@@ -205,7 +207,7 @@ struct ChildForm: View {
             .listRowBackground(Palette.paper)
         }
         // Says what is still needed, so a greyed-out button is never a puzzle.
-        if let missing = draft.missing {
+        if showsMissing, let missing = draft.missing {
             Section {
                 Label(missing, systemImage: "arrow.up")
                     .font(.footnote.weight(.semibold))

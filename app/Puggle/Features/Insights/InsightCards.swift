@@ -190,6 +190,7 @@ struct UsualRangeChart: View {
                         Text("\(name)\u{2019}s usual")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(metric.colour)
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             // Under the band, clear of the dots that sit on it; above it when the first days
                             // fall below, where the line ran through the words (Tom, 23 November 2026).
                             .offset(x: 6, y: labelBelow(values, usual) ? min(y(usual.lowerBound) + 4, box.size.height - 14)
@@ -258,6 +259,8 @@ struct UsualRangeChart: View {
             }
             .padding(.trailing, 44)
             .offset(y: 22)
+            // The chart keeps its size, so its own labels stop growing where seven of them still fit.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityHidden(true)
         }
         .padding(.bottom, 22)
