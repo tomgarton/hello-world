@@ -1646,7 +1646,7 @@ struct MonthBirthdayPage: View {
             Button("Remove page", role: .destructive) { birthday.remove(for: child); onRemove() }
             Button("Keep it", role: .cancel) {}
         } message: {
-            Text("It will not come back on this phone.")
+            Text("It will not come back on this iPhone.")
         }
         .onAppear {
             fresh = birthday.isNew(for: child)

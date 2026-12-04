@@ -360,7 +360,7 @@ struct ChildCard: View {
         case .awake: "\(name) has been awake \(value)"
         case .asleep: "\(name) has been asleep \(value)"
         case .nappy: "\(name)'s last \(Terms.nappyLower) was \(value) ago"
-        case .potty: "\(name)'s last potty was \(value) ago" + (fact.nappy.map { ", last \(Terms.nappyLower) \($0) ago" } ?? "")
+        case .potty: "\(name)'s last potty was \(value) ago" + (fact.nappy.map { $0.contains(where: \.isNumber) ? ", last \(Terms.nappyLower) \($0) ago" : ", no \(Terms.nappyLower) logged" } ?? "")
         }
     }
 
@@ -488,7 +488,8 @@ struct ChildActions: View {
                     face(title(kind), shape: shape, ground: ground) { icon(kind) }
                 }
                 .buttonStyle(PressStyle(scale: 0.96))
-                .accessibilityLabel("Log \(title(kind).lowercased()) for \(child.displayName)")
+                // The pump is the parent's own, and "looking after" reads oddly after "log".
+                .accessibilityLabel(kind == .pump ? "Log a pump" : kind == .care ? "Looking after, for \(child.displayName)" : "Log \(title(kind).lowercased()) for \(child.displayName)")
             }
             Button {
                 Haptics.tap()

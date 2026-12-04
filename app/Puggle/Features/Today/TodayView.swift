@@ -951,7 +951,7 @@ struct DaySoFarView: View {
                     .background(Palette.paper, in: RoundedRectangle(cornerRadius: big ? 22 : 16, style: .continuous))
                 }
                 .buttonStyle(PressStyle(scale: 0.96))
-                .accessibilityLabel("Log \(kind.title.lowercased()) for \(child.displayName)")
+                .accessibilityLabel(kind == .pump ? "Log a pump" : kind == .care ? "Looking after, for \(child.displayName)" : "Log \(kind.title.lowercased()) for \(child.displayName)")
             }
             Button {
                 onAddSleep()

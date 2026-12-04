@@ -1048,7 +1048,8 @@ struct YouButton: View {
                 .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel(yourName.isEmpty ? "You and settings" : "\(yourName), and settings")
+        // The sheet holds your name and photo, not settings, so the name no longer promises them.
+        .accessibilityLabel(SampleFamily.name(yourName).isEmpty ? "You" : "You, \(SampleFamily.name(yourName))")
     }
 }
 
