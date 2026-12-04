@@ -65,3 +65,7 @@ Four optional fields were added to a child: `birthMinutes`, `birthPlace`, `birth
 ## Schema deployed for the child's four new fields (4 December 2026)
 
 Puggle Check's Development build was installed on Tom's iPhone and run; it reported "Schema: Development now has every field in Puggle's model". Tom then chose Deploy Schema Changes, to Production, in the CloudKit Console. `birthMinutes`, `birthPlace`, `birthWeight` and `medallionRecipe` are now in Production, so the next TestFlight build can sync a child who has them. Not checked against Production with Puggle Check's Production build: the phone still has the Development one.
+
+## Build sent, 4 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `c2f9e66f` and accepted for processing. It carries everything since the build from `93454e9d` (3 December): Milestones as a fifth tab with the passport and the scrapbook, the child's mark with its shine and sound pressed into the leather cover, the cover and pages turned by dragging, pages that fold as they turn, the passport's sewn middle, and turned pages lying in a strip on the left. The schema was deployed first (see above). Nothing from this stretch has been tried on a phone before this build.

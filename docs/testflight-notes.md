@@ -2,7 +2,7 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
-## Build of 4 December 2026 (draft, not yet sent)
+## Build of 4 December 2026
 
 What's new: a Milestones tab, and a mark made for each child.
 
