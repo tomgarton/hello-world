@@ -411,6 +411,8 @@ struct SampleStrip: ViewModifier {
 extension Palette {
     /// The sample family banner: wattle by day, a deep mustard with wattle text after dark.
     static let banner = Color(light: 0xF4BE2C, dark: 0x3A2E0E, night: 0x241D09)
+    /// The selected tab: ink by day, the pill's honey when the app is dark.
+    static let tabSelected = Color(light: 0x3A2A20, dark: 0xF6D57A, night: 0xD2B466)
     static let bannerText = Color(light: 0x3A2A20, dark: 0xF6D57A, night: 0xD2B466)
     static let bannerButton = Color(light: 0xFBF6E9, dark: 0x564417, night: 0x3A2E10)
 }

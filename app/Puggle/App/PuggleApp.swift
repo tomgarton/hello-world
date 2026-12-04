@@ -360,22 +360,26 @@ struct RootView: View {
             .onAppear { inFirstRun = true }
         } else {
             TabView(selection: $tab) {
-                TodayView().modifier(PageFade(showing: tab == 0)).modifier(OwnBar(on: slidingBar))
+                TodayView().modifier(PageFade(showing: tab == 0)).modifier(OwnBar(on: slidingBar)).tint(Palette.ink)
                     .tabItem { Label("Today", systemImage: "house") }.tag(0)
-                HistoryView().modifier(PageFade(showing: tab == 1)).modifier(OwnBar(on: slidingBar))
+                HistoryView().modifier(PageFade(showing: tab == 1)).modifier(OwnBar(on: slidingBar)).tint(Palette.ink)
                     .tabItem { Label("History", systemImage: "calendar") }.tag(1)
                 if !justLog {
-                    InsightsView().modifier(PageFade(showing: tab == 2)).modifier(OwnBar(on: slidingBar))
+                    InsightsView().modifier(PageFade(showing: tab == 2)).modifier(OwnBar(on: slidingBar)).tint(Palette.ink)
                         .tabItem { Label("Insights", systemImage: "chart.bar") }.tag(2)
                 }
-                FamilyView().modifier(PageFade(showing: tab == 3)).modifier(OwnBar(on: slidingBar))
+                FamilyView().modifier(PageFade(showing: tab == 3)).modifier(OwnBar(on: slidingBar)).tint(Palette.ink)
                     .tabItem { Label("Family", systemImage: "person.2") }.tag(3)
                 // The book of firsts has a page of its own (Tom, 3 December 2026: "we'll need a new tab on the
                 // bottom bar"), so a child's mark has somewhere to go when it is made. It shows the passport
                 // trial as it stands. Its name is not settled: see `PassportTab`.
-                PassportBookTrial(closes: false).modifier(PageFade(showing: tab == 4)).modifier(OwnBar(on: slidingBar))
+                PassportBookTrial(closes: false).modifier(PageFade(showing: tab == 4)).modifier(OwnBar(on: slidingBar)).tint(Palette.ink)
                     .tabItem { Label(PassportTab.name, systemImage: PassportTab.symbol) }.tag(4)
             }
+            // The selected tab in honey when the app is dark: there every icon is near-white and the pill behind
+            // the selected one is faint (review, 4 December 2026; Tom: "Honey colour"). In light it stays ink.
+            // Each page above takes ink back for its own buttons. "-debugTabTint ink" is the bar as it was.
+            .tint(UserDefaults.standard.string(forKey: "debugTabTint") == "ink" ? Palette.ink : Palette.tabSelected)
             .overlay {
                 // While a finger slides along the bar the page steps back and shows where it would land.
                 if let landing = sliding, let item = barItems.first(where: { $0.id == landing }) {
