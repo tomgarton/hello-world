@@ -196,7 +196,7 @@ struct ChildChip: View {
         .padding(.horizontal, large ? 14 : 10)
         .frame(minHeight: large ? 40 : 26)
         .background(selected ? Palette.childColour(child.colourIndex) : Palette.field, in: Capsule())
-        .overlay(Capsule().stroke(Palette.ink, lineWidth: ticked ? 1.5 : 0))
+        .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: ticked ? 1.5 : 0))
         .foregroundStyle(Palette.ink)
     }
 }

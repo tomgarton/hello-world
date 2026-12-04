@@ -43,6 +43,8 @@ struct LogSheet: View {
     @State private var doseText = ""
     @State private var gapText = ""
     @State private var limitText = ""
+    /// The medicine whose saved rule the two boxes were last filled from, as `MedicineRules.key` writes it.
+    @State private var rulesShownFor = ""
     @State private var readingLabel = false
     @State private var readingTin = false
     @State private var openGuide: Guide?
@@ -247,6 +249,7 @@ struct LogSheet: View {
                 doseText = event.dose ?? ""
                 gapText = Self.savedGap(for: medicine)
                 limitText = Self.savedLimit(for: medicine)
+                rulesShownFor = MedicineRules.key(medicine)
             case .temperature:
                 temperature = event.value > 0 ? event.value : nil
                 place = event.detail ?? ""
@@ -487,7 +490,7 @@ struct LogSheet: View {
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
             .background(Palette.field, in: Capsule())
-            .overlay(Capsule().stroke(Palette.ink, lineWidth: isOn ? 1.5 : 0))
+            .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: isOn ? 1.5 : 0))
             .animation(.easeOut(duration: 0.15), value: isOn)
         }
         .buttonStyle(PressStyle())
@@ -686,6 +689,24 @@ struct LogSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 8) {
                     field("Which medicine?", text: $medicine)
+                        // A name typed in gets the family's rule for it, as tapping its chip does. Without
+                        // this the boxes stayed empty, so a second dose saved with no "too soon" question
+                        // and the empty boxes were written back over the rule (found in review, 4 December 2026).
+                        .onChange(of: medicine) { _, name in
+                            let key = MedicineRules.key(name)
+                            guard key != rulesShownFor else { return }
+                            let gap = Self.savedGap(for: name), limit = Self.savedLimit(for: name)
+                            if !gap.isEmpty || !limit.isEmpty {
+                                gapText = gap
+                                limitText = limit
+                                rulesShownFor = key
+                            } else if !rulesShownFor.isEmpty {
+                                // The boxes still show another medicine's rule: it does not belong to this one.
+                                gapText = ""
+                                limitText = ""
+                                rulesShownFor = ""
+                            }
+                        }
                     if store.isParent {
                         Button { readingLabel = true } label: {
                             Image(systemName: "camera.viewfinder")
@@ -698,6 +719,7 @@ struct LogSheet: View {
                         .sheet(isPresented: $readingLabel) {
                             BoxReaderView(kind: .medicine, existing: store.medicineBox(named: medicine), startName: medicine) { guide in
                                 medicine = guide.name ?? medicine
+                                rulesShownFor = MedicineRules.key(medicine)
                                 gapText = guide.gapHours > 0 ? guide.gapHours.formatted(.number.precision(.fractionLength(0...1))) : ""
                                 limitText = guide.doseLimit > 0 ? String(guide.doseLimit) : ""
                             }
@@ -726,6 +748,7 @@ struct LogSheet: View {
                             ForEach(pastMedicines, id: \.name) { item in
                                 chip(item.dose.isEmpty ? item.name : "\(item.name), \(item.dose)") {
                                     medicine = item.name
+                                    rulesShownFor = MedicineRules.key(item.name)
                                     doseText = item.dose
                                     gapText = Self.savedGap(for: item.name)
                                     limitText = Self.savedLimit(for: item.name)
@@ -1111,7 +1134,7 @@ struct LogSheet: View {
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(Palette.field, in: Capsule())
-            .overlay(Capsule().stroke(Palette.ink, lineWidth: isOn ? 1.5 : 0))
+            .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: isOn ? 1.5 : 0))
         }
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(isOn ? .isSelected : [])
