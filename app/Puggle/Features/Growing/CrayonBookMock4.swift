@@ -942,6 +942,10 @@ struct PassportBackdrop: View {
     var name = ""
     /// The child's colour, for the main band of their medallion. Nil draws it in the page's blue.
     var ink: Int16? = nil
+    /// Room left at the fold for the stitching: the frame and its line work start this far in, while the
+    /// picture behind them runs to the fold itself (Tom, 4 December 2026: "make sure the background, border,
+    /// and guilloche covers the whole page").
+    var gutter: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var tilt = TiltReader()
     private let style = UserDefaults.standard.string(forKey: "debugGuilloche") ?? ""
@@ -964,29 +968,40 @@ struct PassportBackdrop: View {
                 // Dark lines on the light page; light lines on the dark one. The lines themselves are in Guilloche.
                 if !quiet {
                     let lettered = !name.isEmpty && style != "apart" && style != "strong"
-                    Guilloche.draw(Guilloche.layers(size, mark: mark, lettered: lettered, ink: MedallionInk.childs ? ink : nil), in: context, night: night)
+                    let w = size.width - gutter
+                    var context = context
+                    context.translateBy(x: gutter, y: 0)
+                    Guilloche.draw(Guilloche.layers(CGSize(width: w, height: h), mark: mark, lettered: lettered, ink: MedallionInk.childs ? ink : nil), in: context, night: night)
                     if lettered {
                         // Tiny lettering (Tom, 3 December 2026): the frame's inner line is the child's name, over and over,
                         // to be read only up close, as the fine lines on a passport page turn out to be words.
-                        let word = context.resolve(Text("\(name.uppercased())\u{2019}S FIRSTS  \u{00B7}  ")
-                            .font(.system(size: 3.6, weight: .semibold)).tracking(0.5)
-                            .foregroundStyle(Crayon.slate.opacity(night ? 0.8 : 0.62)))
-                        let unit = max(8, word.measure(in: CGSize(width: 1000, height: 20)).width)
+                        // The second pass (Tom, 4 December 2026: the words "need a second pass"): they have a
+                        // channel of their own between the woven band and a hairline, clear of both; each side
+                        // holds whole phrases only, set evenly from corner to corner, with a dot between; and
+                        // no side runs into the next at a corner.
+                        let word = context.resolve(Text("\(name.uppercased())\u{2019}S FIRSTS")
+                            .font(.system(size: 4, weight: .semibold)).tracking(0.7)
+                            .foregroundStyle(Crayon.slate.opacity(night ? 0.85 : 0.7)))
+                        let dot = context.resolve(Text("\u{00B7}").font(.system(size: 4, weight: .bold))
+                            .foregroundStyle(Crayon.slate.opacity(night ? 0.85 : 0.7)))
+                        let wide = max(8, word.measure(in: CGSize(width: 1000, height: 20)).width)
+                        let channel: CGFloat = 17, corner: CGFloat = 26
                         func run(from start: CGPoint, length: CGFloat, turned: Double) {
                             var line = context
                             line.translateBy(x: start.x, y: start.y)
                             line.rotate(by: .degrees(turned))
-                            line.clip(to: Path(CGRect(x: 0, y: -4, width: length, height: 8)))
-                            var along: CGFloat = 0
-                            while along < length {
-                                line.draw(word, at: CGPoint(x: along, y: 0), anchor: .leading)
-                                along += unit
+                            let count = max(1, Int((length + 10) / (wide + 10)))
+                            let step = count > 1 ? (length - wide) / CGFloat(count - 1) : 0
+                            for index in 0..<count {
+                                let x = count > 1 ? CGFloat(index) * step : (length - wide) / 2
+                                line.draw(word, at: CGPoint(x: x, y: 0), anchor: .leading)
+                                if index > 0 { line.draw(dot, at: CGPoint(x: x - (step - wide) / 2, y: 0), anchor: .center) }
                             }
                         }
-                        run(from: CGPoint(x: 14, y: 14), length: w - 28, turned: 0)
-                        run(from: CGPoint(x: w - 14, y: 14), length: h - 28, turned: 90)
-                        run(from: CGPoint(x: w - 14, y: h - 14), length: w - 28, turned: 180)
-                        run(from: CGPoint(x: 14, y: h - 14), length: h - 28, turned: 270)
+                        run(from: CGPoint(x: corner, y: channel), length: w - corner * 2, turned: 0)
+                        run(from: CGPoint(x: w - channel, y: corner), length: h - corner * 2, turned: 90)
+                        run(from: CGPoint(x: w - corner, y: h - channel), length: w - corner * 2, turned: 180)
+                        run(from: CGPoint(x: channel, y: h - corner), length: h - corner * 2, turned: 270)
                     }
                 }
                 // Guilloche (Tom, 3 December 2026): the first, quieter line work, kept: "-debugGuilloche quiet".
@@ -1115,6 +1130,8 @@ struct PassportBackdrop: View {
                     }
                     y += 7.5
                 }
+                // Inside the frame, so the border and its words read all the way round.
+                if !quiet && !name.isEmpty { context.clip(to: Path(CGRect(x: gutter + 22, y: 0, width: w - gutter - 44, height: h - 22))) }
                 context.stroke(squiggles, with: .linearGradient(Gradient(colors: [Crayon.slate.opacity(0), Crayon.slate.opacity(0.85)]),
                                                                 startPoint: CGPoint(x: 0, y: h * 0.8), endPoint: CGPoint(x: 0, y: h)),
                                style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
@@ -1122,7 +1139,7 @@ struct PassportBackdrop: View {
             // The page fades to plain paper at the foot, under the pattern.
             .mask {
                 LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.66),
-                                       .init(color: .black.opacity(0.4), location: 1)], startPoint: .top, endPoint: .bottom)
+                                       .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
             }
             // The line work catches the light as the phone is tilted (Tom, 3 December 2026), as the shiny inks
             // on a passport page do. With Reduce Motion the band of light stays where it is.
@@ -1131,15 +1148,17 @@ struct PassportBackdrop: View {
                     TimelineView(.animation) { timeline in
                         let t = timeline.date.timeIntervalSinceReferenceDate
                         GuillocheShine(lean: CGSize(width: sin(t * 1.2), height: cos(t * 1.2) * 0.9), number: number, mark: mark)
+                            .padding(.leading, gutter)
                     }
                 } else {
                     GuillocheShine(lean: held ?? (reduceMotion ? .zero : tilt.lean), number: number, mark: mark)
+                        .padding(.leading, gutter)
                 }
             }
             Text("\(number)")
                 .font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(Crayon.orange.opacity(night ? 0.75 : 0.7))
-                .padding(.leading, 18).padding(.bottom, 12)
+                .padding(.leading, name.isEmpty ? 18 + gutter : 45 + gutter).padding(.bottom, name.isEmpty ? 12 : 35)
         }
         .accessibilityHidden(true)
         .onAppear { if !reduceMotion && !sweep { tilt.start() } }
@@ -1364,9 +1383,11 @@ enum Guilloche {
             return apart(size)
         }
         let w = size.width, h = size.height
-        let inset: CGFloat = 14
-        let sky = Self.sky(size), low = CGPoint(x: w * 0.8, y: h * 0.63), corner = CGPoint(x: 30, y: h - 32)
-        let skyRadius: CGFloat = 70, lowRadius: CGFloat = 48, cornerRadius: CGFloat = 36
+        // With the words round the frame, the lines stop at a hairline inside them and not in among them.
+        let inset: CGFloat = lettered ? 22 : 14
+        // With the words there, the corner medallion sits inside the frame and not across it.
+        let sky = Self.sky(size), low = CGPoint(x: w * 0.8, y: h * 0.63), corner = lettered ? CGPoint(x: 56, y: h - 56) : CGPoint(x: 30, y: h - 32)
+        let skyRadius: CGFloat = 70, lowRadius: CGFloat = 48, cornerRadius: CGFloat = lettered ? 31 : 36
         let wells: [(CGPoint, CGFloat)] = [(sky, skyRadius + 5), (low, lowRadius + 4), (corner, cornerRadius + 3)]
         /// Pushes a point out of each medallion's circle, less the further away it is.
         func parted(_ point: CGPoint) -> CGPoint {
@@ -1387,9 +1408,24 @@ enum Guilloche {
             while base < bottom {
                 var x = inset
                 var first = true
+                var last = CGPoint.zero, lastX = inset
+                func place(_ x: CGFloat) -> CGPoint { parted(CGPoint(x: x, y: base + CGFloat(height(Double(x), Double(line))))) }
+                /// Where a line is carried round a medallion a short step along it becomes a long one round
+                /// the circle, which drew as straight chords (Tom, 4 December 2026: "The guilloche pattern
+                /// around the rosette could also be smoothed out"). Such a step is halved until it is short.
+                func join(from a: CGFloat, _ start: CGPoint, to b: CGFloat, _ end: CGPoint, depth: Int) {
+                    if depth < 7, abs(end.x - start.x) + abs(end.y - start.y) > 2.5 {
+                        let middle = (a + b) / 2, point = place(middle)
+                        join(from: a, start, to: middle, point, depth: depth + 1)
+                        join(from: middle, point, to: b, end, depth: depth + 1)
+                    } else {
+                        path.addLine(to: end)
+                    }
+                }
                 while x <= w - inset {
-                    let point = parted(CGPoint(x: x, y: base + CGFloat(height(Double(x), Double(line)))))
-                    if first { path.move(to: point); first = false } else { path.addLine(to: point) }
+                    let point = place(x)
+                    if first { path.move(to: point); first = false } else { join(from: lastX, last, to: x, point, depth: 0) }
+                    last = point; lastX = x
                     x += 3
                 }
                 base += gap
@@ -1398,7 +1434,7 @@ enum Guilloche {
             return path
         }
         var layers: [Layer] = []
-        let waves = field(top: 66, bottom: h - 18, gap: 7) { x, line in 6 * sin(x / 34 + line * 0.32) + 2.5 * sin(x / 11 - line * 0.5) }
+        let waves = field(top: 66, bottom: h - inset - 3, gap: 7) { x, line in 6 * sin(x / 34 + line * 0.32) + 2.5 * sin(x / 11 - line * 0.5) }
         let counter = field(top: 70, bottom: h * 0.45, gap: 14) { x, line in 9 * sin(-x / 26 + line * 0.6) }
         layers.append(Layer(path: waves, colour: Crayon.slate, opacity: 0.55, fade: (66, h * 0.5), floor: 0.22))
         layers.append(Layer(path: counter, colour: Crayon.blue, opacity: 0.3, fade: (66, h * 0.44)))
@@ -1422,7 +1458,7 @@ enum Guilloche {
         frame.addPath(band(from: CGPoint(x: 8, y: h - 8), length: w - 16, strands: 4, swing: 3.2, wave: 5.2))
         frame.addPath(band(from: CGPoint(x: 8, y: 8), length: h - 16, strands: 4, swing: 3.2, wave: 5.2, upright: true))
         frame.addPath(band(from: CGPoint(x: w - 8, y: 8), length: h - 16, strands: 4, swing: 3.2, wave: 5.2, upright: true))
-        if !lettered { frame.addPath(Path(CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2))) }
+        frame.addPath(Path(CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2)))
         frame.addPath(band(from: CGPoint(x: inset, y: 59), length: w - inset * 2, strands: 5, swing: 4.5, wave: 6.5))
         layers.append(Layer(path: frame, colour: Crayon.slate, opacity: 0.6))
         return layers
@@ -2257,6 +2293,20 @@ struct PassportLeatherMock: View {
             // The spine.
             LinearGradient(colors: [.black.opacity(0.35), .clear, .white.opacity(0.06), .clear], startPoint: .leading, endPoint: .trailing)
                 .frame(width: 30).frame(maxWidth: .infinity, alignment: .leading).clipShape(board)
+            // The hinge: a groove pressed in beside the spine where the board bends, dark with a lit lip
+            // (Tom, 4 December 2026: the cover wants "the physical depth you would expect from a leather cover").
+            // Off: on a soft passport cover it read as a crease (Tom, 4 December 2026: "What's the crease down
+            // the left"). Kept: "-debugCoverHinge on".
+            if UserDefaults.standard.string(forKey: "debugCoverHinge") == "on" {
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.34), location: 0.38),
+                                   .init(color: .black.opacity(0.10), location: 0.62), .init(color: .white.opacity(0.16), location: 0.86),
+                                   .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 9).padding(.leading, 21).frame(maxWidth: .infinity, alignment: .leading).clipShape(board)
+            }
+            // The padded board swells a little: lit across the upper left, falling off to the lower right.
+            board.fill(RadialGradient(colors: [.white.opacity(0.09), .clear], center: UnitPoint(x: 0.36, y: 0.24), startRadius: 0, endRadius: 300))
+            board.strokeBorder(LinearGradient(colors: [.white.opacity(0.16), .clear, .black.opacity(0.30)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 6)
+                .blur(radius: 3).clipShape(board)
             VStack(spacing: 5) {
                 Text(name.uppercased()).font(.system(size: 17, weight: .bold, design: .rounded)).tracking(5)
                 Text("BOOK OF FIRSTS").font(.system(size: 9.5, weight: .semibold, design: .rounded)).tracking(3)
@@ -2286,9 +2336,9 @@ struct StampedPassportCover: View {
             let tall = fills ? area.size.height / scale : 470
             ZStack {
                 // The board has a thickness: its edge shows below and to the right.
-                ForEach([3, 2, 1], id: \.self) { layer in
+                ForEach([5, 4, 3, 2, 1], id: \.self) { layer in
                     RoundedRectangle(cornerRadius: 16, style: .continuous).fill(MedallionInk.line(child.colourIndex))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.black.opacity(0.50 + 0.06 * Double(layer))))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.black.opacity(0.46 + 0.05 * Double(layer))))
                         .frame(width: 356, height: tall).offset(x: CGFloat(layer) * 0.9, y: CGFloat(layer) * 1.1)
                 }
                 PassportLeatherMock(name: child.displayName, colour: MedallionInk.line(child.colourIndex), bare: bare)
