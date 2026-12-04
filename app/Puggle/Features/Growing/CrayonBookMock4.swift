@@ -235,7 +235,9 @@ struct FirstStamp: View {
                         }
                         rim(title.uppercased(), size: 12.5, step: 9.6, top: true)
                     } else {
-                        picture.scaleEffect(1.25).mask { StampWearMask(wear: wear) }
+                        // Worn first, then made larger. The other way round the wear's edge stayed the picture's old size and
+                        // cut the heel off the foot (Tom, 5 December 2026).
+                        picture.mask { StampWearMask(wear: wear) }.scaleEffect(1.25)
                         rim(day, size: 12.5, step: 9.6, top: true)
                     }
                     if !age.isEmpty { rim("AT \(age.uppercased())", size: 9.5, step: 7.6, top: false) }
