@@ -63,7 +63,7 @@ struct FamilyView: View {
                 }
                 if store.isParent && !sample.isOn {
                     Section {
-                        TextField(store.childrenTitle, text: $familyName)
+                        TextField(store.childrenTitle, text: $familyName).spokenName("Family name", typed: familyName)
                             .focused($namingFamily)
                             .textInputAutocapitalization(.words)
                             .submitLabel(.done)

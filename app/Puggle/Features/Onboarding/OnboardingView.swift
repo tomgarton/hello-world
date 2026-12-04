@@ -382,11 +382,11 @@ struct OnboardingView: View {
     private var youPage: some View {
         plainPage(.check, .sand, heading: "Who's logging\non this iPhone?", text: "Your name shows beside what you log.") {
             if Persistence.cloudSyncEnabled { CloudProblemCard() }
-            field("Your name", text: $nameDraft)
+            field("Your name", name: "Your name", text: $nameDraft)
                 .textContentType(.givenName)
                 .focused($nameFocused)
             if !foundFamily {
-                field("Family name, if you like", text: $familyDraft).padding(.top, 10)
+                field("Family name, if you like", name: "Family name", text: $familyDraft).padding(.top, 10)
             }
             Text(Persistence.cloudSyncEnabled && !foundFamily ? "Both are optional. The family name shows on invites."
                  : "Optional. Change it any time in Settings.")
@@ -399,8 +399,9 @@ struct OnboardingView: View {
         }
     }
 
-    private func field(_ prompt: String, text: Binding<String>) -> some View {
+    private func field(_ prompt: String, name: String, text: Binding<String>) -> some View {
         TextField(prompt, text: text)
+            .spokenName(name, typed: text.wrappedValue)
             .submitLabel(.done)
             .font(.title3)
             .padding(.horizontal, 16)

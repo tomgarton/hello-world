@@ -89,7 +89,7 @@ struct YouView: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
-                    TextField("Your name", text: $yourName)
+                    TextField("Your name", text: $yourName).spokenName("Your name", typed: yourName)
                         .textContentType(.givenName)
                         .submitLabel(.done)
                         .onSubmit { store.shareMyDetails() }

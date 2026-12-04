@@ -157,7 +157,7 @@ struct JoinView: View {
             .fixedSize(horizontal: false, vertical: true)
         VStack(alignment: .leading, spacing: 4) {
             Text("Your name").font(.footnote).foregroundStyle(Palette.muted)
-            TextField("Your name", text: $yourName)
+            TextField("Your name", text: $yourName).spokenName("Your name", typed: yourName)
                 .textContentType(.givenName)
                 .submitLabel(.done)
             Text(invite.lookOnly ? "Kept on this iPhone." : "Shown beside what you log.")

@@ -395,7 +395,7 @@ struct InviteSheet: View {
         NavigationStack {
             List {
                 Section {
-                    TextField("Their name", text: $name)
+                    TextField("Their name", text: $name).spokenName("Their name", typed: name)
                         .textContentType(.givenName)
                         .submitLabel(.done)
                         .typingRow()

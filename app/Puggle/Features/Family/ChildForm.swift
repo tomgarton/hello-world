@@ -91,7 +91,7 @@ struct ChildForm: View {
 
     var body: some View {
         Section {
-            TextField("Name", text: $draft.name)
+            TextField("Name", text: $draft.name).spokenName("Name", typed: draft.name)
                 .textContentType(.givenName)
                 .typingRow()
             if draft.birthDateChosen && picking {

@@ -133,6 +133,7 @@ struct LogSheet: View {
                     if children.count > 1 { childPicker }
                     details
                     TextField("Note", text: $note, axis: .vertical)
+                        .spokenName("Note", typed: note)
                         .padding(14)
                         .background(Palette.input, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     // Saving in one tap: the buttons come last, nearest the thumb, after anything to set first.
@@ -557,13 +558,15 @@ struct LogSheet: View {
                 .keyboardType(keyboard)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 90)
+                .accessibilityLabel(label)
         }
         .padding(14)
         .background(Palette.input, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private func field(_ prompt: String, text: Binding<String>) -> some View {
+    private func field(_ prompt: String, name: String, text: Binding<String>) -> some View {
         TextField(prompt, text: text)
+            .spokenName(name, typed: text.wrappedValue)
             .padding(14)
             .background(Palette.input, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -706,6 +709,7 @@ struct LogSheet: View {
         case .solids:
             VStack(alignment: .leading, spacing: 16) {
                 TextField(foodPrompt, text: $food)
+                    .spokenName("Food", typed: food)
                     .padding(14)
                     .background(Palette.input, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 if !pastFoods.isEmpty {
@@ -781,7 +785,7 @@ struct LogSheet: View {
         case .medicine:
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 8) {
-                    field("Which medicine?", text: $medicine)
+                    field("Which medicine?", name: "Medicine", text: $medicine)
                         // A name typed in gets the family's rule for it, as tapping its chip does. Without
                         // this the boxes stayed empty, so a second dose saved with no "too soon" question
                         // and the empty boxes were written back over the rule (found in review, 4 December 2026).
@@ -851,7 +855,7 @@ struct LogSheet: View {
                     }
                     .fadingSides()
                 }
-                field("Dose, as on the label or as prescribed", text: $doseText)
+                field("Dose, as on the label or as prescribed", name: "Dose", text: $doseText)
                 Group {
                     ruleField("Smallest gap, in hours", text: $gapText, keyboard: .decimalPad)
                     ruleField("Most doses in 24 hours", text: $limitText, keyboard: .numberPad)
@@ -882,7 +886,7 @@ struct LogSheet: View {
             }
         case .vaccination:
             VStack(alignment: .leading, spacing: 16) {
-                field("Which vaccination?", text: $vaccine)
+                field("Which vaccination?", name: "Vaccination", text: $vaccine)
                 timeRow("Time", $time)
                 timeShortcuts
             }
@@ -897,7 +901,7 @@ struct LogSheet: View {
             }
         case .milestone:
             VStack(alignment: .leading, spacing: 16) {
-                field("What happened?", text: $milestone)
+                field("What happened?", name: "Milestone", text: $milestone)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Self.firsts, id: \.self) { item in

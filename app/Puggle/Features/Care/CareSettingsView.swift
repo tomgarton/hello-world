@@ -39,7 +39,7 @@ struct CareSettingsView: View {
 
                 if store.isParent {
                     Section("Add your own") {
-                        TextField("Name, like swimming lessons", text: $newName)
+                        TextField("Name, like swimming lessons", text: $newName).spokenName("Name", typed: newName)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(CareItem.ownIcons, id: \.self) { icon in

@@ -456,8 +456,8 @@ private struct ReminderEditor: View {
 
     @ViewBuilder private var medicineFields: some View {
         Section {
-            TextField("Which medicine?", text: $reminder.medicine).typingRow()
-            TextField("Dose, as on the label or as prescribed", text: $reminder.dose).typingRow()
+            TextField("Which medicine?", text: $reminder.medicine).spokenName("Medicine", typed: reminder.medicine).typingRow()
+            TextField("Dose, as on the label or as prescribed", text: $reminder.dose).spokenName("Dose", typed: reminder.dose).typingRow()
         }
         .listRowBackground(Palette.paper)
         Section {

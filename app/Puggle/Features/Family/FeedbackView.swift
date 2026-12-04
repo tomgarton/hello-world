@@ -44,7 +44,7 @@ struct FeedbackView: View {
     var body: some View {
         List {
             Section {
-                TextField("What did you notice?", text: $draft, axis: .vertical)
+                TextField("What did you notice?", text: $draft, axis: .vertical).spokenName("Note", typed: draft)
                     .lineLimit(3...8)
                     .focused($writing)
                 Button("Save note") { add() }

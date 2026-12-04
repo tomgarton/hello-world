@@ -116,6 +116,7 @@ struct PumpSheet: View {
                             .frame(minHeight: 52)
                             .background(Palette.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         TextField("Note", text: $note, axis: .vertical)
+                            .spokenName("Note", typed: note)
                             .padding(14)
                             .background(Palette.input, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }

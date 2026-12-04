@@ -50,8 +50,9 @@ struct BoxReaderView: View {
             Form {
                 if !editing { photos }
                 Section {
-                    TextField("Name", text: $name)
+                    TextField("Name", text: $name).spokenName("Name", typed: name)
                     TextField(kind == .medicine ? "Strength, such as 120 mg in 5 ml" : "Stage, if the tin has one", text: $strength)
+                        .spokenName(kind == .medicine ? "Strength" : "Stage", typed: strength)
                 } header: {
                     Text("Name")
                 } footer: {
@@ -250,6 +251,7 @@ struct BoxReaderView: View {
                 ForEach(Array((table?.columns ?? []).enumerated()), id: \.offset) { index, _ in
                     HStack {
                         TextField("Heading", text: Binding(get: { table?.columns[safe: index] ?? "" }, set: { table?.columns[index] = $0 }))
+                            .accessibilityLabel("Heading of column \(index + 1)")
                         if (table?.columns.count ?? 0) > 1 {
                             Button(role: .destructive) { removeColumn(index) } label: { Image(systemName: "minus.circle") }
                                 .buttonStyle(.plain)
@@ -268,6 +270,7 @@ struct BoxReaderView: View {
                 ForEach(Array((table?.columns ?? []).enumerated()), id: \.offset) { index, _ in
                     TextField("Heading", text: Binding(get: { table?.columns[safe: index] ?? "" },
                                                        set: { table?.columns[index] = $0 }))
+                        .accessibilityLabel("Heading of column \(index + 1)")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Palette.muted)
                         .multilineTextAlignment(.trailing)
@@ -318,7 +321,7 @@ struct BoxReaderView: View {
         return VStack(alignment: .leading, spacing: 6) {
             if stacked {
                 HStack(alignment: .center, spacing: 8) {
-                    cellField("Age", text: age, cell: .init(row: row.id, column: -1))
+                    cellField("Age", name: "Age", text: age, cell: .init(row: row.id, column: -1))
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     tick(row)
@@ -327,15 +330,15 @@ struct BoxReaderView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(table?.columns[safe: column] ?? "").font(.footnote).foregroundStyle(Palette.muted)
                             .frame(width: 88, alignment: .leading)
-                        cellField("–", text: value(column), cell: .init(row: row.id, column: column), wraps: true)
+                        cellField("–", name: cellName(column, row), text: value(column), cell: .init(row: row.id, column: column), wraps: true)
                     }
                 }
             } else {
                 HStack(alignment: .center, spacing: 8) {
-                    cellField("Age", text: age, cell: .init(row: row.id, column: -1))
+                    cellField("Age", name: "Age", text: age, cell: .init(row: row.id, column: -1))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(row.values.enumerated()), id: \.offset) { column, _ in
-                        cellField("–", text: value(column), cell: .init(row: row.id, column: column))
+                        cellField("–", name: cellName(column, row), text: value(column), cell: .init(row: row.id, column: column))
                             .multilineTextAlignment(.trailing)
                             .frame(width: 76)
                     }
@@ -357,6 +360,7 @@ struct BoxReaderView: View {
                     if let count = Int(value) { row.from = AgeMark(count: count, unit: row.from?.unit ?? .months) } else { row.from = nil }
                 }(text) }))
                 .keyboardType(.numberPad)
+                .accessibilityLabel("Starts at")
                 .font(.footnote.monospacedDigit())
                 .frame(width: 34)
                 .padding(.vertical, 2).padding(.horizontal, 4)
@@ -375,8 +379,14 @@ struct BoxReaderView: View {
         }
     }
 
-    private func cellField(_ prompt: String, text: Binding<String>, cell: BoxReader.Cell, wraps: Bool = false) -> some View {
+    /// "Scoops, 3 to 5 months".
+    private func cellName(_ column: Int, _ row: BoxTable.Row) -> String {
+        [table?.columns[safe: column] ?? "", row.age].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    private func cellField(_ prompt: String, name: String, text: Binding<String>, cell: BoxReader.Cell, wraps: Bool = false) -> some View {
         TextField(prompt, text: text, axis: wraps ? .vertical : .horizontal)
+            .accessibilityLabel(name)
             .font(.body.monospacedDigit())
             .padding(.vertical, 4).padding(.horizontal, 6)
             .background(unsure.contains(cell) ? Palette.wattle.opacity(0.35) : Palette.input,

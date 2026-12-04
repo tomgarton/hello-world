@@ -361,6 +361,11 @@ extension View {
     /// On a text field that is a row of a list: the row is paper like the others. Before, such rows were always
     /// the lighter colour.
     func typingRow() -> some View { modifier(TypingRow()) }
+
+    /// What VoiceOver calls a text box once it has something in it. A box with nothing but a prompt loses its name
+    /// when the prompt goes: "Calpol, text field". While it is empty the prompt is read, so the name is left off
+    /// and nothing is said twice (review 2A4, 5 December 2026).
+    func spokenName(_ name: String, typed: String) -> some View { accessibilityLabel(typed.isEmpty ? "" : name) }
 }
 
 private struct TypingRow: ViewModifier {
