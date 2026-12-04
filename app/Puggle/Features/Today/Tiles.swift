@@ -969,7 +969,8 @@ private struct CarriedPuggle: View {
                     // Lying down: her head goes over onto the pillow, turning at her neck, and nothing below
                     // the quilt shows, so her feet never poke out under it (Tom, 20 November 2026).
                     .rotationEffect(.degrees(lying), anchor: UnitPoint(x: 0.5, y: 0.553))
-                    .mask(alignment: .top) { Rectangle().frame(width: 400, height: lying == 0 ? 1000 : 110) }
+                    // Standing, the mask reaches well above her too, so nothing of her is cut off when she is lifted.
+                    .mask(alignment: .top) { Rectangle().frame(width: 400, height: lying == 0 ? 1400 : 110).offset(y: lying == 0 ? -400 : 0) }
                     .offset(y: drop)
                     .animation(.spring(duration: 0.32, bounce: 0.25), value: up)
                     .animation(.spring(response: 0.5, dampingFraction: 0.42), value: carry.sway)

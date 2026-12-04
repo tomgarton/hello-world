@@ -514,7 +514,8 @@ struct CompanyView: View {
                 turn += 1
                 // Digging is a bob down, over and over; otherwise mostly nods, a hop now and then for the children.
                 if digging {
-                    controller.play("nod")
+                    // His arms dig too, where his drawing has the move (Tom, 4 December 2026: "his arms should be moving").
+                    controller.play(controller.rig?.rig.moves?["dig"] != nil ? "dig" : "nod")
                     // Humming as he digs, now and then.
                     if turn % 8 == 1 { controller.rig?.air("notes", for: 4) }
                 }

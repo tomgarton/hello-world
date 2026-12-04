@@ -768,27 +768,28 @@ struct RigView: View {
     var body: some View {
         // Something held out to the side (a bubble wand) reaches past the drawing's edge. She keeps her size and
         // place; the surface she is drawn on is only made wider, so it is not cut off.
-        if let room = runtime.rig.sideroom {
-            GeometryReader { box in
-                let extra = box.size.height / runtime.rig.size[1] * room
-                drawing.frame(width: box.size.width + extra * 2, height: box.size.height).offset(x: -extra)
-            }
-        } else {
-            drawing
+        // The same above: a head that bobs up, a hat with a bobble, or Puggle stretched as she is picked up
+        // went past the top of the surface and was cut off there (Tom, 4 December 2026).
+        GeometryReader { box in
+            let unit = box.size.height / runtime.rig.size[1]
+            let side = unit * (runtime.rig.sideroom ?? 0), top = unit * 70
+            drawing(top: top).frame(width: box.size.width + side * 2, height: box.size.height + top).offset(x: -side, y: -top)
         }
     }
 
-    @ViewBuilder private var drawing: some View {
+    @ViewBuilder private func drawing(top: CGFloat) -> some View {
         if moving {
             TimelineView(.animation) { timeline in
                 Canvas { context, size in
                     let states = runtime.advance(to: timeline.date)
-                    RigRenderer.draw(runtime.rig, states: states, face: runtime.face.merging(["outfit": outfit, "shades": shades, "seat": seat]) { _, new in new }, style: lineStyle, moonlit: moonlit, warmLight: warmLight, handDrawn: handDrawn, in: &context, size: size)
+                    context.translateBy(x: 0, y: top)
+                    RigRenderer.draw(runtime.rig, states: states, face: runtime.face.merging(["outfit": outfit, "shades": shades, "seat": seat]) { _, new in new }, style: lineStyle, moonlit: moonlit, warmLight: warmLight, handDrawn: handDrawn, in: &context, size: CGSize(width: size.width, height: size.height - top))
                 }
             }
         } else {
             Canvas { context, size in
-                RigRenderer.draw(runtime.rig, states: [:], face: (runtime.rig.face ?? [:]).merging(["outfit": outfit, "shades": shades, "seat": seat]) { _, new in new }, style: lineStyle, moonlit: moonlit, warmLight: warmLight, handDrawn: handDrawn, in: &context, size: size)
+                context.translateBy(x: 0, y: top)
+                RigRenderer.draw(runtime.rig, states: [:], face: (runtime.rig.face ?? [:]).merging(["outfit": outfit, "shades": shades, "seat": seat]) { _, new in new }, style: lineStyle, moonlit: moonlit, warmLight: warmLight, handDrawn: handDrawn, in: &context, size: CGSize(width: size.width, height: size.height - top))
             }
         }
     }

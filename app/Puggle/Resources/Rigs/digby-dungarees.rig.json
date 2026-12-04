@@ -3214,6 +3214,117 @@
      }
     }
    ]
+  },
+  "dig": {
+   "about": "Digging: paws down into the sand, then the sand thrown out to his side.",
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.22,
+     "pose": {
+      "upper": {
+       "sy": 0.93
+      },
+      "head": {
+       "y": 6,
+       "r": 4
+      },
+      "arm-left": {
+       "r": -16
+      },
+      "forearm-left": {
+       "r": -22
+      },
+      "arm-right": {
+       "r": 16
+      },
+      "forearm-right": {
+       "r": 22
+      }
+     }
+    },
+    {
+     "t": 0.4,
+     "pose": {
+      "upper": {
+       "sy": 0.91
+      },
+      "head": {
+       "y": 7,
+       "r": 5
+      },
+      "arm-left": {
+       "r": -22
+      },
+      "forearm-left": {
+       "r": -30
+      },
+      "arm-right": {
+       "r": 22
+      },
+      "forearm-right": {
+       "r": 30
+      }
+     }
+    },
+    {
+     "t": 0.62,
+     "pose": {
+      "upper": {
+       "sy": 1.03
+      },
+      "head": {
+       "y": -3,
+       "r": -3
+      },
+      "arm-left": {
+       "r": 22
+      },
+      "forearm-left": {
+       "r": 8
+      },
+      "arm-right": {
+       "r": -48
+      },
+      "forearm-right": {
+       "r": -24
+      }
+     }
+    },
+    {
+     "t": 0.86,
+     "pose": {
+      "upper": {
+       "sy": 1.0
+      },
+      "head": {
+       "y": 0,
+       "r": -2
+      },
+      "arm-left": {
+       "r": 10
+      },
+      "arm-right": {
+       "r": -26
+      },
+      "forearm-right": {
+       "r": -8
+      }
+     }
+    },
+    {
+     "t": 1.15,
+     "pose": {}
+    },
+    {
+     "t": 1.4,
+     "pose": {}
+    }
+   ],
+   "length": 1.45
   }
  },
  "face": {

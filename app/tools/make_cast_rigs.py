@@ -1171,8 +1171,32 @@ def build(name, svg, height, about, shade, moves, puggle, variant=''):
     borrowed['greet-left'] = mirror
     borrowed.update(bend_arms.arm_moves(parts, reads=name != 'pebble'))
     if name == 'pebble': borrowed.update(baby_moves())
+    if name == 'digby': borrowed['dig'] = dig_move()
     return {'name': name.capitalize(), 'size': [240, height], 'about': about + ' Cut from the canvas drawing by tools/make_cast_rigs.py; do not edit by hand.',
             'parts': parts, 'moves': borrowed, 'face': {'eyes': 'open', 'shades': 'none'}}
+
+
+def dig_move():
+    """Digby digging (Tom, 4 December 2026: "his arms should be moving"). He bends, both paws go down
+    and in to the sand, then he straightens and throws it out to his side, where his heap is, and his
+    arms come back. One go lasts as long as the app waits between them."""
+    keys = [
+        {'t': 0, 'pose': {}},
+        {'t': 0.22, 'pose': {'upper': {'sy': 0.93}, 'head': {'y': 6, 'r': 4},
+                             'arm-left': {'r': -16}, 'forearm-left': {'r': -22},
+                             'arm-right': {'r': 16}, 'forearm-right': {'r': 22}}},
+        {'t': 0.40, 'pose': {'upper': {'sy': 0.91}, 'head': {'y': 7, 'r': 5},
+                             'arm-left': {'r': -22}, 'forearm-left': {'r': -30},
+                             'arm-right': {'r': 22}, 'forearm-right': {'r': 30}}},
+        {'t': 0.62, 'pose': {'upper': {'sy': 1.03}, 'head': {'y': -3, 'r': -3},
+                             'arm-left': {'r': 22}, 'forearm-left': {'r': 8},
+                             'arm-right': {'r': -48}, 'forearm-right': {'r': -24}}},
+        {'t': 0.86, 'pose': {'upper': {'sy': 1.0}, 'head': {'y': 0, 'r': -2},
+                             'arm-left': {'r': 10}, 'arm-right': {'r': -26}, 'forearm-right': {'r': -8}}},
+        {'t': 1.15, 'pose': {}},
+        {'t': 1.4, 'pose': {}},
+    ]
+    return {'about': 'Digging: paws down into the sand, then the sand thrown out to his side.', 'keys': keys, 'length': 1.45}
 
 
 def baby_moves():
