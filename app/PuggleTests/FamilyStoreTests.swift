@@ -730,4 +730,16 @@ final class FamilyStoreTests: XCTestCase {
         sleep.endedAt = start.addingTimeInterval(-600)
         XCTAssertEqual(sleep.asleepPieces().count, 0)
     }
+
+    /// Play and potty stamps wait for a child of 18 months (review 2C6).
+    func testPlayWaitsForAChildOfEighteenMonths() {
+        XCTAssertFalse(ollie.oldEnoughToPlay)
+        let bea = store.addChild(name: "Bea", birthDate: Date.now.addingTimeInterval(-900 * 86_400), colourIndex: 1)
+        XCTAssertTrue(bea.oldEnoughToPlay)
+        ollie.pottyTraining = true
+        XCTAssertTrue(ollie.oldEnoughToPlay)
+        ollie.pottyTraining = false
+        ollie.birthDate = nil
+        XCTAssertTrue(ollie.oldEnoughToPlay)
+    }
 }

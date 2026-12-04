@@ -38,7 +38,11 @@ struct TodayView: View {
     @State private var addingChild = false
     /// True once this phone has ever shown a child, so an empty Today is never the cheerful first-time one again.
     @AppStorage("hadChild") private var hadChild = false
-    @AppStorage(Setting.pottyStickers) private var stickersOn = true
+    @AppStorage(Setting.pottyStickers) private var stickersWanted = true
+    @AppStorage(Setting.playEarly) private var playEarly = false
+    /// Play and potty stamps wait for a child of 18 months, unless Settings brings them out sooner.
+    private var playOffered: Bool { playEarly || children.contains { $0.oldEnoughToPlay } }
+    private var stickersOn: Bool { stickersWanted && playOffered }
     @State private var pendingSticker: Event?
     @State private var stickerFor: EditTarget?
     @State private var showingPlay = false
@@ -124,6 +128,7 @@ struct TodayView: View {
                             logging = .care
                         }, onSettings: { showingCare = true })
                         // One door to everything for the child: drawing, and the stamp book if there is one.
+                        if playOffered {
                         Button { showingPlay = true } label: {
                                 HStack {
                                     Image(systemName: "scribble.variable")
@@ -142,6 +147,7 @@ struct TodayView: View {
                                 .background(Palette.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
                         .accessibilityHint("Things to hand a child")
+                        }
                         TodaySoFar { looking = EditTarget(event: $0) }
                     }
                 }

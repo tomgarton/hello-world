@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreData
 
 /// The keys for what a person chooses for themselves, on their own phone.
 enum Setting {
@@ -10,6 +11,8 @@ enum Setting {
     /// A notice two days before a child reaches a new row on a saved tin.
     static let rowNotices = "rowNotices"
     static let pottyStickers = "pottyStickers"
+    /// Play and potty stamps wait until a child is 18 months old; this brings them out sooner.
+    static let playEarly = "playEarly"
     /// On the play pad, a stamp fades and stops after eight presses until an ink pad is pressed. Off unless chosen.
     static let stampInkRunsOut = "stampInkRunsOut"
     static let lockScreenGlance = "lockScreenGlance"
@@ -55,6 +58,11 @@ struct SettingsView: View {
     @AppStorage(Setting.todayLayout) private var todayLayout = TodayLayout.children.rawValue
     @AppStorage(Setting.pottyStickers) private var stickersOn = true
     @AppStorage(Setting.stampInkRunsOut) private var inkRunsOut = false
+    @AppStorage(Setting.playEarly) private var playEarly = false
+    @FetchRequest(sortDescriptors: [SortDescriptor(\Child.createdAt)],
+                  predicate: NSPredicate(format: "archived != YES")) private var allChildren: FetchedResults<Child>
+    /// Whether anyone in the family on screen is old enough for the play pad and potty stamps.
+    private var someoneCanPlay: Bool { store.onScreen(allChildren).contains { $0.oldEnoughToPlay } }
     @AppStorage(Setting.lockScreenGlance) private var glanceOn = true
     @AppStorage(Setting.lockScreenInitials) private var initialsOnly = false
     @AppStorage(Setting.haptics) private var hapticsOn = true
@@ -184,8 +192,13 @@ struct SettingsView: View {
 
     private var childrenSection: some View {
         Section {
-            Toggle(isOn: $stickersOn) { named("Stamps after the potty", "Five stamps earn a sticker.") }
-            Toggle(isOn: $inkRunsOut) { named("Stamps run out of ink", "On the play pad, a stamp fades until an ink pad is pressed again.") }
+            if !someoneCanPlay {
+                Toggle(isOn: $playEarly) { named("Play and stamps now", "They appear by themselves once a child is 18 months old.") }
+            }
+            if someoneCanPlay || playEarly {
+                Toggle(isOn: $stickersOn) { named("Stamps after the potty", "Five stamps earn a sticker.") }
+                Toggle(isOn: $inkRunsOut) { named("Stamps run out of ink", "On the play pad, a stamp fades until an ink pad is pressed again.") }
+            }
         } header: {
             heading("Children", "figure.and.child.holdinghands")
         }

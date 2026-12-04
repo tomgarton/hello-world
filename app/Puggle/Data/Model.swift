@@ -378,6 +378,10 @@ extension Child {
         return max(Calendar.current.dateComponents([.month], from: birth, to: .now).month ?? 0, 0)
     }
 
+    /// Old enough for the play pad and potty stamps: 18 months, or already potty training. A child with no
+    /// birthday counts, since nothing says they are a baby (review 2C6, Tom, 4 December 2026).
+    var oldEnoughToPlay: Bool { birthDate == nil || ageMonths >= 18 || pottyTraining }
+
     /// Past weaning: from a year old, food is a meal, not "solids" to try (Tom, 23 November 2026).
     var eatsMeals: Bool { birthDate != nil && ageMonths >= 12 }
 
