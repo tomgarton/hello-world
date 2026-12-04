@@ -58,7 +58,44 @@ struct MilkTodayCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Milk today").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
             Text(day.summary).font(.title3.weight(.semibold)).monospacedDigit()
-            if let share = day.share {
+            // The bar used to fill towards the tin's figure, which can read as an amount to reach (review,
+            // 4 December 2026). Tom's choice: the bar runs on past the tin's figure and breaks into two pieces
+            // there, so nothing looks unfinished. Kept: "-debugMilkBar tick" marks the place with a line,
+            // "words" leaves the bar out, and "bar" is the bar as it was.
+            let style = UserDefaults.standard.string(forKey: "debugMilkBar") ?? "split"
+            if style == "split", let guide = day.guide {
+                let whole = max(Double(guide.total) * 1.35, day.drunk * 1.1, 1)
+                GeometryReader { geometry in
+                    let wide = geometry.size.width, gap: CGFloat = 4
+                    let at = wide * Double(guide.total) / whole
+                    let pieces = HStack(spacing: gap) {
+                        Capsule().frame(width: max(at - gap / 2, 0))
+                        Capsule()
+                    }
+                    ZStack(alignment: .leading) {
+                        pieces.foregroundStyle(Palette.field)
+                        Capsule().fill(Palette.iconYellow)
+                            .frame(width: day.drunk > 0 ? max(wide * day.drunk / whole, 8) : 0)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .mask { pieces }
+                    }
+                }
+                .frame(height: 8)
+                .accessibilityHidden(true)
+            } else if style == "tick", let guide = day.guide {
+                let whole = max(Double(guide.total) * 1.35, day.drunk * 1.1, 1)
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.field).frame(height: 8)
+                        Capsule().fill(Palette.iconYellow).frame(width: day.drunk > 0 ? max(geometry.size.width * day.drunk / whole, 8) : 0, height: 8)
+                        Rectangle().fill(Palette.muted).frame(width: 2, height: 16)
+                            .offset(x: geometry.size.width * Double(guide.total) / whole - 1)
+                    }
+                    .frame(height: 16)
+                }
+                .frame(height: 16)
+                .accessibilityHidden(true)
+            } else if style == "bar", let share = day.share {
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Palette.field)
