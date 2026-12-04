@@ -354,7 +354,39 @@ struct CrayonBookMock2: View {
     }
 
     /// The tape down the spine, in the child's colour, torn at both ends.
-    private var spine: some View {
+    @ViewBuilder private var spine: some View {
+        if passport { stitching } else { tapeSpine }
+    }
+
+    /// The passport's middle: no tape. The page curves down into a sewn fold, with the binding thread
+    /// showing along it (Tom, 4 December 2026: "the actual book middle crease needs to change now for the
+    /// passport style").
+    private var stitching: some View {
+        ZStack(alignment: .leading) {
+            // The valley of the fold: deepest at the very edge, then the paper bowing up into the light.
+            LinearGradient(stops: [.init(color: .black.opacity(0.38), location: 0),
+                                   .init(color: .black.opacity(0.14), location: 0.28),
+                                   .init(color: .white.opacity(0.10), location: 0.62),
+                                   .init(color: .clear, location: 1)],
+                           startPoint: .leading, endPoint: .trailing)
+            // The thread: long stitches, each lit along one side.
+            GeometryReader { area in
+                let stitch = Path { path in
+                    path.move(to: CGPoint(x: 4.5, y: 14))
+                    path.addLine(to: CGPoint(x: 4.5, y: area.size.height - 14))
+                }
+                stitch.stroke(.black.opacity(0.35), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, dash: [15, 9])).offset(x: 0.8, y: 0.8)
+                stitch.stroke(Color(hex: 0xD9B45A), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, dash: [15, 9]))
+                stitch.stroke(.white.opacity(0.45), style: StrokeStyle(lineWidth: 0.6, lineCap: .round, dash: [15, 9])).offset(x: -0.4)
+            }
+        }
+        .frame(width: 34)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 10, bottomLeadingRadius: 10, style: .continuous))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var tapeSpine: some View {
         ZStack {
             TornStrip().fill(Palette.childColour(child.colourIndex))
             TornStrip().fill(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0), .black.opacity(0.08)],
