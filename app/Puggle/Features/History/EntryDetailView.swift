@@ -131,7 +131,9 @@ struct EntryDetailView: View {
                 Button("Keep it", role: .cancel) {}
             }
             .measuredListForSheet()
-            .sheet(isPresented: $editing) {
+            // Deleted from the Edit sheet: this sheet goes too. It used to stay, as an empty "Note" whose own
+            // "Delete entry" replaced the Undo for the real entry with one that did nothing (review, 4 December 2026).
+            .sheet(isPresented: $editing, onDismiss: { if !event.isLive { dismiss() } }) {
                 if event.kind == .pump {
                     PumpSheet(editing: event)
                 } else {
@@ -140,6 +142,7 @@ struct EntryDetailView: View {
             }
         }
         .fittedSheet()
+        .onChange(of: event.isLive) { _, live in if !live, !editing { dismiss() } }
     }
 }
 

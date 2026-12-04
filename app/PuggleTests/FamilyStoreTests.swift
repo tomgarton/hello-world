@@ -88,6 +88,16 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual(try! XCTUnwrap(store.restore(gone)).detail, "Wet")
     }
 
+    func testDeletingAnEntryTwiceKeepsTheFirstUndo() {
+        let nappy = store.logEach(.nappy, for: [ollie], at: ago(minutes: 10), detail: "Wet")[0]
+        let id = nappy.id
+        store.delete(nappy)
+        store.delete(nappy)
+        let gone = try! XCTUnwrap(store.justDeleted)
+        XCTAssertEqual(gone.id, id)
+        XCTAssertEqual(try! XCTUnwrap(store.restore(gone)).detail, "Wet")
+    }
+
     func testRestoreWaitsUntilAnotherSaveClearsTheUndo() {
         let nappy = store.logEach(.nappy, for: [ollie], detail: "Wet")[0]
         store.delete(nappy)

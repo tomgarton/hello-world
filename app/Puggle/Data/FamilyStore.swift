@@ -561,6 +561,8 @@ final class FamilyStore: ObservableObject {
         // The level is checked here as well as in the screens, so no side door (a widget,
         // a sheet opened another way) lets a helper or a viewer remove someone else's entry.
         guard canChange(event) else { return }
+        // An entry already gone has nothing to keep: a second delete must not replace the Undo for the first.
+        guard event.isLive else { return }
         if lastSaved?.events.contains(event) == true { lastSaved = nil }
         // A copy is kept on this phone for 30 days, so it can be brought back.
         let copy = DeletedEntry(event)
