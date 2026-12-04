@@ -860,6 +860,15 @@ struct PassportPage: View {
     let entries: [Entry]
     var open: (Int) -> Void = { _ in }
 
+    /// A stamp has room for about twenty letters. A longer name is cut at a word and ends in an ellipsis; one
+    /// long name ran right round its postmark and read out of order (review, 4 December 2026).
+    static func short(_ title: String) -> String {
+        guard title.count > 20 else { return title }
+        let head = title.prefix(20)
+        let cut = head.lastIndex(of: " ").map { head[..<$0] } ?? head.prefix(19)
+        return cut.trimmingCharacters(in: .whitespaces) + "\u{2026}"
+    }
+
     var body: some View {
         GeometryReader { area in
             let count = max(entries.count, 1)
@@ -877,7 +886,9 @@ struct PassportPage: View {
                 let second = [Ink.red, .pink, .orange].contains(look.ink) ? Ink.blue.colour : Ink.red.colour
                 Button { open(index) } label: {
                     FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: entry.date, age: entry.age,
-                               tilt: tilt, seed: Double(seed % 8999), title: entry.title, dateInk: second)
+                               tilt: tilt, seed: Double(seed % 8999), title: Self.short(entry.title), dateInk: second)
+                        // Read out whole, though a long name is cut short on the stamp.
+                        .accessibilityLabel(entry.title + ", " + entry.date.formatted(.dateTime.day().month(.wide).year()) + (entry.age.isEmpty ? "" : ", at \(entry.age)"))
                         .frame(maxWidth: (area.size.width - 24) / scale)
                         .fixedSize(horizontal: false, vertical: true)
                         .fixedSize()

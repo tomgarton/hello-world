@@ -54,7 +54,7 @@ struct CrayonBookMock2: View {
             plain.disablesAnimations = true
             withTransaction(plain) {
                 if turn {
-                    if passport { let next = min((opened ?? 0) + (forward ? 1 : -1), store.milestones(for: child).count); opened = next > 0 ? next : nil }
+                    if passport { let firsts = store.milestones(for: child); go(to: place(firsts) + (forward ? 1 : -1), firsts) }
                     else { page = forward ? page + 1 : (backTo ?? page - 1) }
                 }
                 drag = 0
@@ -162,6 +162,45 @@ struct CrayonBookMock2: View {
     }
     /// In the passport, the first whose drawn page is open (counted from 1). Nil shows the page of stamps.
     @State private var opened: Int? = { let n = UserDefaults.standard.integer(forKey: "debugBookOpen"); return n > 0 ? n : nil }()
+    /// Which page of stamps shows while no first is open. A page holds six stamps; fifteen on one page could
+    /// not be read or tapped (review, 4 December 2026; Tom: "More pages").
+    @State private var stampPage = 0
+    static let stampsToAPage = 6
+
+    private func passportEntries(_ firsts: [Event]) -> [PassportPage.Entry] {
+        var entries = firsts.compactMap { event in
+            event.startedAt.map { PassportPage.Entry(title: event.detail ?? "A first", date: $0, age: child.ageText(at: $0)) }
+        }
+        if UserDefaults.standard.string(forKey: "debugBookFull") == "1", let last = entries.last {
+            // Made up, to show a page with more on it.
+            for (offset, title) in ["First tooth", "First bath", "Slept all night"].enumerated() {
+                let date = Calendar.current.date(byAdding: .day, value: 9 * (offset + 1), to: last.date) ?? last.date
+                entries.append(PassportPage.Entry(title: title, date: date, age: child.ageText(at: date)))
+            }
+        }
+        return entries
+    }
+
+    private func stampPages(_ firsts: [Event]) -> Int {
+        max(1, (passportEntries(firsts).count + Self.stampsToAPage - 1) / Self.stampsToAPage)
+    }
+
+    /// Where the passport lies open, counted through the pages of stamps and then each first's own page.
+    private func place(_ firsts: [Event]) -> Int {
+        let stamps = stampPages(firsts)
+        if let opened { return stamps - 1 + min(opened, firsts.count) }
+        return min(stampPage, stamps - 1)
+    }
+
+    private func go(to place: Int, _ firsts: [Event]) {
+        let stamps = stampPages(firsts)
+        if place < stamps {
+            stampPage = max(0, place)
+            opened = nil
+        } else {
+            opened = min(place - stamps + 1, max(firsts.count, 1))
+        }
+    }
 
     /// When the page turns. The fourth book waits for its own drawing and sticker; the earlier ones keep their fixed time.
     private var turnAfter: Double {
@@ -187,24 +226,26 @@ struct CrayonBookMock2: View {
                     // The page of stamps, then a drawn page for each first. A finger turns them as in the
                     // scrapbook, and pulling the page of stamps to the right brings the cover back over it
                     // (Tom, 4 December 2026: "Yes, both").
-                    let at = min(opened ?? 0, firsts.count)
+                    let at = place(firsts)
+                    let stamps = stampPages(firsts)
+                    let last = stamps - 1 + firsts.count
                     // Only pages the book has. A jump to the page of stamps while a page was still turning
                     // back once asked for the page before the first and closed the app (review, 4 December 2026).
-                    let showing: [Int] = (drag > 0 ? [at + 1, at] : drag < 0 ? [at, at - 1] : [at]).filter { (0...firsts.count).contains($0) }
+                    let showing: [Int] = (drag > 0 ? [at + 1, at] : drag < 0 ? [at, at - 1] : [at]).filter { (0...last).contains($0) }
                     ZStack {
                         ForEach(showing, id: \.self) { number in
                             let turning = number != showing.first
                             Group {
-                                if number == 0 {
-                                    passportSheet(firsts)
+                                if number < stamps {
+                                    passportSheet(firsts, page: number)
                                 } else {
-                                    sheet(firsts[min(number, firsts.count) - 1], number: number, of: firsts.count, startAfter: 0.7)
+                                    sheet(firsts[min(number - stamps + 1, firsts.count) - 1], number: number - stamps + 1, of: firsts.count, startAfter: 0.7)
                                 }
                             }
                             .modifier(PageFold(turn: turnStyle == "fold" && turning ? (drag > 0 ? drag : 1 + drag) : 0, lift: turning ? lift : 0, top: fromTop, back: blankSheet))
                             .modifier(PageFlip(turn: turnStyle != "fold" && turning ? (drag > 0 ? drag : 1 + drag) : 0, back: blankSheet))
                             .zIndex(turning ? 1 : 0)
-                            .transition(.asymmetric(insertion: number == 0 ? .opacity : .scale(scale: 0.35).combined(with: .opacity), removal: .opacity))
+                            .transition(.asymmetric(insertion: number < stamps ? .opacity : .scale(scale: 0.35).combined(with: .opacity), removal: .opacity))
                         }
                     }
                     .contentShape(Rectangle())
@@ -214,7 +255,7 @@ struct CrayonBookMock2: View {
                             let pull = -value.translation.width / 300
                             var cover = 0.0
                             if pull > 0 {
-                                drag = at < firsts.count ? min(1, pull) : 0
+                                drag = at < last ? min(1, pull) : 0
                                 fromTop = value.startLocation.y < 280
                                 lift = value.translation.height
                             } else if at > 0 {
@@ -241,10 +282,10 @@ struct CrayonBookMock2: View {
                     // three-finger swipe and by two named actions (review, 4 December 2026).
                     .accessibilityElement(children: .contain)
                     .accessibilityScrollAction { edge in
-                        if edge == .trailing, at < firsts.count { leaf(forward: true) }
+                        if edge == .trailing, at < last { leaf(forward: true) }
                         if edge == .leading, at > 0 { leaf(forward: false) }
                     }
-                    .accessibilityAction(named: "Next page") { if at < firsts.count { leaf(forward: true) } }
+                    .accessibilityAction(named: "Next page") { if at < last { leaf(forward: true) } }
                     .accessibilityAction(named: "Page before") { if at > 0 { leaf(forward: false) } }
                     .overlay(alignment: .topLeading) {
                         if opened != nil {
@@ -253,6 +294,8 @@ struct CrayonBookMock2: View {
                                 guard !settling else { return }
                                 drag = 0
                                 lift = 0
+                                // Back to the page of stamps that holds this first.
+                                stampPage = max(0, (opened ?? 1) - 1) / Self.stampsToAPage
                                 withAnimation(.easeInOut(duration: 0.3)) { opened = nil }
                             } label: {
                                 Label("All firsts", systemImage: "chevron.left").font(.subheadline.weight(.semibold))
@@ -336,7 +379,7 @@ struct CrayonBookMock2: View {
             // Where the book is being read, the pages already turned lie to the left of the fold (Tom,
             // 4 December 2026: "should the flipped over page completely vanish?" then "The strip on the left").
             .background(alignment: .leading) {
-                if browses { turnedPages(passport ? min(opened ?? 0, firsts.count) : page).frame(width: 80).offset(x: -80) }
+                if browses { turnedPages(passport ? place(firsts) : page).frame(width: 80).offset(x: -80) }
             }
             .padding(.leading, browses ? 26 : 12)
             .padding(.trailing, browses ? 16 : 18)
@@ -604,17 +647,10 @@ struct CrayonBookMock2: View {
     }
 
     /// One passport page: every first as a stamp, oldest at the top.
-    private func passportSheet(_ firsts: [Event]) -> some View {
-        var entries = firsts.compactMap { event in
-            event.startedAt.map { PassportPage.Entry(title: event.detail ?? "A first", date: $0, age: child.ageText(at: $0)) }
-        }
-        if UserDefaults.standard.string(forKey: "debugBookFull") == "1", let last = entries.last {
-            // Made up, to show a page with more on it.
-            for (offset, title) in ["First tooth", "First bath", "Slept all night"].enumerated() {
-                let date = Calendar.current.date(byAdding: .day, value: 9 * (offset + 1), to: last.date) ?? last.date
-                entries.append(PassportPage.Entry(title: title, date: date, age: child.ageText(at: date)))
-            }
-        }
+    private func passportSheet(_ firsts: [Event], page: Int = 0) -> some View {
+        let entries = passportEntries(firsts)
+        let from = min(page * Self.stampsToAPage, entries.count)
+        let shown = Array(entries[from..<min(from + Self.stampsToAPage, entries.count)])
         return stacked(
             ZStack {
                 paper
@@ -622,7 +658,7 @@ struct CrayonBookMock2: View {
                     if UserDefaults.standard.string(forKey: "debugPassportBack") == "lines" {
                         PassportBackdropLines()
                     } else {
-                        PassportBackdrop(scene: Int(child.colourIndex) % 2, number: 1, mark: child.medallion, name: child.displayName, ink: child.colourIndex, gutter: 14)
+                        PassportBackdrop(scene: Int(child.colourIndex) % 2, number: page + 1, mark: child.medallion, name: child.displayName, ink: child.colourIndex, gutter: 14)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -630,8 +666,10 @@ struct CrayonBookMock2: View {
                     // Set small and to one side, as a passport names the place on its page.
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("\(child.displayName)'s firsts").font(.footnote.weight(.semibold)).textCase(.uppercase).tracking(2)
-                        if let first = entries.first?.date, let last = entries.last?.date {
-                            Text(first.formatted(.dateTime.month(.wide).year()) + " to " + last.formatted(.dateTime.month(.wide).year()))
+                        if let first = shown.first?.date, let last = shown.last?.date {
+                            // One month is named once, not "December 2026 to December 2026".
+                            let from = first.formatted(.dateTime.month(.wide).year()), to = last.formatted(.dateTime.month(.wide).year())
+                            Text(from == to ? from : from + " to " + to)
                                 .font(.caption2).textCase(.uppercase).tracking(1.4)
                         }
                     }
@@ -643,10 +681,11 @@ struct CrayonBookMock2: View {
                             .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                             .padding(.horizontal, 24).frame(maxHeight: .infinity)
                     }
-                    PassportPage(entries: entries) { index in
-                        guard index < firsts.count, !settling else { return }
+                    PassportPage(entries: shown) { index in
+                        let whole = from + index
+                        guard whole < firsts.count, !settling else { return }
                         drag = 0
-                        withAnimation(reduceMotion ? nil : .spring(duration: 0.45)) { opened = index + 1 }
+                        withAnimation(reduceMotion ? nil : .spring(duration: 0.45)) { opened = whole + 1 }
                     }
                     .padding(.vertical, 8)
                     Color.clear.frame(height: 14)
