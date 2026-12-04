@@ -785,11 +785,12 @@ struct StampSheetMock: View {
 }
 
 /// Keeping a passport stamp readable over the page's line work (Tom, 4 December 2026: the "First smile" stamp
-/// "blends into the background too much" where it lies on the child's medallion in the dark look). Three trials,
-/// none the default yet: "-debugStampClear patch" lays a soft patch of the page's colour under the stamp;
-/// "halo" puts a thin edge of it round the ink; "faint" draws the page's line work fainter instead (PassportBackdrop).
+/// "blends into the background too much" where it lies on the child's medallion in the dark look). Tom chose the
+/// soft patch of the page's colour under the stamp, of three trials. The others are kept: "-debugStampClear halo"
+/// puts a thin edge of it round the ink, "faint" draws the page's line work fainter instead (PassportBackdrop),
+/// and "off" is the stamp as it was.
 struct StampClear<Outline: Shape>: ViewModifier {
-    static var style: String { UserDefaults.standard.string(forKey: "debugStampClear") ?? "" }
+    static var style: String { UserDefaults.standard.string(forKey: "debugStampClear") ?? "patch" }
     static var page: Color { Color(light: 0xFBF6E9, dark: 0x15141B) }
     let shape: Outline
     let on: Bool
