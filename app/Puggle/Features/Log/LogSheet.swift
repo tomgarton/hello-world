@@ -424,8 +424,13 @@ struct LogSheet: View {
         // The most doses in 24 hours, as the parent set it from the box.
         if let limit = limitCount {
             for child in who {
-                let recent = store.doses(of: name, for: child).compactMap(\.startedAt)
-                    .filter { $0 <= time && $0 > time.addingTimeInterval(-24 * 3600) }
+                let all = store.doses(of: name, for: child).compactMap(\.startedAt)
+                let recent = all.filter { $0 <= time && $0 > time.addingTimeInterval(-24 * 3600) }
+                // A dose set to an earlier time is counted against the ones that came after it too.
+                let after = all.filter { $0 > time && $0 < time.addingTimeInterval(24 * 3600) }
+                if after.count >= limit, recent.count < limit {
+                    return "\(child.displayName) has \(after.count) doses of \(name) logged in the 24 hours after this time. The most you set is \(limit)."
+                }
                 if recent.count >= limit {
                     let next = store.nextDose(of: name, for: child, now: time).map { " The next fits from \($0.formatted(date: .omitted, time: .shortened))." } ?? ""
                     return "\(child.displayName) has had \(recent.count) doses of \(name) in the last 24 hours. The most you set is \(limit).\(next)"
@@ -434,12 +439,16 @@ struct LogSheet: View {
         }
         guard let gap = gapHours else { return nil }
         for child in who {
-            guard let last = store.lastDose(of: name, for: child), let at = last.startedAt else { continue }
-            let since = time.timeIntervalSince(at)
-            if since >= 0 && since < gap * 3600 {
-                let hours = gap.formatted(.number.precision(.fractionLength(0...1)))
+            // The nearest dose on either side of this one's time: a dose logged for an hour ago is checked
+            // against the dose before it and the dose after it (review, 4 December 2026).
+            let times = store.doses(of: name, for: child).compactMap(\.startedAt)
+            guard let at = times.min(by: { abs($0.timeIntervalSince(time)) < abs($1.timeIntervalSince(time)) }),
+                  abs(time.timeIntervalSince(at)) < gap * 3600 else { continue }
+            let hours = gap.formatted(.number.precision(.fractionLength(0...1)))
+            if at <= time {
                 return "\(child.displayName) had \(name) \(Elapsed.short(from: at, to: time)) ago. The gap you set is \(hours) hours."
             }
+            return "\(child.displayName) has \(name) logged at \(at.formatted(date: .omitted, time: .shortened)), \(Elapsed.short(from: time, to: at)) after this time. The gap you set is \(hours) hours."
         }
         return nil
     }

@@ -103,7 +103,16 @@ extension FamilyStore {
         let kind = EventKind(rawValue: entry.kindRaw) ?? .note
         // A pump belongs to the parent and has no children; anything else needs one.
         guard kind == .pump || !children.isEmpty else { return nil }
-        let event = log(kind, for: children, at: entry.startedAt ?? .now, end: entry.endedAt, amountML: entry.amountML,
+        // A child has one sleep running at a time. A running sleep brought back while a newer one runs must
+        // have ended by the time the newer one began, so it comes back ending there; it used to come back
+        // running too, and "Woke up" then ended only one of the two (review, 4 December 2026).
+        var end = entry.endedAt
+        if kind == .sleep, end == nil,
+           let newer = children.compactMap({ activeSleep(for: $0)?.startedAt }).min() {
+            guard let began = entry.startedAt, began < newer else { return nil }
+            end = newer
+        }
+        let event = log(kind, for: children, at: entry.startedAt ?? .now, end: end, amountML: entry.amountML,
                         detail: entry.detail, note: entry.note, dose: entry.dose, value: entry.value)
         clearMark(for: entry.id)
         event.id = entry.id

@@ -398,6 +398,8 @@ final class FamilyStore: ObservableObject {
     func startSleep(for child: Child) {
         guard activeSleep(for: child) == nil else { return }
         if lastSaved?.undo == .resumeSleep { lastSaved = nil }
+        // The Deleted bar lasts until the next save, and this is one.
+        justDeleted = nil
         log(.sleep, for: [child], at: .now)
     }
 
@@ -406,6 +408,7 @@ final class FamilyStore: ObservableObject {
         let awake = children.filter { activeSleep(for: $0) == nil }
         guard !awake.isEmpty else { return }
         if lastSaved?.undo == .resumeSleep { lastSaved = nil }
+        justDeleted = nil
         awake.forEach { log(.sleep, for: [$0], at: .now) }
         let started = awake.compactMap(activeSleep(for:))
         if started.count > 1 { lastSaved = LastSaved(events: started, undo: .delete) }

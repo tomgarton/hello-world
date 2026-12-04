@@ -81,6 +81,7 @@ final class SampleFamily: ObservableObject {
                 sample.roleOverride = role
             }
             sample.refreshRole()
+            MedicineRules.inSample = true
             store = sample
             loading = false
         }
@@ -88,6 +89,7 @@ final class SampleFamily: ObservableObject {
 
     func leave() {
         store = nil
+        MedicineRules.inSample = false
     }
 }
 

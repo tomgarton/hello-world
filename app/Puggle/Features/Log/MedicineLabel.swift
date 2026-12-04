@@ -15,6 +15,8 @@ enum MedicineRules {
 
     /// Takes the family's value for a medicine, without sharing it back.
     static func adopt(gap: Double?, limit: Int?, forKey k: String) {
+        // The family's values belong in the family's own keys, whatever is on screen.
+        let gapsKey = "medicineGaps", limitsKey = "medicineLimits"
         var gaps = UserDefaults.standard.dictionary(forKey: gapsKey) as? [String: Double] ?? [:]
         var limits = UserDefaults.standard.dictionary(forKey: limitsKey) as? [String: Int] ?? [:]
         guard gaps[k] != gap || limits[k] != limit else { return }
@@ -24,8 +26,18 @@ enum MedicineRules {
         UserDefaults.standard.set(limits, forKey: limitsKey)
     }
 
-    private static let gapsKey = "medicineGaps"
-    private static let limitsKey = "medicineLimits"
+    /// True while the sample family is on screen. Rules set there are kept apart from the real family's, are
+    /// never shared with it, and are thrown away on leaving (review, 4 December 2026: a gap tried out on the
+    /// made-up family became the real family's check).
+    static var inSample = false {
+        didSet {
+            guard inSample != oldValue else { return }
+            UserDefaults.standard.removeObject(forKey: "sampleMedicineGaps")
+            UserDefaults.standard.removeObject(forKey: "sampleMedicineLimits")
+        }
+    }
+    private static var gapsKey: String { inSample ? "sampleMedicineGaps" : "medicineGaps" }
+    private static var limitsKey: String { inSample ? "sampleMedicineLimits" : "medicineLimits" }
 
     static func key(_ name: String) -> String { name.trimmingCharacters(in: .whitespaces).lowercased() }
 
@@ -48,7 +60,7 @@ enum MedicineRules {
         var limits = UserDefaults.standard.dictionary(forKey: limitsKey) as? [String: Int] ?? [:]
         limits[k] = limit
         UserDefaults.standard.set(limits, forKey: limitsKey)
-        onSet?(name, gap, limit)
+        if !inSample { onSet?(name, gap, limit) }
     }
 
     /// Every medicine name with a gap or a limit set.

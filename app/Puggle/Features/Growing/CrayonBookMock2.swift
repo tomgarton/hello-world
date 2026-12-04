@@ -1427,6 +1427,7 @@ struct PassportBookTrial: View {
                     Text("\(child.displayName) has no firsts yet. Add a milestone and it is stamped here.")
                         .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                         .padding(.horizontal, 40).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 4)
+                        .zIndex(3)
                 }
             } else {
                 Palette.sand.ignoresSafeArea()
@@ -1477,6 +1478,9 @@ struct PassportBookTrial: View {
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 16)
             .padding(.top, 6)
+            // Above the book, which was lifted over the back board: the scrapbook covered this menu, and with
+            // it the only way to another child's book or back to the passport (review, 4 December 2026).
+            .zIndex(3)
         }
     }
 }
