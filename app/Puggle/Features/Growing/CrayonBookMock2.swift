@@ -1637,7 +1637,7 @@ struct MonthBirthdayPage: View {
                 .font(.system(.body, design: .rounded)).foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center).padding(.horizontal, 36).padding(.top, 22)
             Spacer(minLength: 0)
-            Button("The book added this page. Remove it") { asking = true }
+            Button("Remove this page the book added") { asking = true }
                 .font(.footnote).foregroundStyle(Palette.muted.opacity(0.9))
                 .frame(minHeight: 44)
                 .padding(.bottom, 6)

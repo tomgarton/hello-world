@@ -574,7 +574,7 @@ struct GuideView: View {
                 }
                 Button("Keep it", role: .cancel) {}
             } message: {
-                Text("The table and photo go from every phone in the family. Entries already logged stay.")
+                Text("The table and photo go from every iPhone in the family. Entries already logged stay.")
             }
         }
         .foregroundStyle(Palette.ink)

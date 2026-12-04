@@ -327,8 +327,8 @@ extension Event {
             if endedAt == nil { return "Feeding" }
             if leftSeconds > 0 || rightSeconds > 0 {
                 var parts: [String] = []
-                if leftSeconds > 0 { parts.append("left \(Elapsed.minutes(leftSeconds))") }
-                if rightSeconds > 0 { parts.append("right \(Elapsed.minutes(rightSeconds))") }
+                if leftSeconds > 0 { parts.append("Left \(Elapsed.minutes(leftSeconds))") }
+                if rightSeconds > 0 { parts.append("Right \(Elapsed.minutes(rightSeconds))") }
                 return "Breastfeed · " + parts.joined(separator: " · ")
             }
             let side = (detail ?? "").isEmpty ? "" : " · \(detail!.lowercased().firstUpper)"

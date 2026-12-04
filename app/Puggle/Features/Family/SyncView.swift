@@ -153,7 +153,7 @@ struct SyncView: View {
                 if let off {
                     card { Text(off).foregroundStyle(Palette.muted) }
                 } else {
-                    heading("This phone")
+                    heading("This iPhone")
                     card { sending }
                     Text(note)
                         .font(.body)

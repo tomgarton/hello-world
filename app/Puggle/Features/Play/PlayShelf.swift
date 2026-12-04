@@ -20,7 +20,7 @@ struct PlayShelfView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Hand over the phone. To come back, hold the close button for a moment.")
+                    Text("Hand over the iPhone. To come back, hold the close button for a moment.")
                         .font(.subheadline)
                         .foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)

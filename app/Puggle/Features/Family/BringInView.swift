@@ -39,9 +39,9 @@ struct BringInView: View {
                     done = store.bringOwnChildrenIn()
                 }
                 .buttonStyle(PillButtonStyle())
-                Button("Not now") { dismiss() }
+                Button("Decide later") { dismiss() }
                     .buttonStyle(PillButtonStyle(primary: false))
-                Text("Not now keeps them on this iPhone, out of sight. You can bring them in later from the Family tab.")
+                Text("Decide later keeps them on this iPhone, out of sight. You can bring them in later from the Family tab.")
                     .font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             } else {
                 Button(done == nil ? "Close" : "Done") { dismiss() }.buttonStyle(PillButtonStyle())

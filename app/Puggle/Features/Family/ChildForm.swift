@@ -394,7 +394,7 @@ struct ChildDetailView: View {
             }
             Button("Keep it", role: .cancel) {}
         } message: {
-            Text("\(child.displayName)'s entries will be gone from every phone in the family.")
+            Text("\(child.displayName)'s entries will be gone from every iPhone in the family.")
         }
         .onAppear {
             guard !loaded else { return }

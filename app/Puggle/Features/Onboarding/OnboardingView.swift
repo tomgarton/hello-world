@@ -626,7 +626,7 @@ struct OnboardingView: View {
                 Button("Open Today") { finish() }
                     .buttonStyle(PillButtonStyle())
                 HStack(spacing: 4) {
-                    Text("Tilt the phone, or throw a shape.").foregroundStyle(Palette.muted)
+                    Text("Tilt the iPhone, or throw a shape.").foregroundStyle(Palette.muted)
                     Button("Drop again") {
                         heapLanded = false
                         heapRound += 1

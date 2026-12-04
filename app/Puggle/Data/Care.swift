@@ -229,8 +229,8 @@ enum CareLine {
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
         let time = date.formatted(date: .omitted, time: .shortened)
         switch days {
-        case ..<1: return "Booked · today \(time)"
-        case 1: return "Booked · tomorrow \(time)"
+        case ..<1: return "Booked · Today \(time)"
+        case 1: return "Booked · Tomorrow \(time)"
         case 2..<7: return "Booked · \(date.formatted(.dateTime.weekday(.wide))) \(time)"
         default: return "Booked · \(date.formatted(.dateTime.day().month(.wide)))"
         }

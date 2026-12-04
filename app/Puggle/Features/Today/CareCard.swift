@@ -118,7 +118,7 @@ struct CareCard: View {
                 }
                 // One run of words, so the smaller "usually" part sits on the same baseline as the rest.
                 (Text(who + text(item, entry.done, last: last)).font(.subheadline)
-                    + Text(pastUsual && gap != nil ? " · usually \(gap?.text.lowercased() ?? "")" : "").font(.footnote))
+                    + Text(pastUsual && gap != nil ? " · Usually \(gap?.text.lowercased() ?? "")" : "").font(.footnote))
                     .foregroundStyle(Palette.muted)
             }
             .accessibilityElement(children: .combine)

@@ -97,7 +97,7 @@ extension FamilyStore {
         return next
     }
 
-    /// "2 of 3 in 24 hours · next from 19:45", for the medicine sheet.
+    /// "2 of 3 in 24 hours · Next from 19:45", for the medicine sheet.
     func doseSummary(of name: String, for child: Child, now: Date = .now) -> String? {
         let given = doses(of: name, for: child).compactMap(\.startedAt).filter { $0 <= now }
         guard let last = given.last else { return nil }
@@ -107,7 +107,7 @@ extension FamilyStore {
             parts.append("\(recent) of \(limit) in 24 hours")
         }
         if let next = nextDose(of: name, for: child, now: now), next > now {
-            parts.append("next from \(next.formatted(date: .omitted, time: .shortened))")
+            parts.append("Next from \(next.formatted(date: .omitted, time: .shortened))")
         }
         return parts.joined(separator: " · ")
     }

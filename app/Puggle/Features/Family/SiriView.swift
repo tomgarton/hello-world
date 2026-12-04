@@ -60,7 +60,7 @@ struct SiriView: View {
             } header: {
                 Text("On the Action button")
             } footer: {
-                Text("One press starts a sleep, without unlocking the phone.")
+                Text("One press starts a sleep, without unlocking the iPhone.")
             }
             .listRowBackground(Palette.paper)
 
@@ -71,7 +71,7 @@ struct SiriView: View {
             } header: {
                 Text("A dark look at bedtime")
             } footer: {
-                Text("Only the app goes dark. The rest of the phone doesn't change.")
+                Text("Only the app goes dark. The rest of the iPhone doesn't change.")
             }
             .listRowBackground(Palette.paper)
         }

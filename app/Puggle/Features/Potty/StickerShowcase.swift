@@ -411,7 +411,7 @@ struct StickerDetailView: View {
                 }
                 .padding(.horizontal, 24)
                 Spacer(minLength: 0)
-                Text("Turn it with your finger, or tilt the phone")
+                Text("Turn it with your finger, or tilt the iPhone")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
                     .padding(.bottom, 12)

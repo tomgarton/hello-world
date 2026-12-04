@@ -140,7 +140,7 @@ private struct BackupSheet: View {
                 Button("Go back", role: .destructive) { confirmingAgain = true }
                 Button("Keep things as they are", role: .cancel) {}
             } message: {
-                Text("Everything logged since \(entry.takenAt.formatted(date: .abbreviated, time: .shortened)) will go\(Persistence.cloudSyncEnabled ? ", on every phone in the family" : "").")
+                Text("Everything logged since \(entry.takenAt.formatted(date: .abbreviated, time: .shortened)) will go\(Persistence.cloudSyncEnabled ? ", on every iPhone in the family" : "").")
             }
             .alert("Lose what's been logged since?", isPresented: $confirmingAgain) {
                 Button("Go back to this backup", role: .destructive) { goBack() }

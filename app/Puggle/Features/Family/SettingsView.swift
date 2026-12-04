@@ -124,7 +124,7 @@ struct SettingsView: View {
         Section {
             menuRow {
                 named("Layout", todayLayout == TodayLayout.tiles.rawValue ? "One set of tiles for the family, under the children."
-                                                                          : "Each child has their own facts and actions.")
+                                                                          : "Each child has their own times and buttons.")
                 Spacer(minLength: 8)
                 Picker("Layout", selection: $todayLayout) {
                     ForEach(TodayLayout.allCases) { Text($0.title).tag($0.rawValue) }

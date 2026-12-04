@@ -136,7 +136,7 @@ struct HelpView: View {
             ]),
             Topic(id: "Sleep and feeds", symbol: "moon", answers: [
                 ("I forgot to start the sleep timer",
-                 "Tap the child's row on Today and choose Past sleep, then enter when they fell asleep and woke."),
+                 "Tap the child's name on Today and choose Past sleep, then enter when they fell asleep and woke."),
                 ("I forgot to stop the sleep timer",
                  "Open the sleep in History, tap Edit, switch off Still asleep and set when they woke. The app also asks about a timer left running for 14 hours."),
                 ("They woke in the night and went back down",

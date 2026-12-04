@@ -67,7 +67,7 @@ struct CloudCheckView: View {
         // What this phone holds.
         let family = store.existingFamily()
         let children = family?.children?.count ?? 0
-        say(family == nil ? "On this phone: no family" : "On this phone: a family with \(children) children")
+        say(family == nil ? "On this iPhone: no family" : "On this iPhone: a family with \(children) children")
         let persistence = store.persistence
         if let family {
             let place = family.objectID.persistentStore == persistence.sharedStore ? "shared with you" : "your own"
@@ -96,7 +96,7 @@ struct CloudCheckView: View {
             let events = (family.events ?? []).filter { !$0.isDeleted }
             let waiting = events.filter { persistence.container.record(for: $0.objectID) == nil }
             let newest = waiting.compactMap(\.createdAt).max()
-            say("Entries on this phone: \(events.count). Not yet in iCloud: \(waiting.count)" +
+            say("Entries on this iPhone: \(events.count). Not yet in iCloud: \(waiting.count)" +
                 (newest.map { ", the newest made \($0.formatted(date: .omitted, time: .shortened))" } ?? ""))
         }
         // What has been sent and fetched since the app was opened.
@@ -131,8 +131,8 @@ struct CloudCheckView: View {
 
         // The invite.
         guard let family else { return }
-        guard let share = persistence.existingShare(for: family) else { say("Invite: none made on this phone"); return }
-        say("Invite on this phone: yes, in zone \(share.recordID.zoneID.zoneName), \(share.participants.count) people, link \(share.url == nil ? "missing" : "present")")
+        guard let share = persistence.existingShare(for: family) else { say("Invite: none made on this iPhone"); return }
+        say("Invite on this iPhone: yes, in zone \(share.recordID.zoneID.zoneName), \(share.participants.count) people, link \(share.url == nil ? "missing" : "present")")
         let database = family.objectID.persistentStore == persistence.sharedStore ? cloud.sharedCloudDatabase : cloud.privateCloudDatabase
         do {
             let found = try await database.record(for: share.recordID)

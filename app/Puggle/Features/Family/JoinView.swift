@@ -212,7 +212,7 @@ struct JoinView: View {
             }
             .buttonStyle(PillButtonStyle())
             .disabled(stage == .joining)
-            Button("Not now") { dismiss() }
+            Button("Join later") { dismiss() }
                 .buttonStyle(PillButtonStyle(primary: false))
                 .disabled(stage == .joining)
         case .joined:
@@ -222,10 +222,10 @@ struct JoinView: View {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
             .buttonStyle(PillButtonStyle())
-            Button("Not now") { dismiss() }.buttonStyle(PillButtonStyle(primary: false))
+            Button("Close") { dismiss() }.buttonStyle(PillButtonStyle(primary: false))
         case .failed(.offline), .failed(.other):
             Button("Try again") { join() }.buttonStyle(PillButtonStyle())
-            Button("Not now") { dismiss() }.buttonStyle(PillButtonStyle(primary: false))
+            Button("Close") { dismiss() }.buttonStyle(PillButtonStyle(primary: false))
         case .failed(.used):
             Button("Close") { dismiss() }.buttonStyle(PillButtonStyle())
         }

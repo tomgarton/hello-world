@@ -34,9 +34,9 @@ struct HistoryView: View {
         let what = EventKind(rawValue: kindFilter)?.title.lowercased()
         let who = filterChild?.displayName
         switch (what, who) {
-        case let (what?, who?): return "Only \(what) for \(who)"
-        case let (what?, nil): return "Only \(what)"
-        case let (nil, who?): return "Only \(who)"
+        case let (what?, who?): return "Showing \(what) for \(who)"
+        case let (what?, nil): return "Showing \(what)"
+        case let (nil, who?): return "Showing \(who)"
         default: return ""
         }
     }

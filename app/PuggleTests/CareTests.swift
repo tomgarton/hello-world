@@ -72,7 +72,7 @@ final class CareTests: XCTestCase {
         let calendar = Calendar.current
         let now = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: .now)!
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now)!.addingTimeInterval(3600)
-        XCTAssertTrue(CareLine.booked(tomorrow, now: now).hasPrefix("Booked · tomorrow "))
+        XCTAssertTrue(CareLine.booked(tomorrow, now: now).hasPrefix("Booked · Tomorrow "))
         let later = calendar.date(byAdding: .day, value: 20, to: now)!
         XCTAssertEqual(CareLine.booked(later, now: now), "Booked · " + later.formatted(.dateTime.day().month(.wide)))
     }
