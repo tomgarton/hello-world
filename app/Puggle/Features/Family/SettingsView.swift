@@ -315,6 +315,10 @@ struct SampleStrip: ViewModifier {
     var overScene = false
     /// On Milestones the foot of the screen belongs to the book and its page arrows, so the pill stays up.
     var staysHigh = false
+    /// On History the "Deleted" bar rises from the foot of the screen. While it shows, the pill moves to the
+    /// top: it used to sit over the bar's words (seen 4 December 2026).
+    var barBelow = false
+    @EnvironmentObject private var store: FamilyStore
 
     func body(content: Content) -> some View {
         switch sample.isOn ? Self.style : "off" {
@@ -334,6 +338,7 @@ struct SampleStrip: ViewModifier {
             // child picker. There the pill sits low, just above the tab bar, where it covers nothing that can
             // be tapped. "-debugPillPlace top" puts it back at the top.
             let low = !overScene && !staysHigh && UserDefaults.standard.string(forKey: "debugPillPlace") != "top"
+                && !(barBelow && store.justDeleted != nil)
             content.overlay(alignment: overScene ? .topLeading : (low ? .bottom : .top)) {
                 // The label, then a small button of its own to leave: only the button leaves, so a stray tap on
                 // the words does nothing. "-debugPillLeave x" draws it as a cross, "underline" as it first was.
