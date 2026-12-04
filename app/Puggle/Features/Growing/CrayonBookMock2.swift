@@ -442,6 +442,8 @@ struct CrayonBookMock2: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.black.opacity(0.08), lineWidth: 1)
         }
+        // The grain is a picture with nothing to say.
+        .accessibilityHidden(true)
     }
 
     private var blankSheet: some View {
@@ -1463,8 +1465,13 @@ struct PassportBookTrial: View {
                             }
                         })
                     .allowsHitTesting(!opened)
+                    // One button. The leather, the cover and the words under it were each a button of their own,
+                    // and the leather had no name (5 December 2026).
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(child.displayName)\u{2019}s passport, closed")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Opens the passport")
+                    .accessibilityAction { openCover() }
                     .accessibilityHidden(opened)
                     // Past edge-on the cover lies to the left of the pages and under them, as a real one does.
                     .zIndex(coverTurn > 0.5 ? 0.5 : 2)
