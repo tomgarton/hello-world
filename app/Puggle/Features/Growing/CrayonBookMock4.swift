@@ -2246,6 +2246,9 @@ struct PassportLeatherMock: View {
             board.fill(.black.opacity(0.34))
             // Light falls from the upper left.
             board.fill(LinearGradient(colors: [.white.opacity(0.10), .clear, .black.opacity(0.14)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            // The board's edge is rounded over: lit along the top and left, dark along the bottom and right.
+            board.strokeBorder(LinearGradient(colors: [.white.opacity(0.30), .clear, .black.opacity(0.40)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.2)
+                .blur(radius: 0.6).clipShape(board)
             Image(uiImage: Grain.image).resizable(resizingMode: .tile).foregroundStyle(.black).opacity(0.22).clipShape(board)
             Image(uiImage: Grain.image).resizable(resizingMode: .tile).foregroundStyle(.white).opacity(0.05).scaleEffect(x: -1).clipShape(board)
             // A line pressed in round the edge: dark, with a lit line just inside it.
@@ -2273,14 +2276,23 @@ struct PassportLeatherMock: View {
 /// leather, pressing and foil as the ending of `MedallionWelcomeMock`. Drawn 356 by 470 and scaled to fit.
 struct StampedPassportCover: View {
     @ObservedObject var child: Child
+    /// True where the cover lies over the book's own pages and takes their size, whatever shape that is.
+    var fills = false
     private let bare = UserDefaults.standard.string(forKey: "debugMedallionFoil") == "bare"
 
     var body: some View {
         GeometryReader { area in
-            let scale = min(area.size.width / 356, area.size.height / 470)
+            let scale = fills ? area.size.width / 356 : min(area.size.width / 356, area.size.height / 470)
+            let tall = fills ? area.size.height / scale : 470
             ZStack {
+                // The board has a thickness: its edge shows below and to the right.
+                ForEach([3, 2, 1], id: \.self) { layer in
+                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(MedallionInk.line(child.colourIndex))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.black.opacity(0.50 + 0.06 * Double(layer))))
+                        .frame(width: 356, height: tall).offset(x: CGFloat(layer) * 0.9, y: CGFloat(layer) * 1.1)
+                }
                 PassportLeatherMock(name: child.displayName, colour: MedallionInk.line(child.colourIndex), bare: bare)
-                    .frame(width: 356, height: 470)
+                    .frame(width: 356, height: tall)
                 Group {
                     Circle().fill(.black.opacity(0.03)).frame(width: 308, height: 308)
                     Circle().strokeBorder(LinearGradient(colors: [.black.opacity(0.45), .clear, .white.opacity(0.3)],
@@ -2290,7 +2302,7 @@ struct StampedPassportCover: View {
                 }
                 .offset(y: -24)
             }
-            .frame(width: 356, height: 470)
+            .frame(width: 356, height: tall)
             .scaleEffect(scale)
             .frame(width: area.size.width, height: area.size.height)
         }
