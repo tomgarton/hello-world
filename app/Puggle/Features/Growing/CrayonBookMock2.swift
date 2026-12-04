@@ -32,8 +32,9 @@ struct CrayonBookMock2: View {
     @State private var drag: Double = 0
     /// How pages turn, for comparing (Tom, 4 December 2026: "Let's compare both"): "flip", the flat sheet
     /// swinging on its spine; "fold", the paper folded over along a line that follows the finger, the way
-    /// the web's page-flip books do it; "curl", Apple's own page curl. Set with "-debugPageTurn".
-    private let turnStyle = UserDefaults.standard.string(forKey: "debugPageTurn") ?? "flip"
+    /// the web's page-flip books do it; "curl", Apple's own page curl. Set with "-debugPageTurn". Tom chose the fold (4 December 2026: "Our fold
+    /// looks better"); the other two are kept.
+    private let turnStyle = UserDefaults.standard.string(forKey: "debugPageTurn") ?? "fold"
     /// For the fold: how far the finger has moved up or down, and whether it took hold of the top corner.
     @State private var lift: Double = 0
     @State private var fromTop = false
@@ -170,7 +171,8 @@ struct CrayonBookMock2: View {
                                     sheet(firsts[min(number, firsts.count) - 1], number: number, of: firsts.count, startAfter: 0.7)
                                 }
                             }
-                            .modifier(PageFlip(turn: turning ? (drag > 0 ? drag : 1 + drag) : 0, back: blankSheet))
+                            .modifier(PageFold(turn: turnStyle == "fold" && turning ? (drag > 0 ? drag : 1 + drag) : 0, lift: turning ? lift : 0, top: fromTop, back: blankSheet))
+                            .modifier(PageFlip(turn: turnStyle != "fold" && turning ? (drag > 0 ? drag : 1 + drag) : 0, back: blankSheet))
                             .zIndex(turning ? 1 : 0)
                             .transition(.asymmetric(insertion: number == 0 ? .opacity : .scale(scale: 0.35).combined(with: .opacity), removal: .opacity))
                         }
@@ -183,8 +185,12 @@ struct CrayonBookMock2: View {
                             var cover = 0.0
                             if pull > 0 {
                                 drag = at < firsts.count ? min(1, pull) : 0
+                                fromTop = value.startLocation.y < 280
+                                lift = value.translation.height
                             } else if at > 0 {
                                 drag = max(-1, pull)
+                                fromTop = value.startLocation.y < 280
+                                lift = value.translation.height
                             } else {
                                 drag = 0
                                 cover = min(1, -pull)
@@ -738,7 +744,13 @@ private struct PageFold<Back: View>: ViewModifier, Animatable {
         content
             .mask {
                 GeometryReader { area in
-                    if let line = line(in: area.size) { line.side(far: false).fill(.black) } else { Rectangle().fill(.black) }
+                    if let line = line(in: area.size) {
+                        // A turning page is one sheet: the edges of the pages under it stay with the book,
+                        // drawn by the page below, so they do not fold away with it or show twice.
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black).mask { line.side(far: false).fill(.black) }
+                    } else {
+                        Rectangle().fill(.black).padding(-60)
+                    }
                 }
             }
             .overlay {
@@ -754,17 +766,28 @@ private struct PageFold<Back: View>: ViewModifier, Animatable {
                             // The back of the page, folded over: darker in the crease, lit where it bows.
                             back
                                 .overlay {
-                                    LinearGradient(stops: [.init(color: .black.opacity(0.26), location: 0),
-                                                           .init(color: .white.opacity(0.20), location: 0.16),
-                                                           .init(color: .clear, location: 0.45),
-                                                           .init(color: .black.opacity(0.10), location: 1)],
+                                    LinearGradient(stops: [.init(color: .black.opacity(0.15), location: 0),
+                                                           .init(color: .white.opacity(0.22), location: 0.14),
+                                                           .init(color: .clear, location: 0.40),
+                                                           .init(color: .black.opacity(0.05), location: 1)],
                                                    startPoint: line.unit(0, in: area.size), endPoint: line.unit(line.reach * 2, in: area.size))
                                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 }
-                                .brightness(-0.03)
+                                // The sheet's own edge, so the folded paper has a rim where it lies on the page.
+                                .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.black.opacity(0.16), lineWidth: 1) }
                                 .mask { line.side(far: true).fill(.black) }
                                 .transformEffect(line.mirror)
-                                .shadow(color: .black.opacity(0.30 * strength), radius: 12, x: -6, y: 5)
+                                // Its shadow falls away from the crease, onto the part of the page still lying flat.
+                                .shadow(color: .black.opacity(0.16 * strength), radius: 3, x: -line.across.dx * 2, y: -line.across.dy * 2)
+                                .shadow(color: .black.opacity(0.26 * strength), radius: 14, x: -line.across.dx * 9, y: -line.across.dy * 9 + 4)
+                            // The crease itself catches the light.
+                            Path { path in
+                                path.move(to: CGPoint(x: line.middle.x + line.along.dx * 4000, y: line.middle.y + line.along.dy * 4000))
+                                path.addLine(to: CGPoint(x: line.middle.x - line.along.dx * 4000, y: line.middle.y - line.along.dy * 4000))
+                            }
+                            .stroke(.white.opacity(0.55 * strength), lineWidth: 1.4)
+                            .blur(radius: 0.5)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                     }
                 }
