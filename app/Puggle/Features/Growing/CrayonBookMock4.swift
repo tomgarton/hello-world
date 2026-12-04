@@ -293,6 +293,7 @@ struct FirstStamp: View {
             .mask { StampWearMask(wear: wear).padding(-frame.reach) }
         }
         .foregroundStyle(ink.colour)
+        .modifier(StampClear(shape: frame.outline, on: title != nil))
         // A stamp is one size, as a real one is. At large text sizes the date is written out under it (StampedDate).
         .dynamicTypeSize(.large)
         .rotationEffect(.degrees(tilt))
@@ -783,6 +784,30 @@ struct StampSheetMock: View {
     }
 }
 
+/// Keeping a passport stamp readable over the page's line work (Tom, 4 December 2026: the "First smile" stamp
+/// "blends into the background too much" where it lies on the child's medallion in the dark look). Three trials,
+/// none the default yet: "-debugStampClear patch" lays a soft patch of the page's colour under the stamp;
+/// "halo" puts a thin edge of it round the ink; "faint" draws the page's line work fainter instead (PassportBackdrop).
+struct StampClear<Outline: Shape>: ViewModifier {
+    static var style: String { UserDefaults.standard.string(forKey: "debugStampClear") ?? "" }
+    static var page: Color { Color(light: 0xFBF6E9, dark: 0x15141B) }
+    let shape: Outline
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        switch on ? Self.style : "" {
+        case "patch":
+            content.background { shape.fill(Self.page.opacity(0.62)).padding(-4).blur(radius: 7) }
+        case "halo":
+            content.compositingGroup()
+                .shadow(color: Self.page, radius: 1.2)
+                .shadow(color: Self.page.opacity(0.9), radius: 2.5)
+        default:
+            content
+        }
+    }
+}
+
 /// A first's stamp on its page. The stamp does not grow with the text size, so past the ordinary sizes the date and
 /// age are also written in plain text under it (Tom, 30 November 2026).
 struct StampedDate: View {
@@ -971,7 +996,10 @@ struct PassportBackdrop: View {
                     let w = size.width - gutter
                     var context = context
                     context.translateBy(x: gutter, y: 0)
+                    // Fainter line work, a trial for stamps that are hard to read over it (StampClear).
+                    if StampClear<Rectangle>.style == "faint" { context.opacity = 0.5 }
                     Guilloche.draw(Guilloche.layers(CGSize(width: w, height: h), mark: mark, lettered: lettered, ink: MedallionInk.childs ? ink : nil), in: context, night: night)
+                    context.opacity = 1
                     if lettered {
                         // Tiny lettering (Tom, 3 December 2026): the frame's inner line is the child's name, over and over,
                         // to be read only up close, as the fine lines on a passport page turn out to be words.
