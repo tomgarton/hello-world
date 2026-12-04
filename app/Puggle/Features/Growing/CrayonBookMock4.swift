@@ -176,8 +176,6 @@ struct FirstStamp: View {
     var title: String?
     /// A second ink for the date, as a real passport stamp often has (Tom's references, 3 December 2026).
     var dateInk: Color?
-    /// Whether VoiceOver reads the stamp. Off where the same date is written out in words beside it.
-    var spoken = true
 
     private var picture: some View {
         Group {
@@ -195,27 +193,20 @@ struct FirstStamp: View {
         }
     }
 
-    /// Letters set round the rim, as the potty stamps set their date. They are drawn as one picture: as a view
-    /// each, VoiceOver found every letter by itself, "5", "D", "E", "C", whatever was hidden (review 2A2,
-    /// 5 December 2026). The stamp says its date once, from the clear element over it.
+    /// Letters set round the rim, as the potty stamps set their date.
     private func rim(_ words: String, size: CGFloat, step: Double, top: Bool) -> some View {
         let letters = Array(words)
-        let colour = ink.colour
-        return Canvas { context, area in
-            let reach: CGFloat = top ? 53 : 54
-            for (index, letter) in letters.enumerated() {
+        return ZStack {
+            ForEach(Array(letters.enumerated()), id: \.offset) { index, letter in
                 let angle = (Double(index) - Double(letters.count - 1) / 2) * step
                 let radians = angle * .pi / 180
-                var turned = context
-                turned.translateBy(x: area.width / 2 + CGFloat(sin(radians)) * reach,
-                                   y: area.height / 2 + CGFloat(cos(radians)) * reach * (top ? -1 : 1))
-                turned.rotate(by: .degrees(top ? angle : -angle))
-                turned.draw(Text(String(letter)).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundStyle(colour),
-                            at: .zero)
+                let reach: CGFloat = top ? 53 : 54
+                Text(String(letter))
+                    .font(.system(size: size, weight: .heavy, design: .rounded))
+                    .rotationEffect(.degrees(top ? angle : -angle))
+                    .offset(x: CGFloat(sin(radians)) * reach, y: CGFloat(cos(radians)) * reach * (top ? -1 : 1))
             }
         }
-        .frame(width: 150, height: 150)
-        .accessibilityHidden(true)
     }
 
     var body: some View {
@@ -308,17 +299,8 @@ struct FirstStamp: View {
         // A stamp is one size, as a real one is. At large text sizes the date is written out under it (StampedDate).
         .dynamicTypeSize(.large)
         .rotationEffect(.degrees(tilt))
-        // The drawing is kept from VoiceOver whole, and one clear element over it says the stamp once. Left to
-        // "ignore the children", the letters round a postmark were still each read out: "5", "D", "E", "C"
-        // (review 2A2, 5 December 2026).
-        .accessibilityHidden(true)
-        .overlay {
-            if spoken {
-            Color.clear
-                .accessibilityElement()
-                .accessibilityLabel((title.map { $0 + ", " } ?? "") + date.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
-            }
-        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((title.map { $0 + ", " } ?? "") + date.formatted(.dateTime.day().month(.wide).year()) + (age.isEmpty ? "" : ", at \(age)"))
     }
 }
 
@@ -846,11 +828,11 @@ struct StampedDate: View {
         // At the very largest sizes the stamp gives up some room to the words.
         let small = textSize.isAccessibilitySize
         VStack(spacing: small ? 2 : 12) {
-            FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: date, age: age, tilt: tilt, seed: seed,
-                       spoken: textSize <= .xLarge)
+            FirstStamp(mark: look.mark, ink: look.ink, frame: look.frame, date: date, age: age, tilt: tilt, seed: seed)
                 .scaleEffect(small ? 0.7 : 1)
                 .padding(.vertical, small ? -4 : 0)
                 .offset(x: shift)
+                .accessibilityHidden(textSize > .xLarge)
             if textSize > .xLarge {
                 VStack(spacing: 0) {
                     Text(date.formatted(.dateTime.day().month(.wide).year()))
