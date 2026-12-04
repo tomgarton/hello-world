@@ -817,7 +817,8 @@ struct LastSavedRow: View {
         }
     }
 
-    private var matched: Bool { UserDefaults.standard.string(forKey: "debugSavedBar") == "match" }
+    private var barStyle: String { UserDefaults.standard.string(forKey: "debugSavedBar") ?? "" }
+    private var matched: Bool { barStyle == "match" }
 
     private func bar(title: String, text: String, dismiss: @escaping () -> Void,
                      @ViewBuilder buttons: () -> some View) -> some View {
@@ -839,17 +840,19 @@ struct LastSavedRow: View {
             .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
             if !big { Spacer(minLength: 0) }
-            HStack(spacing: 8) { buttons() }
+            // Underneath the words, the buttons get the same room below as the words have above.
+            HStack(spacing: 8) { buttons() }.padding(.bottom, big ? 6 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, matched ? 20 : 14)
         .padding(.trailing, matched ? 10 : 8)
         .padding(.vertical, matched ? 8 : 6)
         .background(Palette.ink, in: RoundedRectangle(cornerRadius: matched ? 30 : 18, style: .continuous))
-        // A trial, for Tom to choose: the bar as wide as the tab bar under it, with its rounder corners and
-        // a little more air between the two. "-debugSavedBar match" shows it; the default is the bar as it was.
-        .padding(.horizontal, matched ? 5 : 0)
-        .padding(.bottom, matched ? 4 : 0)
+        // As wide as the tab bar under it, with a little more air between the two, and its own corners kept
+        // (Tom, 4 December 2026: "Yep"). "-debugSavedBar match" also takes the tab bar's rounder corners;
+        // "-debugSavedBar old" is the wider bar with the tighter gap, as it was.
+        .padding(.horizontal, barStyle == "old" ? 0 : 5)
+        .padding(.bottom, barStyle == "old" ? 0 : 4)
         .shadow(color: .black.opacity(0.25), radius: 14, y: 5)
         .modifier(SwipeAway(perform: dismiss))
         .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
