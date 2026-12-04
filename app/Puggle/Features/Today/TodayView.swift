@@ -186,8 +186,10 @@ struct TodayView: View {
             loggingChild = nil
             careKey = nil
             offerSticker()
-        }) { [careKey] kind in
+        }) { [careKey, loggingChild] kind in
             // careKey is captured here so the body reads it and the sheet opens on the item tapped.
+            // The child too: opened from a child's plus, the sheet came up for everyone, so twins had nobody
+            // chosen and other families could get the wrong child (review, 4 December 2026).
             LogSheet(kind: kind, children: loggingChild.map { [$0] } ?? relevant(kind), careKey: careKey) { events in
                 // After a wee, a poo or a try, the child picks a sticker. And after brushing their teeth.
                 if kind == .potty, stickersOn, events.count == 1,

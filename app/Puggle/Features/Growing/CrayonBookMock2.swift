@@ -181,7 +181,9 @@ struct CrayonBookMock2: View {
             // The passport being read lies on its own back board, drawn by the view outside.
             if !(passport && browses) { Palette.sand.ignoresSafeArea() }
             Group {
-                if passport, !firsts.isEmpty {
+                // A passport with no firsts yet has its page of stamps too, empty, and shuts the same way. It used
+                // to open on to the scrapbook's cover, which no drag would close (review, 4 December 2026).
+                if passport {
                     // The page of stamps, then a drawn page for each first. A finger turns them as in the
                     // scrapbook, and pulling the page of stamps to the right brings the cover back over it
                     // (Tom, 4 December 2026: "Yes, both").
@@ -636,6 +638,11 @@ struct CrayonBookMock2: View {
                     .foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, 8)
+                    if entries.isEmpty {
+                        Text("\(child.displayName) has no firsts yet. Add a milestone and it is stamped here.")
+                            .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                            .padding(.horizontal, 24).frame(maxHeight: .infinity)
+                    }
                     PassportPage(entries: entries) { index in
                         guard index < firsts.count, !settling else { return }
                         drag = 0
@@ -1423,7 +1430,7 @@ struct PassportBookTrial: View {
                     // Past edge-on the cover lies to the left of the pages and under them, as a real one does.
                     .zIndex(coverTurn > 0.5 ? 0.5 : 2)
                 }
-                if store.milestones(for: child).isEmpty, form == "scrapbook" || opened {
+                if store.milestones(for: child).isEmpty, form == "scrapbook" {
                     Text("\(child.displayName) has no firsts yet. Add a milestone and it is stamped here.")
                         .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                         .padding(.horizontal, 40).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 4)

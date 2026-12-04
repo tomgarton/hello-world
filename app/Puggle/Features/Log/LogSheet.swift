@@ -65,6 +65,9 @@ struct LogSheet: View {
     @State private var confirmedTwice = false
     /// A sleep whose times look wrong: "Woke up" before "Fell asleep", or on top of another sleep.
     @State private var backwards = false
+    /// A first dated before the child's birthday.
+    @State private var beforeBirth: String?
+    @State private var confirmedBeforeBirth = false
     @State private var overlap: String?
     @State private var confirmedOverlap = false
     /// Solids: how it went. Nappy: the colour. Both optional.
@@ -213,6 +216,15 @@ struct LogSheet: View {
                 Button("Change the times", role: .cancel) {}
             } message: {
                 Text("Woke up is set earlier than Fell asleep. Change one of them to save.")
+            }
+            .alert("Before the birthday?", isPresented: Binding(get: { beforeBirth != nil }, set: { if !$0 { beforeBirth = nil } })) {
+                Button("Save anyway") {
+                    confirmedBeforeBirth = true
+                    save()
+                }
+                Button("Change the day", role: .cancel) {}
+            } message: {
+                Text(beforeBirth ?? "")
             }
             .alert("Two sleeps at once?", isPresented: Binding(get: { overlap != nil }, set: { if !$0 { overlap = nil } })) {
                 Button("Save anyway") {
@@ -1269,6 +1281,15 @@ struct LogSheet: View {
                 Haptics.warning()
                 return
             }
+        }
+
+        // A first dated before the child was born used to save without a word (review, 4 December 2026).
+        if kind == .milestone, !confirmedBeforeBirth,
+           let child = who.first(where: { ($0.birthDate).map { Calendar.current.startOfDay(for: time) < Calendar.current.startOfDay(for: $0) } ?? false }),
+           let birth = child.birthDate {
+            beforeBirth = "\(child.displayName) was born on \(birth.formatted(.dateTime.day().month(.wide).year())). This first is dated before that."
+            Haptics.warning()
+            return
         }
 
         if kind == .medicine {
