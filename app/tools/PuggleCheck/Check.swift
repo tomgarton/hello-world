@@ -46,7 +46,8 @@ struct Checker {
     static let model: [(type: String, fields: [(String, Character)])] = [
         ("CD_Family", [("id", "S"), ("name", "S"), ("createdAt", "D")]),
         ("CD_Child", [("id", "S"), ("name", "S"), ("birthDate", "D"), ("colourIndex", "I"), ("createdAt", "D"), ("feedingRaw", "S"),
-                      ("pottyTraining", "I"), ("archived", "I"), ("family", "S")]),
+                      ("pottyTraining", "I"), ("archived", "I"), ("family", "S"), ("birthMinutes", "I"), ("birthPlace", "S"),
+                      ("birthWeight", "F"), ("medallionRecipe", "S")]),
         ("CD_Event", [("id", "S"), ("kindRaw", "S"), ("startedAt", "D"), ("endedAt", "D"), ("amountML", "F"), ("detail", "S"), ("note", "S"),
                       ("dose", "S"), ("value", "F"), ("sticker", "S"), ("leftSeconds", "F"), ("rightSeconds", "F"), ("runningSide", "S"),
                       ("sideStartedAt", "D"), ("loggedBy", "S"), ("loggedByID", "S"), ("wakings", "S"), ("createdAt", "D"), ("family", "S")]),
