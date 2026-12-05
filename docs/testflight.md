@@ -77,3 +77,7 @@ Uploaded with `zsh tools/testflight.sh` from `1ef30e25` and accepted for process
 ## Third build sent, 4 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `04e15ea0` and accepted for processing. It carries everything since the build from `1ef30e25`: the rest of the first review's top ten, the selected tab in honey when the app is dark, the second review's worst four, the "Last saved" bar as wide as the tab bar, and two fixes for an Undo that lost an entry (Undo after bringing an entry back, and deleting from the Edit sheet). No change to what is stored. Most of these were checked in the simulator only; nothing was tried on a phone before this build.
+
+## Sync check build sent, 5 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `29ce9a46` (branch `sync-check`) and accepted for processing. It is the third build of 4 December (`04e15ea0`) with more in Settings, iCloud check: the full reason for an error, and any link between two parts of iCloud. Sent because Tom's phone stopped sending the family: each launch, the first send fails on the phone with NSCocoaErrorDomain 134060, and sync for the family's store then stops. The cause is not yet known. No change to what is stored.
