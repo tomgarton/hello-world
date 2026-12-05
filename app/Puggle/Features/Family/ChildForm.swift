@@ -363,7 +363,7 @@ struct ChildDetailView: View {
                     Text("This removes \(child.displayName) and everything logged for them, for everyone in the family.")
                 }
             } footer: {
-                Text("Deleting asks twice. It cannot be undone.")
+                Text("Deleting asks twice. A backup is made first, so you can bring them back.")
             }
             .listRowBackground(Palette.paper)
             } else {
