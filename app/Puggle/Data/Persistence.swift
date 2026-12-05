@@ -211,6 +211,8 @@ final class SyncWatch: ObservableObject {
             }
             text += " Items: " + groups.sorted { $0.key < $1.key }.map { "\($0.value.count) × \($0.key) [\($0.value.first)]" }.joined(separator: "; ")
         }
+        // Core Data's own errors say only "A Core Data error occurred" and keep the cause here (5 December 2026).
+        if let reason = detail.userInfo[NSLocalizedFailureReasonErrorKey] as? String { text += " Reason: \(reason)" }
         if let under = detail.userInfo[NSUnderlyingErrorKey] as? NSError, depth < 2 { text += " Under: " + explain(under, depth: depth + 1) }
         return text
     }

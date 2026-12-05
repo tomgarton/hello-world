@@ -794,4 +794,14 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual(RecentlyDeleted.kept([his, hers], children: [try XCTUnwrap(bea.id)]), [hers])
         XCTAssertEqual(RecentlyDeleted.kept([his, hers], children: []), [])
     }
+
+    /// The iCloud check finds an entry whose child is kept in another part of iCloud.
+    func testTheZoneCheckFindsALinkBetweenZones() throws {
+        let event = try XCTUnwrap(store.logEach(.nappy, for: [ollie], detail: "Wet").first)
+        let objects: [NSManagedObject] = [store.currentFamily(), ollie, event]
+        let fine = ZoneCheck.report(objects) { _ in "a" }
+        XCTAssertTrue(fine.contains("  Linked across zones: 0"), "\(fine)")
+        let crossed = ZoneCheck.report(objects) { $0 == event.objectID ? "b" : "a" }
+        XCTAssertTrue(crossed.contains("  Linked across zones: 1"), "\(crossed)")
+    }
 }
