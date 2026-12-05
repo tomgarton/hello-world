@@ -760,4 +760,18 @@ final class FamilyStoreTests: XCTestCase {
         reminders.showSample(false)
         XCTAssertEqual(reminders.reminders.map(\.id), [mine.id])
     }
+
+    /// An imported entry that was deleted and then brought back from a backup stays.
+    func testAnImportedEntryBroughtBackFromABackupStays() throws {
+        let event = try XCTUnwrap(store.logEach(.nappy, for: [ollie], detail: "Wet").first)
+        event.loggedByID = FamilyStore.importPrefix + "test"
+        let id = try XCTUnwrap(event.id)
+        let copy = try XCTUnwrap(store.snapshot(reason: .daily))
+        store.delete(event)
+        XCTAssertEqual(store.currentFamily().events?.count, 0)
+        XCTAssertEqual(store.restoreMissing(from: copy).entries, 1)
+        store.mergeCopies(of: [id]) // as happens whenever entries arrive
+        XCTAssertEqual(store.currentFamily().events?.compactMap(\.id), [id])
+        XCTAssertTrue(store.restoreMissing(from: copy).isNothing)
+    }
 }

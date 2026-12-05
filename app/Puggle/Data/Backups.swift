@@ -259,6 +259,8 @@ extension FamilyStore {
             result.children += 1
         }
         let have = Set((family.events ?? []).filter { !$0.isDeleted }.compactMap(\.id))
+        // Without this, an imported entry deleted since would be taken straight out again (see `mergeCopies`).
+        clearMarks(for: Set(copy.events.map(\.id)).subtracting(have), with: family)
         for saved in copy.events where !have.contains(saved.id) {
             let event = Event(context: context)
             place(event, with: family)

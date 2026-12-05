@@ -539,6 +539,11 @@ extension FamilyStore {
         marks(ids: [id], with: family).forEach(context.delete)
     }
 
+    /// The same for many entries at once, as when a backup brings them back.
+    func clearMarks(for ids: Set<UUID>, with family: Family) {
+        for mark in marks(ids: nil, with: family) where mark.id.map(ids.contains) == true { context.delete(mark) }
+    }
+
     /// When two phones import the same file before they have caught up with each other, iCloud keeps both
     /// copies of every entry. This keeps one. Every phone picks the same one (a deleted mark first, then
     /// the copy made first), so two phones never each remove the other's.
