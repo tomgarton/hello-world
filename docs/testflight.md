@@ -81,3 +81,7 @@ Uploaded with `zsh tools/testflight.sh` from `04e15ea0` and accepted for process
 ## Sync check build sent, 5 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `29ce9a46` (branch `sync-check`) and accepted for processing. It is the third build of 4 December (`04e15ea0`) with more in Settings, iCloud check: the full reason for an error, and any link between two parts of iCloud. Sent because Tom's phone stopped sending the family: each launch, the first send fails on the phone with NSCocoaErrorDomain 134060, and sync for the family's store then stops. The cause is not yet known. No change to what is stored.
+
+## Sync repair build sent, 5 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `cbe56a2a` (branch `sync-check`) and accepted for processing. It is the sync check build with a better iCloud check: it reads where each record is filed from Core Data's own notes, and offers a repair if any are in a different part of iCloud from their family. The likely cause of the 134060 fault, not yet confirmed on Tom's phone.
