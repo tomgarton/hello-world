@@ -81,6 +81,18 @@ final class RecentlyDeleted: ObservableObject {
         save()
     }
 
+    /// Forgets entries whose children are all gone: they have nobody to come back to.
+    func keepOnly(children: Set<UUID>) {
+        entries = Self.kept(entries, children: children)
+        save()
+    }
+
+    /// A pump has no children, so it stays while there is a family at all.
+    static func kept(_ entries: [DeletedEntry], children: Set<UUID>) -> [DeletedEntry] {
+        guard !children.isEmpty else { return [] }
+        return entries.filter { $0.childIDs.isEmpty || !children.isDisjoint(with: $0.childIDs) }
+    }
+
     private func prune() {
         let cutoff = Date.now.addingTimeInterval(-Double(Self.keepDays) * 24 * 3600)
         entries.removeAll { $0.deletedAt < cutoff }

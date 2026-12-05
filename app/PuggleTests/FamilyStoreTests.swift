@@ -774,4 +774,24 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual(store.currentFamily().events?.compactMap(\.id), [id])
         XCTAssertTrue(store.restoreMissing(from: copy).isNothing)
     }
+
+    /// Deleting everything leaves no medicine rules for the next family on this phone.
+    func testDeletingEverythingForgetsMedicineRules() {
+        let was = MedicineRules.inSample
+        MedicineRules.inSample = true // never this device's own rules
+        defer { MedicineRules.inSample = was }
+        MedicineRules.set(gap: 4, limit: 4, for: "Test syrup")
+        XCTAssertEqual(MedicineRules.gap(for: "Test syrup"), 4)
+        XCTAssertTrue(store.deleteEverything())
+        XCTAssertTrue(MedicineRules.names.isEmpty)
+    }
+
+    /// Recently deleted keeps only what still has a child to come back to.
+    func testRecentlyDeletedForgetsEntriesWithNoChildLeft() throws {
+        let bea = store.addChild(name: "Bea", birthDate: ago(minutes: 1_300_000), colourIndex: 1, feeding: .both)
+        let his = DeletedEntry(try XCTUnwrap(store.logEach(.nappy, for: [ollie], detail: "Wet").first))
+        let hers = DeletedEntry(try XCTUnwrap(store.logEach(.nappy, for: [bea], detail: "Wet").first))
+        XCTAssertEqual(RecentlyDeleted.kept([his, hers], children: [try XCTUnwrap(bea.id)]), [hers])
+        XCTAssertEqual(RecentlyDeleted.kept([his, hers], children: []), [])
+    }
 }

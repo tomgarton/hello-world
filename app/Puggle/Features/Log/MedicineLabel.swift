@@ -63,6 +63,12 @@ enum MedicineRules {
         if !inSample { onSet?(name, gap, limit) }
     }
 
+    /// After "Delete everything", so the next family on this phone starts with none.
+    static func forgetAll() {
+        UserDefaults.standard.removeObject(forKey: gapsKey)
+        UserDefaults.standard.removeObject(forKey: limitsKey)
+    }
+
     /// Every medicine name with a gap or a limit set.
     static var names: Set<String> {
         let gaps = UserDefaults.standard.dictionary(forKey: gapsKey) as? [String: Double] ?? [:]

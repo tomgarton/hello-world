@@ -70,8 +70,8 @@ struct YourDataView: View {
                         Text(store.hasJoinedFamily
                              ? "This removes the children and entries you own, from this iPhone and from iCloud. It cannot be undone. The family you were invited to belongs to someone else, so it isn't deleted. To stop seeing it, open Family, tap your own name, then Leave this family."
                              : Persistence.cloudSyncEnabled
-                             ? "This removes every child and every entry from this iPhone and from iCloud, for everyone in the family. It cannot be undone. Export a copy first if you want one."
-                             : "This removes every child and every entry from this iPhone. It cannot be undone. Export a copy first if you want one.")
+                             ? "This removes every child and every entry from this iPhone and from iCloud, for everyone in the family. Backups stay on this iPhone, so you can still go back to one."
+                             : "This removes every child and every entry from the app. Backups stay on this iPhone, so you can still go back to one.")
                     }
             } footer: {
                 Text(store.hasJoinedFamily
