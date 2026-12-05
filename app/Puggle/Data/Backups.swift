@@ -86,6 +86,7 @@ enum BackupReason: String {
     case beforeRestore = "Before going back"
     case beforeImport = "Before an import"
     case beforeBringingIn = "Before bringing children into a family"
+    case beforeRefiling = "Before repairing iCloud sync"
 }
 
 /// Where the copies are kept: a folder on this iPhone, which the phone's own iCloud backup includes.

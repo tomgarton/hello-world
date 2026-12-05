@@ -9,6 +9,9 @@ struct CloudCheckView: View {
     @State private var lines: [String] = []
     @State private var running = false
     @State private var copied = false
+    @State private var misfiled: [NSManagedObject] = []
+    @State private var asking = false
+    @State private var outcome: String?
 
     var body: some View {
         List {
@@ -20,9 +23,23 @@ struct CloudCheckView: View {
                     Text(line).font(.footnote.monospaced()).textSelection(.enabled)
                 }
             } footer: {
-                Text("Test builds only. Nothing here changes your data.")
+                Text("Test builds only. Checking changes nothing.")
             }
             .listRowBackground(Palette.paper)
+            if !misfiled.isEmpty || outcome != nil {
+                Section {
+                    if let outcome { Text(outcome) }
+                    if !misfiled.isEmpty {
+                        Button("Repair \(misfiled.count) \(misfiled.count == 1 ? "record" : "records")") { asking = true }
+                            .disabled(running)
+                    }
+                } footer: {
+                    if !misfiled.isEmpty {
+                        Text("These are in a different part of iCloud from the rest of your family, which stops everything from syncing.")
+                    }
+                }
+                .listRowBackground(Palette.paper)
+            }
             Section {
                 Button(copied ? "Copied" : "Copy the report") {
                     UIPasteboard.general.string = lines.joined(separator: "\n")
@@ -39,6 +56,26 @@ struct CloudCheckView: View {
         .navigationTitle("iCloud check")
         .navigationBarTitleDisplayMode(.inline)
         .task { await run() }
+        .alert("Repair iCloud sync?", isPresented: $asking) {
+            Button("Repair") { repair() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("A backup is made first. Each record is then put back with the rest of your family, with nothing in it changed.")
+        }
+    }
+
+    private func repair() {
+        guard store.backUp(.beforeRefiling) != nil else {
+            outcome = "The backup couldn't be made, so nothing was changed."
+            return
+        }
+        do {
+            try store.refile(misfiled)
+            misfiled = []
+            outcome = "Done. Close Puggle and open it again, so it can start syncing."
+        } catch {
+            outcome = "The repair didn't work, and nothing was changed. \(code(error))"
+        }
     }
 
     private func say(_ line: String) { lines.append(line) }
@@ -129,7 +166,28 @@ struct CloudCheckView: View {
             } catch { say("Counting the family's records in iCloud failed. \(code(error))") }
         }
 
-        for line in await ZoneCheck.run(persistence) { say(line) }
+        misfiled = []
+        if let url = persistence.privateStore?.url, let filing = Filing(url: url) {
+            say("Filed in iCloud, your own:")
+            let held: [NSManagedObject] = ["Family", "Child", "Person", "Guide", "Event"].flatMap { name in
+                let request = NSFetchRequest<NSManagedObject>(entityName: name)
+                request.affectedStores = persistence.privateStore.map { [$0] }
+                return (try? persistence.viewContext.fetch(request)) ?? []
+            }
+            let counts = Dictionary(grouping: held) { "\($0.entity.name ?? "?"), \(filing.zone(of: $0.objectID)?.short ?? "not filed yet")" }
+            for (what, some) in counts.sorted(by: { $0.key < $1.key }) { say("  \(what): \(some.count)") }
+            for note in filing.notes { say("  Note: \(note)") }
+            misfiled = store.misfiled(in: filing)
+            say("  In a different part from the family: \(misfiled.count)")
+            // Kinds and times only, never names or notes.
+            for object in misfiled.prefix(12) {
+                let made = (object as? Event)?.createdAt ?? (object as? Guide)?.updatedAt
+                let kind = (object as? Event)?.kindRaw ?? (object as? Guide)?.kindRaw ?? "?"
+                say("    \(object.entity.name ?? "?") \(kind), \(made?.formatted(date: .abbreviated, time: .shortened) ?? "no time")")
+            }
+        } else {
+            say("Where things are filed in iCloud could not be read")
+        }
 
         // The invite.
         guard let family else { return }
@@ -141,82 +199,5 @@ struct CloudCheckView: View {
             let onServer = found as? CKShare
             say("Invite in iCloud: found, \(onServer?.participants.count ?? 0) people, link \(onServer?.url == nil ? "missing" : "present")")
         } catch { say("Invite in iCloud: not found. \(code(error))") }
-    }
-}
-
-/// Which part ("zone") of iCloud each record on this phone belongs to, and whether any two linked records belong
-/// to different ones. Core Data refuses to send anything while that is so. Reads only; says kinds and times, never
-/// names or notes.
-enum ZoneCheck {
-    static func run(_ persistence: Persistence) async -> [String] {
-        let container = persistence.container
-        let context = container.newBackgroundContext()
-        let stores = [("your own", persistence.privateStore), ("shared with you", persistence.sharedStore)]
-        return await context.perform {
-            var lines: [String] = []
-            for (name, store) in stores {
-                guard let store else { continue }
-                let objects = all(in: store, context)
-                guard !objects.isEmpty else { continue }
-                let ids = objects.map(\.objectID)
-                let records = container.recordIDs(for: ids)
-                let shares = (try? container.fetchShares(matching: ids)) ?? [:]
-                lines.append("Zones, \(name):")
-                lines += report(objects) { id in
-                    if let zone = records[id]?.zoneID ?? shares[id]?.recordID.zoneID { return short(zone.zoneName) }
-                    return nil
-                }
-            }
-            return lines
-        }
-    }
-
-    private static func short(_ zone: String) -> String {
-        zone.hasPrefix("com.apple.coredata.cloudkit.share.") ? "family \(zone.suffix(4))" : zone == "com.apple.coredata.cloudkit.zone" ? "private" : zone
-    }
-
-    static func all(in store: NSPersistentStore, _ context: NSManagedObjectContext) -> [NSManagedObject] {
-        ["Family", "Child", "Person", "Guide", "Event"].flatMap { name in
-            let request = NSFetchRequest<NSManagedObject>(entityName: name)
-            request.affectedStores = [store]
-            request.returnsObjectsAsFaults = false
-            return (try? context.fetch(request)) ?? []
-        }
-    }
-
-    /// How many of each kind are in each zone, then every link between two zones.
-    static func report(_ objects: [NSManagedObject], zone: (NSManagedObjectID) -> String?) -> [String] {
-        var counts: [String: Int] = [:], crossed: [String] = []
-        for object in objects {
-            let type = object.entity.name ?? "?"
-            let own = zone(object.objectID)
-            counts["\(type), \(own ?? "not sent yet")", default: 0] += 1
-            var near = Set<String>()
-            if let own { near.insert(own) }
-            for relation in object.entity.relationshipsByName.keys {
-                // A family or child touches thousands of entries; each is looked at from the entry's own side.
-                guard !(type == "Family" || (type == "Child" && relation != "family")) else { continue }
-                let linked = object.entity.relationshipsByName[relation]?.isToMany == true
-                    ? Array(object.value(forKey: relation) as? Set<NSManagedObject> ?? [])
-                    : [object.value(forKey: relation) as? NSManagedObject].compactMap { $0 }
-                near.formUnion(linked.compactMap { zone($0.objectID) })
-            }
-            if near.count > 1 {
-                let kind = type == "Event" ? " " + (object.value(forKey: "kindRaw") as? String ?? "?") : ""
-                let made = object.entity.attributesByName["createdAt"] == nil ? nil : object.value(forKey: "createdAt") as? Date
-                crossed.append("\(type)\(kind)\(made.map { " made \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""): \(own ?? "not sent yet"), touches \(near.sorted().joined(separator: " and "))")
-            }
-        }
-        // The oldest records with no zone yet: the first is where sending stopped.
-        let waiting: [(Date, String)] = objects.compactMap { object in
-            guard zone(object.objectID) == nil, object.entity.attributesByName["createdAt"] != nil,
-                  let made = object.value(forKey: "createdAt") as? Date else { return nil }
-            let type = object.entity.name ?? "?"
-            return (made, type + (type == "Event" ? " " + (object.value(forKey: "kindRaw") as? String ?? "?") : ""))
-        }.sorted { $0.0 < $1.0 }
-        return counts.sorted { $0.key < $1.key }.map { "  \($0.key): \($0.value)" }
-            + ["  Linked across zones: \(crossed.count)"] + crossed.prefix(12).map { "    " + $0 }
-            + (waiting.isEmpty ? [] : ["  Oldest not sent yet:"])
-            + waiting.prefix(6).map { "    \($0.1) made \($0.0.formatted(date: .abbreviated, time: .shortened))" }
     }
 }

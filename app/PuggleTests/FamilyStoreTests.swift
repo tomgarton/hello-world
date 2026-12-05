@@ -1,4 +1,5 @@
 import CoreData
+import SQLite3
 import XCTest
 @testable import Puggle
 
@@ -795,13 +796,53 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual(RecentlyDeleted.kept([his, hers], children: []), [])
     }
 
-    /// The iCloud check finds an entry whose child is kept in another part of iCloud.
-    func testTheZoneCheckFindsALinkBetweenZones() throws {
-        let event = try XCTUnwrap(store.logEach(.nappy, for: [ollie], detail: "Wet").first)
-        let objects: [NSManagedObject] = [store.currentFamily(), ollie, event]
-        let fine = ZoneCheck.report(objects) { _ in "a" }
-        XCTAssertTrue(fine.contains("  Linked across zones: 0"), "\(fine)")
-        let crossed = ZoneCheck.report(objects) { $0 == event.objectID ? "b" : "a" }
-        XCTAssertTrue(crossed.contains("  Linked across zones: 1"), "\(crossed)")
+    /// An entry and a rule filed apart from their family are found, and put back with everything in them the same.
+    func testRecordsFiledApartFromTheFamilyAreFoundAndPutBack() throws {
+        let persistence = Persistence(scratch: true)
+        let store = FamilyStore(persistence: persistence)
+        let child = store.addChild(name: "Ollie", birthDate: .now.addingTimeInterval(-150 * 86_400), colourIndex: 1)
+        let fine = try XCTUnwrap(store.logEach(.nappy, for: [child], detail: "Wet").first)
+        let apart = try XCTUnwrap(store.logEach(.bottle, for: [child], amountML: 120, note: "Warm").first)
+        let unsent = try XCTUnwrap(store.logEach(.nappy, for: [child], detail: "Dirty").first)
+        store.shareRule(name: "Panadol", gap: 4, limit: 4)
+        let family = store.currentFamily()
+        let rule = try XCTUnwrap(family.guides?.first)
+        let url = try XCTUnwrap(persistence.privateStore?.url)
+
+        // Core Data's own notes, as it makes them when iCloud is on.
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
+        func run(_ sql: String) { XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db))) }
+        run("CREATE TABLE ANSCKRECORDMETADATA (Z_PK INTEGER PRIMARY KEY, ZENTITYID INTEGER, ZENTITYPK INTEGER, ZRECORDZONE INTEGER)")
+        run("CREATE TABLE ANSCKRECORDZONEMETADATA (Z_PK INTEGER PRIMARY KEY, ZCKRECORDZONENAME VARCHAR, ZCKOWNERNAME VARCHAR)")
+        run("CREATE TABLE ANSCKMETADATAENTRY (Z_PK INTEGER PRIMARY KEY, ZBOOLVALUENUM INTEGER, ZKEY VARCHAR, ZSTRINGVALUE VARCHAR)")
+        run("INSERT INTO ANSCKRECORDZONEMETADATA VALUES (1, 'com.apple.coredata.cloudkit.zone', '__defaultOwner__'), (2, 'com.apple.coredata.cloudkit.share.ABCD', '__defaultOwner__')")
+        for (object, zone) in [(family, 2), (child, 2), (fine, 2), (apart, 1), (rule, 1)] as [(NSManagedObject, Int)] {
+            let row = object.objectID.uriRepresentation().lastPathComponent.dropFirst()
+            run("INSERT INTO ANSCKRECORDMETADATA (ZENTITYID, ZENTITYPK, ZRECORDZONE) SELECT Z_ENT, \(row), \(zone) FROM Z_PRIMARYKEY WHERE Z_NAME = '\(object.entity.name!)'")
+        }
+        sqlite3_close(db)
+
+        let filing = try XCTUnwrap(Filing(url: url))
+        XCTAssertEqual(filing.zone(of: fine.objectID)?.short, "family ABCD")
+        XCTAssertNil(filing.zone(of: unsent.objectID))
+        let found = store.misfiled(in: filing)
+        XCTAssertEqual(Set(found.map(\.objectID)), [apart.objectID, rule.objectID])
+
+        func values(_ object: NSManagedObject) -> NSDictionary {
+            object.dictionaryWithValues(forKeys: Array(object.entity.attributesByName.keys)) as NSDictionary
+        }
+        let before = (values(apart), values(rule), apart.id, rule.id)
+        try store.refile(found)
+        let event = try XCTUnwrap(family.events?.first { $0.id == before.2 })
+        let guide = try XCTUnwrap(family.guides?.first { $0.id == before.3 })
+        XCTAssertEqual(values(event), before.0)
+        XCTAssertEqual(values(guide), before.1)
+        XCTAssertEqual(event.children, [child])
+        XCTAssertEqual(family.events?.count, 3)
+        XCTAssertEqual(family.guides?.count, 1)
+        XCTAssertNil(filing.zone(of: event.objectID), "a fresh record, not filed anywhere yet")
+        XCTAssertNil(filing.zone(of: guide.objectID))
+        XCTAssertTrue(store.misfiled(in: try XCTUnwrap(Filing(url: url))).isEmpty)
     }
 }
