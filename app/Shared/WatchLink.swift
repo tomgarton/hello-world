@@ -19,20 +19,34 @@ enum WatchLink {
             case startSleep, wokeUp, feedLeft, feedRight, finishFeed
             // Logged at the moment they were tapped, even if the iPhone hears of them later.
             case nappy, bottle
+            // For a child past milk and nappies (27 November 2026): a meal, and a potty trip.
+            case meal, potty
+            /// Takes back the tap whose action is `detail` and whose time is `at`, a moment after it was made.
+            case undo
+
+            /// What is logged at a moment and can wait to be delivered, rather than a timer.
+            var isEntry: Bool { [.nappy, .bottle, .meal, .potty].contains(self) }
         }
 
         var action: Action
         var childID: String
-        /// When it was tapped.
+        /// When it happened: when it was tapped, or an earlier time chosen on the Watch.
         var at: Date = .now
-        /// A nappy's kind: "Wet", "Dirty" or "Both".
+        /// A nappy's kind ("Wet", "Dirty" or "Both"), a potty trip's ("Wee", "Poo", "Tried" or "Accident"),
+        /// or for an undo, the action taken back.
         var detail: String?
         /// A bottle's amount, in millilitres.
         var ml: Int?
 
         /// Timers only make sense at the moment they are tapped, so they need the iPhone there and then.
         /// A nappy or a bottle can wait to be delivered.
-        var needsReply: Bool { action != .nappy && action != .bottle }
+        var needsReply: Bool {
+            if action == .undo { return !(undoing?.isEntry ?? true) }
+            return !action.isEntry
+        }
+
+        /// For an undo, what is taken back.
+        var undoing: Action? { action == .undo ? detail.flatMap(Action.init(rawValue:)) : nil }
 
         /// Tells one tap from another, so one delivered twice is saved once.
         var key: String { "\(action.rawValue)-\(childID)-\(at.timeIntervalSinceReferenceDate)" }
@@ -41,12 +55,19 @@ enum WatchLink {
             (try? JSONEncoder().encode(self)).map { ["request": $0] } ?? [:]
         }
 
-        init(action: Action, childID: String, detail: String? = nil, ml: Int? = nil) {
+        init(action: Action, childID: String, at: Date = .now, detail: String? = nil, ml: Int? = nil) {
             self.action = action
             self.childID = childID
+            self.at = at
             self.detail = detail
             self.ml = ml
         }
+
+        /// Takes this one back. It carries the same time, so the iPhone can find what it saved.
+        var undo: Request { Request(action: .undo, childID: childID, at: at, detail: action.rawValue) }
+
+        /// The key of the tap an undo takes back.
+        var undoneKey: String? { undoing.map { "\($0.rawValue)-\(childID)-\(at.timeIntervalSinceReferenceDate)" } }
 
         init?(message: [String: Any]) {
             guard let data = message["request"] as? Data,
@@ -109,6 +130,15 @@ extension WidgetSnapshot.Child {
             }
             mark("feed", now)
             coming?.removeAll { $0.kind == "feed" }
+        case .meal:
+            lastSolids = max(lastSolids ?? now, now)
+            mark("meal", now)
+        case .potty:
+            lastPotty = max(lastPotty ?? now, now)
+            mark("potty", now)
+        case .undo:
+            // Put right by the summary kept from the iPhone (`WatchModel.undo`).
+            break
         }
     }
 
@@ -119,6 +149,10 @@ extension WidgetSnapshot.Child {
             || (lastNappy.map { abs($0.timeIntervalSince(request.at)) < 1 } ?? false)
         case .bottle: (marksToday ?? []).contains { $0.kind == "feed" && abs($0.at.timeIntervalSince(request.at)) < 1 }
             || (lastFeed.map { abs($0.timeIntervalSince(request.at)) < 1 } ?? false)
+        case .meal: (marksToday ?? []).contains { $0.kind == "meal" && abs($0.at.timeIntervalSince(request.at)) < 1 }
+            || (lastSolids.map { abs($0.timeIntervalSince(request.at)) < 1 } ?? false)
+        case .potty: (marksToday ?? []).contains { $0.kind == "potty" && abs($0.at.timeIntervalSince(request.at)) < 1 }
+            || (lastPotty.map { abs($0.timeIntervalSince(request.at)) < 1 } ?? false)
         default: true
         }
     }

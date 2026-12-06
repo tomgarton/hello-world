@@ -3004,8 +3004,9 @@ to." Four agents tested the Watch app; Tom chose to fix everything listed.
 - **Swiping to the other child arrives on their Now page.** Unchosen: keeping the same page across children.
 - **An arrow beside the figure** on Sleep today and Last 14 days shows they open, and the whole block is the
   button. Opened, "Turn the crown" shows until the crown is turned.
-- **Not changed:** swiping back up to Now lands at its foot, as the Watch's own paged apps do. Moving it to
-  the top as the page was left stopped the page turn half way.
+- ~~**Not changed:** swiping back up to Now lands at its foot, as the Watch's own paged apps do. Moving it to
+  the top as the page was left stopped the page turn half way.~~ Fixed 26 November: see "Back up to Now
+  arrives at its top" below.
 
 **Figures**
 - **The Watch asks the iPhone for a fresh summary as it comes to the front** (`WatchLink.refreshKey`), since
@@ -3034,3 +3035,69 @@ Five new tests in `WatchPagesTests`. **Not checked on a Watch:** every tick, the
 link, a nappy waiting for delivery, and the refresh on coming to the front. The simulator has no iPhone
 link and its crown cannot be turned by script. **Left as they were:** a sleep hides a running feed; the
 running feed's counter sits close under the name on the small Watch.
+
+## Back up to Now arrives at its top (26 November 2026)
+
+From the Watch testing, sent on by Tom ("Yes, send to Watch"): swiping back up to Now from Sleep today
+arrived at the foot of Now, among the buttons, not at "Awake" and "Start sleep".
+
+- **Why.** Now is longer than the screen, so it is left from its foot, where the swipe to the next page
+  starts, and it kept that place while out of sight.
+- **Now** it goes back to its top once the page turn is over and Now has left the screen, without animation,
+  so nothing moves that can be seen and the turn is not held up (`ChildPage`, on disappearing). Moving it as
+  the turn began was what stopped the turn half way before. It is aimed at a mark at the top of the page;
+  aimed at the edge it stopped about 20 points short, under the title.
+- The badge's tap back to Now uses the same mark.
+- **For checking without a swipe:** `-previewTurn 1` with `-previewScroll 1` opens Now at its foot, turns to
+  Sleep today after four seconds and back four seconds later. `-previewScroll 1` now opens at the foot the
+  first time only, where before it went to the foot each time Now appeared.
+- **Seen on the simulator**, 46 mm and 42 mm: back at the foot without the change, at the top with it.
+  **Not checked:** a real swipe and a crown turn on a Watch, where the turn is driven by the finger.
+
+
+**TestFlight, 26 November 2026, 16:46 ACDT:** an upload of 0.1.0 from the Watch branch, `claude/watch-9e2c52`
+at `cc1adcc`, pushed to GitHub first. App Store Connect gives it its number. It is the first build since
+`eedff95` and carries all of 26 November's Watch work: the pages with the crown, charts that draw in, the feed
+and nappy marks, the fixes after the four testing agents, the fourteen days keeping up after midnight, and
+the swipe back up to Now arriving at its top. With it, the iPhone work in the Phone session's `44a5e9a8`.
+`tools/testflight.sh` uploaded it by itself with the App Store Connect key, Watch targets and all, so the
+Organizer is no longer needed.
+
+## The Watch: a day view that holds, earlier times, double tap, Undo, meals and the potty (27 November 2026)
+
+Tom, after using it: "The sleep today now scrolls too fast and skips over some of the nappies", and "logging
+a bottle or nappy on the watch doesn't allow you to select the time it was logged, especially if you wanted
+to adjust it earlier." He was asked, and chose each of these.
+
+- **The day view holds at each event.** Why it skipped: each half hour of turning moved the marker 30
+  minutes, and a feed or nappy only showed when the marker stopped within eight minutes of it, so a quick
+  turn went past, and a nappy just after a feed was hidden by the feed. Now the day still goes by as fast in
+  between, but the marker stands still at each falling asleep, waking, feed, meal, nappy and potty trip for
+  two thirds of a step of turning (`DayScrubbing.hold`), with its tick. Two close together each get their
+  own hold, so neither hides the other. A tick also plays for any passed in one quick turn.
+  - Not chosen, kept: one event per click; just slower (10 minutes a step); faster the quicker you turn.
+- **An earlier time, over the day strip.** Under Wet, Dirty and Both, under the bottle's amount, under the
+  potty's choices and the meal, and under Left and Right for a feed, a line says "Now". Tapped, it opens the
+  day strip with a marker, and the crown moves the time back five minutes a click, as far as 12 hours, on the
+  last whole five minutes (`When.swift`). "Use this time" goes back to the choices, and the line then says
+  "10:20, 25m ago". A feed goes back no further than the last feed.
+  - Not chosen, kept: quick choices (Now, 5, 15, 30 minutes, 1 hour); change it after saving.
+- **Start a sleep earlier.** Under Start sleep, "Start earlier" opens the same strip with Start sleep under
+  it, going back no further than they last woke. The iPhone also never starts it before the last sleep ended.
+- **Double tap** (finger and thumb, twice) presses Start sleep or Woke up on the child showing.
+- **Undo after any tap.** For six seconds a bar at the foot says what was done ("Wet nappy saved", "Sleep
+  started", "Feed paused") with Undo. Undo puts the screen back at once and tells the iPhone, which takes
+  back that tap only: the entry at that time, the sleep it started, the sleep it ended (running again), the
+  feed it started or the side it changed, or the feed it stopped (back, paused). An undo that reaches the
+  iPhone before its tap means the tap is not saved when it arrives.
+- **Meals and the potty for a toddler.** A child past milk has Log meal in place of Log bottle, and one
+  training on the potty has Log potty (Wee, Poo, Tried, Accident, as on the iPhone) in place of the nappy.
+  A meal is saved without its food, which can be added on the iPhone. In the sample family that is Bea.
+- **For checking:** `-previewSheet` takes `potty`, `meal` and `earlier` as well; `-previewWhen 6` opens the
+  time six clicks back; `-previewAwake 1` has Bea awake; `-previewUndo 1` shows Undo and leaves it up.
+
+**TestFlight, 30 November 2026, 17:16 ACDT:** an upload of 0.1.0 from the Watch branch, `claude/watch-9e2c52`
+at `e5846ff`, pushed to GitHub first. App Store Connect gives it its number. It carries 27 November's Watch
+work: the day view holding at each event, earlier times over the day strip, Start earlier, double tap, Undo,
+and meals and the potty for a toddler. To feel for on the Watch: the stops while turning the crown on Sleep
+today, the crown going back in the "When?" strip, double tap starting and ending a sleep, and Undo.

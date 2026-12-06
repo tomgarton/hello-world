@@ -102,6 +102,15 @@ struct RootView: View {
                 .padding()
             }
         }
+        // For a few seconds after any tap, Undo at the foot of the screen.
+        .overlay(alignment: .bottom) {
+            if let last = model.undoable {
+                UndoBar(words: last.words) { model.undo() }
+                    .id(last.id)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: model.undoable?.id)
         // The iPhone only sends a summary when something is logged, so the Watch asks as it comes to the front.
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { model.refresh() }
@@ -111,5 +120,38 @@ struct RootView: View {
         } message: {
             Text("Keep your iPhone nearby, then try again.")
         }
+    }
+}
+
+/// "Wet nappy saved" and an Undo button, over the foot of the screen for a few seconds after a tap.
+struct UndoBar: View {
+    let words: String
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(words)
+                .font(.system(.footnote, design: .rounded).weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: undo) {
+                Text("Undo")
+                    .font(.system(.footnote, design: .rounded).weight(.bold))
+                    .foregroundStyle(Tone.ink)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(Tone.moon, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Undo, \(words)")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
+        .background(.ultraThinMaterial, in: Capsule())
+        .padding(.horizontal, 6)
+        .padding(.bottom, 2)
     }
 }

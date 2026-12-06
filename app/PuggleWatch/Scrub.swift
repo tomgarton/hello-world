@@ -123,13 +123,19 @@ private struct DayScrubbing: View {
     let marks: [WidgetSnapshot.Mark]
     private let now: Date
     private let midnight: Date
-    /// Where the crown is, in half hours after midnight, landing on whole minutes. The crown's sensitivity is
+    /// Where the crown is, in half hours of turning, landing on whole minutes. The crown's sensitivity is
     /// how far it turns between two whole numbers, so the size of one decides how fast the day goes by: at a
     /// minute each it took hundreds of steps to cross a morning, "incredibly slow" beside a tides app
     /// (Tom, 26 November 2026). For checking: "-previewScrub 600" opens at 10:00.
     @State private var turn: Double
     private static let step = 30.0
-    private var minute: Double { turn * Self.step }
+    /// At that speed a quick turn jumped past a nappy just after a feed (Tom, 27 November 2026). So the marker
+    /// now holds at each falling asleep, waking, feed, meal, nappy and potty trip for this much turning, as
+    /// minutes of turning, while the day goes by as fast as before in between.
+    private static let hold = 20.0
+    /// The moments it holds at, in minutes after midnight, the earliest first, one to a minute.
+    private let stops: [Double]
+    private var minute: Double { Self.minute(turning: turn * Self.step, stops: stops) }
     /// When the last tick was played. Ticks closer together than this cut each other off.
     @State private var lastTick = Date.distantPast
     @State private var turned = false
@@ -139,16 +145,42 @@ private struct DayScrubbing: View {
         self.sleeps = sleeps
         self.marks = marks
         self.now = now
-        midnight = Calendar.current.startOfDay(for: now)
-        let upTo = now.timeIntervalSince(Calendar.current.startOfDay(for: now)) / 60
+        let midnight = Calendar.current.startOfDay(for: now)
+        self.midnight = midnight
+        let upTo = now.timeIntervalSince(midnight) / 60
+        let edges = sleeps.flatMap { [$0.start] + ($0.end.map { [$0] } ?? []) } + marks.map(\.at)
+        let stops = Array(Set(edges.map { ($0.timeIntervalSince(midnight) / 60).rounded() }.filter { $0 >= 0 && $0 <= upTo })).sorted()
+        self.stops = stops
         let asked = UserDefaults.standard.double(forKey: "previewScrub")
-        _turn = State(initialValue: (asked > 0 ? min(asked, upTo) : upTo) / Self.step)
+        _turn = State(initialValue: Self.turning(at: asked > 0 ? min(asked, upTo) : upTo, stops: stops) / Self.step)
     }
 
-    /// What a tick is played for: the stretch the marker is in, and the mark it is on.
-    private struct Tick: Equatable {
-        var edge: Date
-        var mark: Date?
+    /// The time the marker is at, in minutes after midnight, for so many minutes of turning: the day goes by
+    /// a minute a minute, and stands still at each stop for `hold`.
+    private static func minute(turning: Double, stops: [Double]) -> Double {
+        var held = 0.0
+        for stop in stops {
+            if turning < stop + held { break }
+            if turning < stop + held + hold { return stop }
+            held += hold
+        }
+        return turning - held
+    }
+
+    /// The turning that puts the marker at a time: on a stop, at the end of its hold.
+    private static func turning(at minute: Double, stops: [Double]) -> Double {
+        minute + hold * Double(stops.filter { $0 <= minute }.count)
+    }
+
+    /// Which stretch of turning the crown is in: even between stops, odd holding at one.
+    private static func stretch(turning: Double, stops: [Double]) -> Int {
+        var count = 0
+        for (index, stop) in stops.enumerated() {
+            let start = stop + hold * Double(index)
+            if turning >= start { count += 1 }
+            if turning >= start + hold { count += 1 }
+        }
+        return count
     }
 
     /// What the marker is on.
@@ -186,9 +218,13 @@ private struct DayScrubbing: View {
                       from: from, to: to, sleep: waking ? before?.sleep : nil, length: (to ?? now).timeIntervalSince(from))
     }
 
-    /// The feed, meal, nappy or potty trip within eight minutes of the marker, the nearest first.
+    /// The feed, meal, nappy or potty trip the marker is holding at, or else one within eight minutes of
+    /// it, the nearest first.
     private func mark(near time: Date) -> WidgetSnapshot.Mark? {
-        marks.filter { abs($0.at.timeIntervalSince(time)) <= 8 * 60 }
+        let crown = turn * Self.step
+        if Self.stretch(turning: crown, stops: stops) % 2 == 1,
+           let on = marks.last(where: { abs($0.at.timeIntervalSince(midnight) / 60 - minute) < 0.5 }) { return on }
+        return marks.filter { abs($0.at.timeIntervalSince(time)) <= 8 * 60 }
             .min { abs($0.at.timeIntervalSince(time)) < abs($1.at.timeIntervalSince(time)) }
     }
 
@@ -244,26 +280,27 @@ private struct DayScrubbing: View {
         .padding(.horizontal, 6)
         .onChange(of: now) { old, new in
             // Left at now, it stays at now.
-            if minute >= old.timeIntervalSince(midnight) / 60 - 1.5 { turn = new.timeIntervalSince(midnight) / 60 / Self.step } else { turned = true }
+            if minute >= old.timeIntervalSince(midnight) / 60 - 1.5 {
+                turn = Self.turning(at: new.timeIntervalSince(midnight) / 60, stops: stops) / Self.step
+            } else { turned = true }
         }
         .onChange(of: turn) { old, new in
-            if abs(new - old) * Self.step < 1.5, abs(new * Self.step - now.timeIntervalSince(midnight) / 60) < 1.5 { return }
+            // A tick on reaching each stop, from either side, and one for any passed over in a single turn.
+            let from = Self.stretch(turning: old * Self.step, stops: stops), to = Self.stretch(turning: new * Self.step, stops: stops)
+            if from != to, to % 2 == 1 || abs(to - from) > 1, Date.now.timeIntervalSince(lastTick) > 0.12 {
+                lastTick = .now
+                WKInterfaceDevice.current().play(.click)
+            }
+            if abs(new - old) * Self.step < 1.5, abs(minute - now.timeIntervalSince(midnight) / 60) < 1.5 { return }
             turned = true
         }
         .containerBackground(LinearGradient(colors: [Tone.night, .black], startPoint: .top, endPoint: .bottom), for: .navigation)
         .navigationTitle { Text(atNow ? "Now" : clock(time)).foregroundStyle(tint).monospacedDigit() }
         .focusable()
-        .digitalCrownRotation($turn, from: 0, through: max(now.timeIntervalSince(midnight) / 60, 1) / Self.step, by: 1 / Self.step,
-                              sensitivity: .high, isContinuous: false, isHapticFeedbackEnabled: false)
-        // One tick at each falling asleep, each waking and each feed or nappy, and none in between. One kind
-        // of tick from one place, and never two within a moment: the Watch stops a tick to start the next,
-        // so two together were felt as none.
-        .onChange(of: Tick(edge: moment.from, mark: near?.at)) { old, new in
-            guard new.edge != old.edge || (new.mark != nil && new.mark != old.mark) else { return }
-            guard Date.now.timeIntervalSince(lastTick) > 0.12 else { return }
-            lastTick = .now
-            WKInterfaceDevice.current().play(.click)
-        }
+        .digitalCrownRotation($turn, from: 0, through: max(Self.turning(at: now.timeIntervalSince(midnight) / 60, stops: stops), 1) / Self.step,
+                              by: 1 / Self.step, sensitivity: .high, isContinuous: false, isHapticFeedbackEnabled: false)
+        // The ticks are played as the crown turns, above: one kind of tick from one place, and never two
+        // within a moment, as the Watch stops a tick to start the next, so two together were felt as none.
         .accessibilityLabel("Today, \(clock(time))")
     }
 
