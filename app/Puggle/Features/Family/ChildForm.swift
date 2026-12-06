@@ -323,6 +323,16 @@ struct ChildDetailView: View {
     @State private var confirmingDelete = false
     @State private var showingStamps = false
     @State private var confirmingAgain = false
+    @State private var confirmingHide = false
+
+    /// The timers hiding the child would end: "sleep timer is", "feed timer is" or "sleep and feed timers are".
+    private var runningTimers: (words: String, many: Bool)? {
+        let sleep = store.activeSleep(for: child) != nil, feed = store.activeFeed(for: child) != nil
+        if sleep && feed { return ("sleep and feed timers are", true) }
+        if sleep { return ("sleep timer is", false) }
+        if feed { return ("feed timer is", false) }
+        return nil
+    }
 
     /// A row's label with an icon from our own set, in one colour (Tom, 6 December 2026).
     private static func row(_ title: String, _ icon: String) -> some View {
@@ -354,7 +364,16 @@ struct ChildDetailView: View {
             ChildForm(draft: $draft, birthDetails: true)
             Section {
                 Button(child.archived ? "Show on Today again" : "Hide from Today") {
-                    store.setArchived(!child.archived, for: child)
+                    // Hiding ends a running sleep or feed, with no Undo, so it asks first when one is
+                    // running (review, 4 December 2026). With nothing running it is still one tap.
+                    if !child.archived, runningTimers != nil { confirmingHide = true }
+                    else { store.setArchived(!child.archived, for: child) }
+                }
+                .confirmationDialog("Hide \(child.displayName) from Today?", isPresented: $confirmingHide, titleVisibility: .visible) {
+                    Button("Hide and end \(runningTimers?.many == true ? "them" : "it")") { store.setArchived(true, for: child) }
+                    Button("Keep it", role: .cancel) {}
+                } message: {
+                    Text(runningTimers.map { "\(child.displayName)'s \($0.words) running. Hiding ends \($0.many ? "them" : "it") now." } ?? "")
                 }
             } footer: {
                 Text(child.archived

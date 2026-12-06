@@ -25,9 +25,9 @@ struct PlayShelfView: View {
                         .foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        card("Draw", "Crayons, pens and colouring", symbol: "scribble.variable") { drawing = true }
+                        card("Draw", "Crayons, pens and colouring", symbol: "icon-crayon") { drawing = true }
                         if !stampChildren.isEmpty {
-                            card("Stamp book", bookSubtitle, symbol: "star.circle") { showingStamps = true }
+                            card("Stamp book", bookSubtitle, symbol: "icon-stamp") { showingStamps = true }
                         }
                     }
                     Text("Nothing here is counted or kept in the day.")
@@ -58,8 +58,8 @@ struct PlayShelfView: View {
             action()
         } label: {
             VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.system(size: 26, weight: .semibold))
+                Image(symbol).resizable().scaledToFit()
+                    .frame(width: 30, height: 30)
                     .frame(width: 52, height: 52)
                     .background(Palette.field, in: Circle())
                     .accessibilityHidden(true)

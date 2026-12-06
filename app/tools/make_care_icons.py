@@ -188,6 +188,23 @@ ICONS.update({
     'summary': ([BOARD, CLIP, 'M8.5 11.5H15.5M8.5 15.5H13'], [CLIP], False, [], []),
 })
 
+# Four for Help and Play (Tom, 6 December 2026), the last of Apple's symbols on those pages. The other Help
+# topics use icons the app already has: a note, the moon, the medicine, the heart and the stamp.
+#   people: two heads and shoulders, the nearer one in front, for "Family and sharing".
+#   phone: for "Without opening the app".
+#   question: for "What the app can't do". The dot is a small solid mark.
+#   crayon: laid on the diagonal with a line it has drawn, for Draw.
+CRAYON = 'M5.56 14.9L16.87 3.59L20.41 7.13L9.1 18.44Z'
+ICONS.update({
+    'people': ([circle(9, 8, 3.5), 'M2.5 20C2.5 16.2 5.4 14 9 14C12.6 14 15.5 16.2 15.5 20',
+                'M15.2 4.6A3.5 3.5 0 0 1 15.2 11.4', 'M17.6 14.4C20 15.2 21.5 17.2 21.5 20'], [circle(9, 8, 3.5)], False, [], []),
+    'phone': (['M9 2.5H15A2.5 2.5 0 0 1 17.5 5V19A2.5 2.5 0 0 1 15 21.5H9A2.5 2.5 0 0 1 6.5 19V5A2.5 2.5 0 0 1 9 2.5Z', 'M10.8 18.6H13.2'],
+              ['M9 2.5H15A2.5 2.5 0 0 1 17.5 5V15.6H6.5V5A2.5 2.5 0 0 1 9 2.5Z'], False, [], []),
+    'question': ([circle(12, 12, 9.5), 'M9.3 9.7A2.8 2.8 0 1 1 12 12.6V13.8'], [circle(12, 12, 9.5)], False, [circle(12, 17, 1.05)], []),
+    'crayon': ([CRAYON, 'M5.56 14.9L4.3 19.7L9.1 18.44', 'M9.6 10.86L13.14 14.4', 'M13.6 6.86L17.14 10.4',
+                'M12.5 20.6C13.8 19 14.8 21.6 16.2 20.4C17.6 19.2 18.6 21.6 20 20.6'], [CRAYON], False, [], []),
+})
+
 
 def svg(lines, yellow, ink, width, accent, accent_opacity=None, show_lines=True, show_yellow=True, on_top=False, marks=(), fixed=(), fixed_colour=INK):
     """The yellow is a flat touch with no outline, as on the tooth's sparkle."""

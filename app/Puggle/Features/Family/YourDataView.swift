@@ -122,7 +122,7 @@ struct HelpView: View {
 
     private var topics: [Topic] {
         [
-            Topic(id: "Logging", symbol: "square.and.pencil", answers: [
+            Topic(id: "Logging", symbol: "icon-note", answers: [
                 ("How do I log something?",
                  "Tap a tile on Today. Feeding and \(Terms.nappy) are always there. For everything else, tap the child's name."),
                 ("How do I fix a mistake?",
@@ -134,7 +134,7 @@ struct HelpView: View {
                 ("Can I log the same thing again?",
                  "Swipe right on it in History or Today so far and tap Again. It logs the same bottle, \(Terms.nappyLower) or food at the time now."),
             ]),
-            Topic(id: "Sleep and feeds", symbol: "moon", answers: [
+            Topic(id: "Sleep and feeds", symbol: "icon-sleep", answers: [
                 ("I forgot to start the sleep timer",
                  "Tap the child's name on Today and choose Past sleep, then enter when they fell asleep and woke."),
                 ("I forgot to stop the sleep timer",
@@ -144,7 +144,7 @@ struct HelpView: View {
                 ("A feed timer is still running",
                  "Tap Finish feed on Today, or Finish on the Lock Screen. After 90 minutes the app asks if you're still feeding."),
             ]),
-            Topic(id: "Medicines", symbol: "pills", answers: [
+            Topic(id: "Medicines", symbol: "icon-medicine", answers: [
                 ("Can it remind me of a dose?",
                  "Yes. In Reminders, add a regular medicine with its times. It shows as due on Today and goes once a dose is logged."),
                 ("Can it check the gap between doses?",
@@ -152,7 +152,7 @@ struct HelpView: View {
                 ("Is this medical advice?",
                  "No. The app records what you tell it. For anything about your child's health, ask your GP, pharmacist or child health nurse."),
             ]),
-            Topic(id: "Family and sharing", symbol: "person.2", answers: [
+            Topic(id: "Family and sharing", symbol: "icon-people", answers: [
                 ("Can someone else log too?",
                  Persistence.cloudSyncEnabled
                     ? "Yes. Tap Invite someone on the Family tab. They need an iPhone with their own Apple Account, and open the invite on it."
@@ -164,7 +164,7 @@ struct HelpView: View {
                 ("How do I take everything with me?",
                  "Family, Settings, Your data, Export everything: a spreadsheet file of every entry."),
             ]),
-            Topic(id: "Without opening the app", symbol: "iphone", answers: [
+            Topic(id: "Without opening the app", symbol: "icon-phone", answers: [
                 ("Can I log with Siri?",
                  "Yes, with nothing to set up. Say \"Start sleep for Ollie in Puggle\" with your child's name, or see Siri and shortcuts in Settings for every phrase."),
                 ("Can I add it to my Home Screen?",
@@ -172,7 +172,7 @@ struct HelpView: View {
                 ("Can I start a sleep from Control Centre?",
                  "Yes. Open Control Centre, tap + at the top, Add a Control, and search for Puggle."),
             ]),
-            Topic(id: "Finding support", symbol: "heart", answers: [
+            Topic(id: "Finding support", symbol: "icon-own-heart", answers: [
                 ("I'm finding this hard",
                  "Lots of parents and carers do, and it's worth telling someone. Your GP or child health nurse can help, and most places have a free helpline for parents."),
                 ("The numbers are getting to me",
@@ -180,7 +180,7 @@ struct HelpView: View {
                 ("Is something wrong with my child?",
                  "The app can't tell you. It records what you log and never judges a day. If you're worried, ask your GP or child health nurse."),
             ]),
-            Topic(id: "What the app can't do", symbol: "questionmark.circle", answers: [
+            Topic(id: "What the app can't do", symbol: "icon-question", answers: [
                 ("Can two homes each be in charge?",
                  "No. The family lives in one person's iCloud, and only that person can invite or remove people, or delete it. Anyone in the family can keep their own copy: Family, Settings, Your data, Export everything."),
                 ("Can I hand a child's record to someone else?",
@@ -190,7 +190,7 @@ struct HelpView: View {
                 ("I don't know the exact birth date",
                  "Use your best guess. It only sets the age shown and which tiles appear, and you can change it at any time."),
             ]),
-            Topic(id: "Stamps and play", symbol: "star.circle", answers: [
+            Topic(id: "Stamps and play", symbol: "icon-stamp", answers: [
                 ("How do stamps work?",
                  "After a wee, a poo or a try on the potty, your child presses a stamp onto their card. Five fill a card and earn a shiny sticker."),
                 ("Where are the crayons?",
@@ -228,7 +228,13 @@ struct HelpView: View {
                         }
                     }
                 } header: {
-                    Label(topic.id, systemImage: topic.symbol)
+                    // The app's own drawings, in place of Apple's symbols (Tom, 6 December 2026).
+                    Label {
+                        Text(topic.id)
+                    } icon: {
+                        Image(topic.symbol + "-plain").resizable().renderingMode(.template).scaledToFit()
+                            .frame(width: 20, height: 20)
+                    }
                 }
                 .listRowBackground(Palette.paper)
             }
