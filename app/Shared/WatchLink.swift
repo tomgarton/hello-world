@@ -37,6 +37,10 @@ enum WatchLink {
         var detail: String?
         /// A bottle's amount, in millilitres.
         var ml: Int?
+        /// Made fresh for each tap, so two alike at the same chosen time are still two. Nil from an older Watch.
+        var id: String?
+        /// For an undo, the key of the tap it takes back.
+        var undoes: String?
 
         /// Timers only make sense at the moment they are tapped, so they need the iPhone there and then.
         /// A nappy or a bottle can wait to be delivered.
@@ -49,7 +53,7 @@ enum WatchLink {
         var undoing: Action? { action == .undo ? detail.flatMap(Action.init(rawValue:)) : nil }
 
         /// Tells one tap from another, so one delivered twice is saved once.
-        var key: String { "\(action.rawValue)-\(childID)-\(at.timeIntervalSinceReferenceDate)" }
+        var key: String { "\(action.rawValue)-\(childID)-\(id ?? String(at.timeIntervalSinceReferenceDate))" }
 
         var message: [String: Any] {
             (try? JSONEncoder().encode(self)).map { ["request": $0] } ?? [:]
@@ -61,13 +65,18 @@ enum WatchLink {
             self.at = at
             self.detail = detail
             self.ml = ml
+            id = UUID().uuidString
         }
 
         /// Takes this one back. It carries the same time, so the iPhone can find what it saved.
-        var undo: Request { Request(action: .undo, childID: childID, at: at, detail: action.rawValue) }
+        var undo: Request {
+            var undo = Request(action: .undo, childID: childID, at: at, detail: action.rawValue)
+            undo.undoes = key
+            return undo
+        }
 
         /// The key of the tap an undo takes back.
-        var undoneKey: String? { undoing.map { "\($0.rawValue)-\(childID)-\(at.timeIntervalSinceReferenceDate)" } }
+        var undoneKey: String? { undoes ?? undoing.map { "\($0.rawValue)-\(childID)-\(at.timeIntervalSinceReferenceDate)" } }
 
         init?(message: [String: Any]) {
             guard let data = message["request"] as? Data,

@@ -142,7 +142,9 @@ enum WidgetFeed {
                 marksToday: marksToday(for: child),
                 usesBottle: child.uses(.bottle),
                 feedBanked: store.activeFeed(for: child).map { $0.leftSeconds + $0.rightSeconds },
-                feedSideSince: store.activeFeed(for: child).flatMap { $0.runningSide == nil ? nil : $0.sideStartedAt })
+                feedSideSince: store.activeFeed(for: child).flatMap { $0.runningSide == nil ? nil : $0.sideStartedAt },
+                lastFeedSide: (child.events ?? []).filter { $0.kind == .breastfeed && $0.endedAt != nil }
+                    .max { ($0.startedAt ?? .distantPast) < ($1.startedAt ?? .distantPast) }?.detail)
         }
         let snapshot = WidgetSnapshot(children: rows, updatedAt: .now, ounces: Units.ounces)
         snapshot.save()

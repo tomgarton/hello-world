@@ -68,6 +68,7 @@ final class WatchModel: NSObject, ObservableObject {
             preview.children[0].feedSideSince = preview.children[0].feedingSince
         }
         preview.children[0].lastBottleML = 150
+        preview.children[0].lastFeedSide = "Left"
         // Bea is 2½: past milk, eating meals and training on the potty. "-previewAwake 1" has her awake.
         preview.children[1].usesMilk = false
         preview.children[1].usesSolids = true
@@ -252,6 +253,8 @@ final class WatchModel: NSObject, ObservableObject {
     /// A timer needs the iPhone now, so one that could not reach it is put back, and says so.
     private func failed(_ request: WatchLink.Request) {
         if let data = UserDefaults.standard.data(forKey: Self.keptKey) { take(data) }
+        // Nothing was saved, so there is nothing to take back.
+        undoable = nil
         trouble = "Can't reach your iPhone"
         WKInterfaceDevice.current().play(.failure)
     }

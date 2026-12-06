@@ -25,6 +25,8 @@ struct ChildPage: View {
     /// Where Now is scrolled to, so it can be put back to its top while out of sight.
     @State private var position = ScrollPosition(edge: .top)
     @State private var openedAtFoot = false
+    /// The wrist down: the screen dims, so the buttons go to outlines and only the figures stay lit.
+    @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
         Group {
@@ -40,9 +42,17 @@ struct ChildPage: View {
                         }
                     }
                 } buttons: {
-                    big("Woke up", systemImage: "sun.max.fill", fill: Tone.moon, ink: Tone.night) { send(.wokeUp) }
-                        // Double tap (finger and thumb, twice) ends the sleep on the page showing.
-                        .handGestureShortcut(.primaryAction, isEnabled: showing)
+                    VStack(spacing: 6) {
+                        big("Woke up", systemImage: "sun.max.fill", fill: Tone.moon, ink: Tone.night) { send(.wokeUp) }
+                            // Double tap (finger and thumb, twice) ends the sleep on the page showing.
+                            .handGestureShortcut(.primaryAction, isEnabled: showing)
+                        // A change or a dream feed in the night, without ending the sleep (Tom, 7 December 2026).
+                        HStack(spacing: 6) {
+                            if let change = changeLog { small(change.title, systemImage: change.image, action: change.open) }
+                            if let food = foodLog { small(food.title, systemImage: food.image, action: food.open) }
+                        }
+                        .opacity(dimmed ? 0 : 1)
+                    }
                 }
             } else if let since = child.feedingSince {
                 // The time fed, without the pauses, when the iPhone sends it; from the start otherwise.
@@ -61,7 +71,24 @@ struct ChildPage: View {
                             side("Left", .feedLeft)
                             side("Right", .feedRight)
                         }
-                        big("Stop feed", systemImage: "stop.fill", fill: Tone.milk, ink: Tone.ink) { send(.finishFeed) }
+                        HStack(spacing: 6) {
+                            big("Stop feed", systemImage: "stop.fill", fill: Tone.milk, ink: Tone.ink) { send(.finishFeed) }
+                                // Feeding is the moment with one hand free: double tap stops it.
+                                .handGestureShortcut(.primaryAction, isEnabled: showing)
+                            // A nappy during a feed, as a round button beside Stop feed so the screen still fits.
+                            if let change = changeLog, !dimmed {
+                                Button(action: change.open) {
+                                    Image(systemName: change.image)
+                                        .font(.system(size: 18, weight: .semibold))
+                                        .foregroundStyle(Tone.cream)
+                                        .frame(width: 48, height: 48)
+                                        .background(Tone.cream.opacity(0.14), in: Circle())
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(change.title)
+                            }
+                        }
                     }
                 }
             } else {
@@ -139,23 +166,15 @@ struct ChildPage: View {
                     .buttonStyle(.plain)
                     if paged { largeFacts(first: false).padding(.vertical, 4) }
                     if child.breastfeeds == true {
-                        row("Start feed", systemImage: "timer") { Haptic.tap(); choosingSide = true }
+                        row("Start feed", systemImage: "timer", detail: Sides.next(after: child.lastFeedSide).map { "\($0) next" }) {
+                            Haptic.tap(); choosingSide = true
+                        }
                     }
                     // A summary from an older Puggle does not say, so it goes by milk as before.
                     // A child past milk has meals in its place, and one training has the potty in the nappy's
                     // (Tom, 27 November 2026), as on Today.
-                    if child.usesMilk == false {
-                        if child.usesSolids != false {
-                            row("Log meal", systemImage: "fork.knife") { Haptic.tap(); choosingMeal = true }
-                        }
-                    } else if child.usesBottle ?? true {
-                        row("Log bottle", systemImage: "waterbottle.fill") { Haptic.tap(); choosingBottle = true }
-                    }
-                    if child.pottyTraining == true {
-                        row("Log potty", systemImage: "toilet.fill") { Haptic.tap(); choosingPotty = true }
-                    } else if child.usesNappies {
-                        row("Log \(Terms.nappyLower)", systemImage: "drop.fill") { Haptic.tap(); choosingNappy = true }
-                    }
+                    if let food = foodLog { row(food.title, systemImage: food.image, action: food.open) }
+                    if let change = changeLog { row(change.title, systemImage: change.image, action: change.open) }
                 }
                 .id("end")
             }
@@ -244,6 +263,28 @@ struct ChildPage: View {
         now.timeIntervalSince(date) < 60 ? "just now" : "\(Elapsed.short(from: date, to: now)) ago"
     }
 
+    /// Something to log from a button: a meal or a bottle, and the potty or a nappy.
+    private struct Log {
+        let title: String
+        let image: String
+        let open: () -> Void
+    }
+
+    /// A meal for a child past milk, a bottle for one on it. A summary from an older Puggle does not say,
+    /// so it goes by milk as before (Tom, 27 November 2026, as on Today).
+    private var foodLog: Log? {
+        if child.usesMilk == false {
+            return child.usesSolids != false ? Log(title: "Log meal", image: "fork.knife") { Haptic.tap(); choosingMeal = true } : nil
+        }
+        return child.usesBottle ?? true ? Log(title: "Log bottle", image: "waterbottle.fill") { Haptic.tap(); choosingBottle = true } : nil
+    }
+
+    /// The potty while training, a nappy otherwise.
+    private var changeLog: Log? {
+        if child.pottyTraining == true { return Log(title: "Log potty", image: "toilet.fill") { Haptic.tap(); choosingPotty = true } }
+        return child.usesNappies ? Log(title: "Log \(Terms.nappyLower)", image: "drop.fill") { Haptic.tap(); choosingNappy = true } : nil
+    }
+
     // MARK: Running
 
     /// The whole screen in one colour, who it is, the time counting up large, and what to do about it.
@@ -285,8 +326,10 @@ struct ChildPage: View {
 
     private func side(_ name: String, _ action: WatchLink.Request.Action) -> some View {
         let on = child.feedSide == name
+        // With the other side running, this one is a switch, not a second feed.
+        let title = on ? "Pause" : (child.feedSide == nil ? "Start" : "Switch to")
         return Button { send(action) } label: {
-            Text(on ? "Pause \(name.lowercased())" : "Start \(name.lowercased())")
+            Text("\(title) \(name.lowercased())")
                 .font(.system(.footnote, design: .rounded).weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 40)
         }
@@ -306,16 +349,18 @@ struct ChildPage: View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
                 .font(.system(.headline, design: .rounded))
-                .foregroundStyle(ink)
+                .foregroundStyle(dimmed ? fill : ink)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(fill, in: Capsule())
+                .background {
+                    if dimmed { Capsule().strokeBorder(fill.opacity(0.6), lineWidth: 1.5) } else { Capsule().fill(fill) }
+                }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
 
     /// The others: a quieter capsule, the same width, its icon and words at the left like a list row.
-    private func row(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, systemImage: String, detail: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
@@ -326,11 +371,33 @@ struct ChildPage: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
+                if let detail {
+                    Text(detail)
+                        .font(.system(.footnote, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color.white.opacity(0.14), in: Capsule())
+            .background(Color.white.opacity(dimmed ? 0.06 : 0.14), in: Capsule())
             .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(detail.map { "\(title), \($0)" } ?? title)
+    }
+
+    /// Half the width, for logging under Woke up.
+    private func small(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .labelStyle(.titleOnly)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(Color.white.opacity(0.14), in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -461,9 +528,10 @@ struct SideChoice: View {
     var body: some View {
         ScrollView {
         VStack(spacing: 6) {
+            let next = Sides.next(after: child.lastFeedSide)
             ForEach([("Left", WatchLink.Request.Action.feedLeft), ("Right", .feedRight)], id: \.0) { name, action in
                 Button { choose(action, at) } label: {
-                    Text(name)
+                    Text(name == next ? "\(name), next" : name)
                         .font(.system(.headline, design: .rounded))
                         .foregroundStyle(Tone.ink)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -471,7 +539,12 @@ struct SideChoice: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Start \(name.lowercased())")
+                .accessibilityLabel(name == next ? "Start \(name.lowercased()), the next side" : "Start \(name.lowercased())")
+            }
+            if let last = child.lastFeedSide, next == nil {
+                Text(last == "Both" ? "Last feed: both sides" : "Last feed: \(last.lowercased())")
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundStyle(.secondary)
             }
             // A feed that began a while ago.
             WhenRow(child: child, at: $at, earliest: child.lastFeed)
@@ -542,6 +615,18 @@ struct CrownHint: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+    }
+}
+
+/// Which side a feed starts on: the other one from a feed on one side only. After both, the Watch cannot tell
+/// which side came last, so it suggests none.
+enum Sides {
+    static func next(after last: String?) -> String? {
+        switch last {
+        case "Left": "Right"
+        case "Right": "Left"
+        default: nil
+        }
     }
 }
 

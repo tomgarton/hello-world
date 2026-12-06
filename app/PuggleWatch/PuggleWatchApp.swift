@@ -56,6 +56,7 @@ struct Badge: View {
 struct RootView: View {
     @EnvironmentObject private var model: WatchModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLuminanceReduced) private var dimmed
     /// The child showing. For checking, "-previewChild 1" opens on the second.
     @State private var page: String = {
         let children = WatchModel.shared.snapshot?.children ?? []
@@ -80,7 +81,7 @@ struct RootView: View {
                 NavigationStack {
                     TabView(selection: $page) {
                         ForEach(children) { child in
-                            ChildPage(child: child).tag(child.id)
+                            ChildPage(child: child, showing: page == child.id).tag(child.id)
                         }
                     }
                     .tabViewStyle(.page)
@@ -104,7 +105,7 @@ struct RootView: View {
         }
         // For a few seconds after any tap, Undo at the foot of the screen.
         .overlay(alignment: .bottom) {
-            if let last = model.undoable {
+            if let last = model.undoable, !dimmed {
                 UndoBar(words: last.words) { model.undo() }
                     .id(last.id)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
