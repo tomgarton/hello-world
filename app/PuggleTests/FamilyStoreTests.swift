@@ -894,4 +894,26 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertNil(store.loggedTwiceQuestion(.potty, for: [ollie], at: .now), "twenty minutes ago is another time")
         XCTAssertNil(store.loggedTwiceQuestion(.sleep, for: [ollie], at: .now), "a sleep has its own check")
     }
+
+    func testEditingASleepDropsAWakingLeftOutsideIt() {
+        let sleep = store.log(.sleep, for: [ollie], at: ago(minutes: 300), end: ago(minutes: 20))
+        sleep.addWaking(from: ago(minutes: 200), to: ago(minutes: 170))
+        sleep.addWaking(from: ago(minutes: 90), to: ago(minutes: 80))
+        sleep.startedAt = ago(minutes: 120)
+        sleep.keepWakingsInside()
+        XCTAssertEqual(sleep.wakingIntervals.count, 1, "the earlier waking is before the sleep now begins")
+        XCTAssertEqual(sleep.wokeText, "Woke once")
+        sleep.endedAt = ago(minutes: 100)
+        sleep.keepWakingsInside()
+        XCTAssertNil(sleep.wokeText)
+        XCTAssertNil(sleep.wakings)
+    }
+
+    func testABreastfeedEnteredByHandNeverEndsAfterNow() {
+        let now = Date.now
+        XCTAssertEqual(Event.feedStart(at: now, minutes: 10, now: now), now.addingTimeInterval(-600), "entered at now, it has just finished")
+        XCTAssertEqual(Event.feedStart(at: now.addingTimeInterval(-240), minutes: 10, now: now), now.addingTimeInterval(-600))
+        let earlier = now.addingTimeInterval(-7200)
+        XCTAssertEqual(Event.feedStart(at: earlier, minutes: 10, now: now), earlier, "a time well back is when it began")
+    }
 }

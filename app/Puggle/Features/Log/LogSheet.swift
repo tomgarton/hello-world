@@ -271,7 +271,9 @@ struct LogSheet: View {
             note = event.note ?? ""
             switch kind {
             case .bottle:
-                if event.amountML > 0 { amount = event.amountML }
+                // A bottle saved with no amount opens at 0, not at the 150 a new one starts on: saving the
+                // edit used to write 150 ml into it (review, 4 December 2026).
+                amount = max(event.amountML, 0)
                 milk = event.detail ?? milk
                 amountTouched = true
             case .breastfeed:
@@ -641,7 +643,10 @@ struct LogSheet: View {
                     ForEach(chosenChildren) { child in ownAmountRow(child) }
                 } else {
                     HStack {
-                        stepButton("minus", label: "Less") { amount = max(Units.volumeFloor, amount - Units.volumeStep(from: amount, down: true)) }
+                        stepButton("minus", label: "Less") {
+                            // Less than nothing stays nothing: an edited bottle can open at 0.
+                            if amount > Units.volumeFloor { amount = max(Units.volumeFloor, amount - Units.volumeStep(from: amount, down: true)) }
+                        }
                         Spacer()
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             // Shown and typed in the parent's units; stored in millilitres.
@@ -937,6 +942,8 @@ struct LogSheet: View {
             .fadingSides()
             if careItem?.appointment == true {
                 Toggle("Booked for later", isOn: $bookedVisit)
+                    // Switched off, the visit is done, so it cannot be dated later than now.
+                    .onChange(of: bookedVisit) { _, booked in if !booked, time > .now { time = .now } }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 52)
                     .background(Palette.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -1340,10 +1347,14 @@ struct LogSheet: View {
                     event.startedAt = min(time, endTime)
                     event.endedAt = max(time, endTime)
                 }
+                // A waking the new times leave outside the sleep is no longer one of its wakings.
+                event.keepWakingsInside()
             case .nappy, .potty:
                 event.startedAt = time
                 event.detail = choice
                 if kind == .nappy { event.dose = Self.colour(extra, for: choice) }
+                // An accident earns no sticker, so one given before the edit goes.
+                if kind == .potty, choice == "Accident" { event.sticker = nil }
             case .note:
                 event.startedAt = time
             case .medicine:
@@ -1364,7 +1375,7 @@ struct LogSheet: View {
                 event.startedAt = time
                 event.detail = milestoneName
             case .care:
-                event.startedAt = bookedVisit ? visitTime : time
+                event.startedAt = bookedVisit ? visitTime : min(time, .now)
                 event.detail = care
                 event.dose = bookedVisit ? Event.booked : nil
             case .pump:
@@ -1382,7 +1393,10 @@ struct LogSheet: View {
                     events = store.logEach(.bottle, for: who, at: time, amountML: ml, detail: milk, note: noteValue)
                 }
             case .breastfeed:
-                events = store.logEach(.breastfeed, for: who, at: time, end: time.addingTimeInterval(minutes * 60), detail: side, note: noteValue)
+                // "When" opens at now, so a ten minute feed used to end ten minutes from now. It is taken as
+                // just finished: the start moves back so the feed ends no later than now.
+                let began = Event.feedStart(at: time, minutes: minutes)
+                events = store.logEach(.breastfeed, for: who, at: began, end: began.addingTimeInterval(minutes * 60), detail: side, note: noteValue)
             case .solids:
                 events = store.logEach(.solids, for: who, at: time, detail: trimmedFood, note: noteValue,
                                        dose: extra.isEmpty ? nil : extra)

@@ -188,7 +188,7 @@ struct SummaryPDF {
             y += text("Weight", at: CGPoint(x: margin, y: y), font: heading) + 6
             for weight in weights {
                 let day = (weight.startedAt ?? .now).formatted(.dateTime.day().month(.wide).year())
-                y += text("\(day): \(Int(weight.value).formatted()) g", at: CGPoint(x: margin, y: y), font: body) + 4
+                y += text("\(day): \(Units.weight(weight.value))", at: CGPoint(x: margin, y: y), font: body) + 4
             }
             y += 12
         }

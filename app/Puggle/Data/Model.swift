@@ -257,6 +257,19 @@ extension Event {
         wakings = (wakings ?? "").isEmpty ? pair : "\(wakings!),\(pair)"
     }
 
+    /// Drops any waking that is not inside the sleep as it now stands, after its times were edited.
+    func keepWakingsInside(now: Date = .now) {
+        guard let start = startedAt, !(wakings ?? "").isEmpty else { return }
+        let end = endedAt ?? now
+        let kept = wakingIntervals.filter { $0.start >= start && $0.end <= end }
+        wakings = kept.isEmpty ? nil : kept.map { "\(Int($0.start.timeIntervalSince1970))-\(Int($0.end.timeIntervalSince1970))" }.joined(separator: ",")
+    }
+
+    /// When a breastfeed entered by hand began: the time given, or earlier if that would end it after now.
+    static func feedStart(at time: Date, minutes: Double, now: Date = .now) -> Date {
+        min(time, now.addingTimeInterval(-minutes * 60))
+    }
+
     /// "Woke once", "Woke 3 times", or nil. It follows an interpunct, so it starts with a capital.
     var wokeText: String? {
         switch wakingIntervals.count {

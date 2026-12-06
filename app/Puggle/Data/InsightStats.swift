@@ -57,8 +57,9 @@ enum InsightStats {
         }
         /// The seconds of a stretch that fall at night: 19:00 to 07:00.
         func night(_ piece: DateInterval, in day: Date) -> Double {
-            guard let seven = calendar.date(byAdding: .hour, value: 7, to: day),
-                  let evening = calendar.date(byAdding: .hour, value: 19, to: day),
+            // By the clock, not by hours since midnight: on a day the clocks change the two differ by an hour.
+            guard let seven = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: day),
+                  let evening = calendar.date(bySettingHour: 19, minute: 0, second: 0, of: day),
                   let end = calendar.date(byAdding: .day, value: 1, to: day) else { return 0 }
             func overlap(_ a: Date, _ b: Date) -> Double { max(0, min(piece.end, b).timeIntervalSince(max(piece.start, a))) }
             return overlap(day, seven) + overlap(evening, end)
@@ -81,9 +82,13 @@ enum InsightStats {
                         }
                         day = next
                     }
-                    // The night it belongs to: the morning after 6 pm, up to noon.
+                    // The night it belongs to: the morning after 6 pm. A stretch counts if it began before
+                    // 7 am, and is measured up to noon. One that began after 7 is a nap: a 09:00 nap used to
+                    // count as the longest night stretch (review, 4 December 2026).
                     let morning = calendar.startOfDay(for: piece.start.addingTimeInterval(6 * 3600))
-                    if let noon = calendar.date(byAdding: .hour, value: 12, to: morning), piece.start < noon, days[morning] != nil {
+                    if let seven = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: morning),
+                       let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: morning),
+                       piece.start < seven, days[morning] != nil {
                         let within = min(piece.end, noon).timeIntervalSince(piece.start)
                         let held = days[morning]?.longestNight ?? 0
                         days[morning]?.longestNight = max(held, within)

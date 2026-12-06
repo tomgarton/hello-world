@@ -87,4 +87,16 @@ final class InsightStatsTests: XCTestCase {
         XCTAssertEqual(InsightWords.compared(.less(4), as: .count, to: "last week").text, "4 fewer than last week")
         XCTAssertEqual(InsightWords.hours(13 * 3600 + 5 * 60), "13h 05m")
     }
+
+    func testAMorningNapIsNotANightStretch() {
+        // Asleep 19:00 to 05:00, up for the day, then a nap from 09:00 to 11:30.
+        let days = InsightStats.days([sleep(0, 19, 29), sleep(1, 9, 11.5)], from: at(0, 0), to: at(1, 23))
+        XCTAssertEqual(days[1].longestNight, 10 * 3600, accuracy: 1)
+        // A night with nothing but a long morning nap after it has no night stretch at all.
+        let nap = InsightStats.days([sleep(1, 8, 11.5)], from: at(1, 0), to: at(1, 23))
+        XCTAssertEqual(nap[0].longestNight, 0, accuracy: 1)
+        // Back down at 05:30 after a waking still belongs to the night.
+        let back = InsightStats.days([sleep(1, 5.5, 8)], from: at(1, 0), to: at(1, 23))
+        XCTAssertEqual(back[0].longestNight, 2.5 * 3600, accuracy: 1)
+    }
 }
