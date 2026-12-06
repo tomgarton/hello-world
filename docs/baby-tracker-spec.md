@@ -3101,3 +3101,47 @@ at `e5846ff`, pushed to GitHub first. App Store Connect gives it its number. It 
 work: the day view holding at each event, earlier times over the day strip, Start earlier, double tap, Undo,
 and meals and the potty for a toddler. To feel for on the Watch: the stops while turning the crown on Sleep
 today, the crown going back in the "When?" strip, double tap starting and ending a sleep, and Undo.
+
+## The Watch after a second round of testing (7 December 2026)
+
+Tom: "It definitely feels better than it did, but it might still be a bit clunky." Three testers went over it:
+one on the 42 and 46 mm simulators, screen by screen; one through the logic, with throwaway tests; one
+counting taps and checking haptics, the dimmed screen, complications and VoiceOver. He was asked, and chose
+to fix every bug found and to add the four below. The Now page and how Undo looks are still with him, as
+drawings: a 2×2 grid with no scrolling, the log buttons straight under Start sleep, and Fed beside Awake;
+and Undo as today's bar, a small pill at the top, a full-screen tick, or a button in the corner.
+
+**Bugs fixed.**
+- Undo now takes back what its tap did, and nothing else. The iPhone keeps a note of what each tap from the
+  Watch changed (`WatchTaps`), and Undo reverses that note. Before, it guessed from how things stood when the
+  Undo arrived, and testing found that:
+  - undoing a switch to the other side paused the feed;
+  - a sleep started earlier than they woke could not be undone;
+  - Woke up on a sleep under a minute old could not be undone;
+  - Undo of a tap that had changed nothing (a partner had already done it) ended or deleted the partner's.
+- Each tap carries an id of its own. Two taps alike at the same chosen time, or two undos, were taken for one,
+  and the second was dropped without a word.
+- Double tap acts only on the child on screen. Before, every child's Now page listened for it.
+- After "Can't reach your iPhone", Undo goes: nothing was saved to take back.
+- The time picker never goes past the earliest time allowed. With the last wake or feed under five minutes
+  ago, the crown had one click too many.
+- On the days the clocks change, the day strip is 23 or 25 hours wide, so its hours sit where they should.
+- A feed or nappy logged in the last half minute is now a stop on the day view.
+
+**Added.**
+- **Log during a sleep or a feed.** Under Woke up: Log nappy (or Log potty) and Log bottle (or Log meal), so
+  a change or a dream feed in the night doesn't mean ending the sleep. Beside Stop feed, a round button logs a
+  nappy.
+- **Quick times in the time picker:** 5m, 15m, 30m and Woke, a tap each, with the crown for anything in
+  between (going back two hours took 24 clicks). The time and how long ago now sit at the top right, beside
+  the close button, so the strip is clear of it on the small Watch.
+- **The side.** Which side to start on is marked "Right, next" after a feed on the left only, and the Start
+  feed button says "Right next". After a feed on both sides the Watch cannot tell which came last, so it says
+  "Last feed: both sides" and suggests neither. During a feed the other side reads "Switch to right", not
+  "Start right". Double tap stops a feed.
+- **The dimmed screen.** With the wrist down, the big buttons become outlines, the log buttons and Undo
+  hide, and only the figures stay lit.
+
+**Still open:** the Now page layout and Undo's look (above); the feed counter on the watch face counting its
+pauses; a sleep hiding a running feed; timers needing the iPhone there and then; VoiceOver unable to change
+the bottle amount, the time or the day view; complications for a chosen child.

@@ -22,16 +22,18 @@ struct DayStrip: View {
 
     var body: some View {
         let midnight = Calendar.current.startOfDay(for: now)
+        // 23 or 25 hours on the days the clocks change.
+        let day = (Calendar.current.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86400)).timeIntervalSince(midnight)
         GeometryReader { box in
             let width = box.size.width
             // Under the blocks: two rows of marks when there are any, then the hours.
             let rows: CGFloat = marks.isEmpty ? 0 : 16
             let barHeight = box.size.height - 16 - rows
-            let x: (Date) -> CGFloat = { width * CGFloat(min(max($0.timeIntervalSince(midnight) / 86400, 0), 1)) }
+            let x: (Date) -> CGFloat = { width * CGFloat(min(max($0.timeIntervalSince(midnight) / day, 0), 1)) }
             ZStack(alignment: .topLeading) {
                 // A line and its hour every six hours.
                 ForEach([0, 6, 12, 18], id: \.self) { hour in
-                    let left = width * CGFloat(hour) / 24
+                    let left = x(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: midnight) ?? midnight.addingTimeInterval(Double(hour) * 3600))
                     Rectangle().fill(.white.opacity(0.22)).frame(width: 1, height: box.size.height).offset(x: left)
                     Text(String(format: "%02d", hour))
                         .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -149,7 +151,9 @@ private struct DayScrubbing: View {
         self.midnight = midnight
         let upTo = now.timeIntervalSince(midnight) / 60
         let edges = sleeps.flatMap { [$0.start] + ($0.end.map { [$0] } ?? []) } + marks.map(\.at)
-        let stops = Array(Set(edges.map { ($0.timeIntervalSince(midnight) / 60).rounded() }.filter { $0 >= 0 && $0 <= upTo })).sorted()
+        // One logged in the last half minute rounds up past now: it is held at now rather than left out.
+        let stops = Array(Set(edges.map { ($0.timeIntervalSince(midnight) / 60).rounded() }.filter { $0 >= 0 && $0 <= upTo.rounded(.up) }
+            .map { min($0, upTo) })).sorted()
         self.stops = stops
         let asked = UserDefaults.standard.double(forKey: "previewScrub")
         _turn = State(initialValue: Self.turning(at: asked > 0 ? min(asked, upTo) : upTo, stops: stops) / Self.step)

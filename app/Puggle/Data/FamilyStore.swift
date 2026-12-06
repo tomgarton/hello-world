@@ -294,6 +294,15 @@ final class FamilyStore: ObservableObject {
         persistence.save()
     }
 
+    /// Puts a running feed back on a side, or paused: Undo of a side tapped on the Watch.
+    func setFeedSide(_ side: String?, for child: Child) {
+        guard let feed = activeFeed(for: child) else { return }
+        bank(feed)
+        feed.runningSide = side
+        feed.sideStartedAt = side == nil ? nil : .now
+        persistence.save()
+    }
+
     func finishFeed(for child: Child) {
         guard let feed = activeFeed(for: child) else { return }
         bank(feed)

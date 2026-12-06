@@ -94,7 +94,7 @@ struct PagedChild: View {
         let tint = Tone.child(child.colourIndex)
         NavigationStack {
             TabView(selection: $page) {
-                ChildPage(child: child, paged: true, toTop: toTop, showing: page == 0)
+                ChildPage(child: child, paged: true, toTop: toTop, showing: selected && page == 0)
                     // The three colours lie one on another and cross over, so falling asleep goes to night
                     // over a moment and waking comes back.
                     .containerBackground(for: .tabView) {

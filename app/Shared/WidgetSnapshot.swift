@@ -55,6 +55,8 @@ struct WidgetSnapshot: Codable {
         /// the side now running started (nil while paused).
         var feedBanked: Double?
         var feedSideSince: Date?
+        /// The side or sides of the last breastfeed finished: "Left", "Right" or "Both" (7 December 2026).
+        var lastFeedSide: String?
     }
 
     /// Something logged at a moment today: "feed", "meal", "nappy" or "potty".
