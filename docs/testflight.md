@@ -85,3 +85,7 @@ Uploaded with `zsh tools/testflight.sh` from `29ce9a46` (branch `sync-check`) an
 ## Sync repair build sent, 5 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `cbe56a2a` (branch `sync-check`) and accepted for processing. It is the sync check build with a better iCloud check: it reads where each record is filed from Core Data's own notes, and offers a repair if any are in a different part of iCloud from their family. The likely cause of the 134060 fault, not yet confirmed on Tom's phone.
+
+## Double-entry and icons build sent, 6 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `79dbfab9` and accepted for processing. Since the sync repair build it adds: a guard against the same thing logged by two people (saving asks, identical entries merge, near ones are flagged in History; medicines and vaccinations are never merged, only flagged); the sample-family band with a teddy; drawn icons for haircut, doctor, the pick-your-own ten, the child page, Help and Play; seven fixes from the second review; and "Hide from Today" asks first when a timer is running. No change to what is stored. The merge between two real phones is not yet checked.
