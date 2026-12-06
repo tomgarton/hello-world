@@ -1,0 +1,7 @@
+#!/bin/zsh
+# Puggle: keeps the Phone and Watch branches together after each commit. See app/tools/sync-branches.sh.
+b=$(git symbolic-ref -q --short HEAD)
+[[ "$b" == claude/baby-tracking-app-spec-fhtvex || "$b" == claude/watch-9e2c52 ]] || exit 0
+s="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/app/tools/sync-branches.sh"
+[[ -f "$s" ]] && zsh "$s"
+exit 0

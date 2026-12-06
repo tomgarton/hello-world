@@ -9,6 +9,7 @@
 # Without them it falls back to the Apple Account signed in to Xcode.
 set -e
 cd "$(dirname "$0")/.."
+zsh tools/sync-branches.sh --check || { echo "Bring the Watch work in before building."; exit 1 }
 
 auth=()
 if [[ -f ~/.appstoreconnect/puggle.env ]]; then
