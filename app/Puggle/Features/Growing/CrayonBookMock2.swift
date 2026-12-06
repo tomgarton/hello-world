@@ -781,7 +781,7 @@ private struct PageFlip<Back: View>: ViewModifier, Animatable {
     /// How much the sheet bends as it turns: 1 for paper, less for a stiff board.
     var bend: Double = 1
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { turn }
         set { turn = newValue }
     }
@@ -821,7 +821,7 @@ private struct BoardFlip<Inside: View>: ViewModifier, Animatable {
     let inside: Inside
     var thick: Double = 7
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { turn }
         set { turn = newValue }
     }
@@ -875,7 +875,7 @@ private struct PageFold<Back: View>: ViewModifier, Animatable {
     var top: Bool
     let back: Back
 
-    var animatableData: AnimatablePair<Double, Double> {
+    nonisolated var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(turn, lift) }
         set { turn = newValue.first; lift = newValue.second }
     }

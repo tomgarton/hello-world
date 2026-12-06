@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 
 // A small character rig, in the spirit of Rive but only what Puggle needs.
@@ -817,12 +818,13 @@ struct RigFrame: View {
 
 /// The hand-drawn look: outlines that waver and a paper grain. (Her eyes, once part of it, are now how she is always drawn.)
 enum HandDrawn {
-    private static var paths: [String: Path] = [:]
-    private static var specks: (light: Path, dark: Path)?
+    /// Both behind a lock: a `Canvas` may draw from any thread.
+    private static let paths = OSAllocatedUnfairLock(initialState: [String: Path]())
+    private static let specks = OSAllocatedUnfairLock<(light: Path, dark: Path)?>(initialState: nil)
 
     /// The path with a slow waver along it, the same every time for the same key.
     static func wavering(_ path: Path, key: String, phase: Double) -> Path {
-        if let kept = paths[key] { return kept }
+        if let kept = paths.withLock({ $0[key] }) { return kept }
         var seed = SeededRandom(UInt64(abs(key.hashValue % 1_000_003)) &* 31 &+ 7)
         // hashValue changes between launches; the look need only hold within one.
         let shift = seed.range(0, 6.28) + phase
@@ -879,13 +881,14 @@ enum HandDrawn {
             }
         }
         finish()
-        paths[key] = result
+        let made = result
+        paths.withLock { $0[key] = made }
         return result
     }
 
     /// Small specks, light and dark, over the whole drawing.
     static func grain(width: CGFloat, height: CGFloat) -> (light: Path, dark: Path) {
-        if let specks { return specks }
+        if let kept = specks.withLock({ $0 }) { return kept }
         var random = SeededRandom(8191)
         var light = Path(), dark = Path()
         for i in 0..<2600 {
@@ -893,7 +896,8 @@ enum HandDrawn {
             let speck = CGRect(x: CGFloat(random.range(0, 1)) * width, y: CGFloat(random.range(0, 1)) * height, width: size, height: size)
             if i.isMultiple(of: 2) { light.addEllipse(in: speck) } else { dark.addEllipse(in: speck) }
         }
-        specks = (light, dark)
-        return (light, dark)
+        let made = (light: light, dark: dark)
+        specks.withLock { $0 = made }
+        return made
     }
 }

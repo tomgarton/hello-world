@@ -6,11 +6,11 @@ import SwiftUI
 enum Palette {
     /// True while the night look is on. Set by `NightMode`, on the main thread only.
     /// Colours read the `NightTrait` in preference; this is for code with no traits to hand.
-    static var isNight = false
+    @MainActor static var isNight = false
     /// When the night look last switched while the app was running.
-    static var nightChangedAt: Date?
+    @MainActor static var nightChangedAt: Date?
     /// True for a moment after a switch, so the rebuilt root does not replay the splash.
-    static var nightJustChanged: Bool {
+    @MainActor static var nightJustChanged: Bool {
         guard let nightChangedAt else { return false }
         return Date.now.timeIntervalSince(nightChangedAt) < 2
     }

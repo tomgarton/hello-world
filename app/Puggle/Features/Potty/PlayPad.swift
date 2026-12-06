@@ -264,7 +264,7 @@ struct PaperArt: View, Equatable {
     let centre: CGPoint
     let version: Int
 
-    static func == (a: PaperArt, b: PaperArt) -> Bool {
+    nonisolated static func == (a: PaperArt, b: PaperArt) -> Bool {
         a.version == b.version && a.centre == b.centre && a.fills.count == b.fills.count
     }
 
@@ -1064,7 +1064,7 @@ struct MarkerPiece: View {
 
 /// The app is upright everywhere except the play pad, which works either way up.
 enum Orientation {
-    static var landscapeAllowed = false
+    @MainActor static var landscapeAllowed = false
 
     @MainActor static func allowLandscape(_ allowed: Bool) {
         landscapeAllowed = allowed

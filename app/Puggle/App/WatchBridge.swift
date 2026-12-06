@@ -126,18 +126,21 @@ extension WatchBridge: WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        // Marked unsafe only because WatchConnectivity does not declare the reply `Sendable`. It is handed over,
+        // not shared: each path below calls it once, from one place, and a reply may be sent from any thread.
+        nonisolated(unsafe) let reply = replyHandler
         guard let request = WatchLink.Request(message: message) else {
             // The Watch woke and asks how things are now.
-            guard message[WatchLink.refreshKey] != nil else { replyHandler([:]); return }
+            guard message[WatchLink.refreshKey] != nil else { reply([:]); return }
             Task { @MainActor in
                 let data = FamilyStore.live.isSample ? nil : try? JSONEncoder().encode(WidgetFeed.write(from: FamilyStore.live))
-                replyHandler(data.map { [WatchLink.snapshotKey: $0] } ?? [:])
+                reply(data.map { [WatchLink.snapshotKey: $0] } ?? [:])
             }
             return
         }
         Task { @MainActor in
             let data = self.handle(request)
-            replyHandler(data.map { [WatchLink.snapshotKey: $0] } ?? [:])
+            reply(data.map { [WatchLink.snapshotKey: $0] } ?? [:])
         }
     }
 

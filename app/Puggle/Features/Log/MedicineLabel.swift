@@ -9,7 +9,7 @@ import UIKit
 /// suggests them. They are read from here, on this phone, so a check never
 /// waits on anything; `FamilyStore.syncMedicineRules()` keeps this copy in step
 /// with the family's shared one.
-enum MedicineRules {
+@MainActor enum MedicineRules {
     /// Called when a rule is set on this phone, so it can be shared with the family.
     static var onSet: ((_ name: String, _ gap: Double?, _ limit: Int?) -> Void)?
 

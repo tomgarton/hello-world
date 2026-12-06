@@ -268,9 +268,9 @@ final class WatchModel: NSObject, ObservableObject {
 
 extension WatchModel: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        let context = session.receivedApplicationContext
+        let data = session.receivedApplicationContext[WatchLink.snapshotKey] as? Data
         Task { @MainActor in
-            if let data = context[WatchLink.snapshotKey] as? Data { self.take(data) }
+            if let data { self.take(data) }
             self.linked()
         }
     }
@@ -280,9 +280,8 @@ extension WatchModel: WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        Task { @MainActor in
-            if let data = applicationContext[WatchLink.snapshotKey] as? Data { self.take(data) }
-        }
+        guard let data = applicationContext[WatchLink.snapshotKey] as? Data else { return }
+        Task { @MainActor in self.take(data) }
     }
 }
 

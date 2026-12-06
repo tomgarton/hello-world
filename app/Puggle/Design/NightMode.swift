@@ -8,7 +8,7 @@ final class NightMode: ObservableObject {
 
     private var anyChildAsleep: Bool
     private var timer: Timer?
-    private var settingsObserver: NSObjectProtocol?
+    private var settingsObserver: Watching?
 
     init(anyChildAsleep: Bool = false) {
         self.anyChildAsleep = anyChildAsleep
@@ -17,23 +17,20 @@ final class NightMode: ObservableObject {
         Palette.isNight = night
 
         // Any setting changing, here or in a Focus filter, asks again.
-        settingsObserver = NotificationCenter.default.addObserver(
+        settingsObserver = Watching(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
         // Once a minute is enough to catch the two times of day. It does not run while the app is suspended.
-        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+        // It stops itself once this is gone, on the main run loop where it was started.
+        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] timer in
+            guard self != nil else { timer.invalidate(); return }
             Task { @MainActor in self?.refresh() }
         }
         timer.tolerance = 10
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-    }
-
-    deinit {
-        timer?.invalidate()
-        if let settingsObserver { NotificationCenter.default.removeObserver(settingsObserver) }
     }
 
     /// True when the setting takes sleeping children into account.

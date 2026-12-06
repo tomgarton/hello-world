@@ -6,7 +6,9 @@ import Foundation
 enum Terms {
     static let settingKey = "wordStyle"
     /// Shared with the widgets, so they use the same words.
-    static let defaults = UserDefaults(suiteName: WidgetSnapshot.groupID) ?? .standard
+    /// Marked unsafe only because `UserDefaults` is not declared `Sendable`: it is set once here, and Apple
+    /// documents the class as safe to use from any thread.
+    nonisolated(unsafe) static let defaults = UserDefaults(suiteName: WidgetSnapshot.groupID) ?? .standard
 
     enum Style: String, CaseIterable, Identifiable {
         case auto, nappy, diaper

@@ -366,7 +366,7 @@ private struct SidewaysPull: ViewModifier {
     }
 
     /// Before iOS 18 there is no way to put a UIKit recogniser on a SwiftUI view, so a drag stands in.
-    private struct Fallback {
+    @MainActor private struct Fallback {
         let onChanged: (CGFloat) -> Void
         let onEnded: () -> Void
         var gesture: some Gesture {

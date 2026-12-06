@@ -14,6 +14,11 @@ configs:
 settings:
   base:
     SWIFT_VERSION: "5.10"
+    # Step 1 of the move to Swift 6 (7 December 2026): every data-race check, as warnings. Step 2 sets
+    # SWIFT_VERSION to "6.0" and removes the two lines below.
+    SWIFT_STRICT_CONCURRENCY: complete
+    # Swift 6 already treats a key path such as \Child.createdAt as safe to pass about; this says so early.
+    SWIFT_UPCOMING_FEATURE_INFER_SENDABLE_FROM_CAPTURES: YES
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     # Apple Developer Team ID (Tom's personal team). Change it here if the team changes.

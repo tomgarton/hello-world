@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 
 // Icons that draw themselves on, after the Draw animation in SF Symbols 7 (Tom, 15 November 2026).
@@ -201,20 +202,21 @@ struct DrawTimeline {
 }
 
 /// An icon ready to be drawn: its strokes arranged, its colours, and the order of things.
-final class IconDrawing {
+final class IconDrawing: Sendable {
     let box: CGFloat
     let weight: CGFloat
     let fine: CGFloat
     let lines: [DrawLine]
     let fills: [DrawFill]
 
-    private static var made: [String: IconDrawing?] = [:]
+    /// Behind a lock: a `Canvas` may ask for a drawing from any thread.
+    private static let made = OSAllocatedUnfairLock(initialState: [String: IconDrawing?]())
 
     /// The drawing for an icon by name, made once. Nil where the app has no strokes for it.
     static func named(_ name: String) -> IconDrawing? {
-        if let ready = made[name] { return ready }
+        if let ready = made.withLock({ $0[name] }) { return ready }
         let drawing = IconStrokes.all[name].map(IconDrawing.init)
-        made[name] = drawing
+        made.withLock { $0[name] = drawing }
         return drawing
     }
 
@@ -388,7 +390,7 @@ struct IconDrawView: View, Animatable {
     let accent: Color
     let dark: Bool
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { time }
         set { time = newValue }
     }

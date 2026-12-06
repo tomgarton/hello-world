@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 
 /// The lamp over the tea table swings when it is tapped or dragged (Tom, 19 November 2026).
@@ -9,58 +10,71 @@ import SwiftUI
 ///
 /// The room is drawn many times a second, so the swing is worked out when it is drawn (`angle(at:length:)`),
 /// from the time since the last frame. One lamp, so one shared swing.
-final class LampSwing {
+final class LampSwing: Sendable {
     static let shared = LampSwing()
 
     /// The furthest it swings either way, in radians (about 34°).
     static let reach = 0.6
 
+    private struct Swing {
+        /// Radians from hanging straight down; positive is to the right.
+        var angle = 0.0
+        /// Radians a second.
+        var speed = 0.0
+        /// Where the finger holds it, while it is held.
+        var held: Double?
+        var last: Date?
+    }
+    /// Behind a lock: the room is drawn by a `Canvas`, which may be on any thread, while a finger moves it on the main one.
+    private let swing = OSAllocatedUnfairLock(initialState: Swing())
+
     /// Radians from hanging straight down; positive is to the right.
-    private(set) var angle = 0.0
-    /// Radians a second.
-    private var speed = 0.0
-    /// Where the finger holds it, while it is held.
-    private var held: Double?
-    private var last: Date?
+    var angle: Double { swing.withLock { $0.angle } }
 
     /// Its angle now, moved on from the last frame. `length` is the cord, in points, so a longer cord
     /// (Today pulled down) swings a little slower, as a real one would.
     func angle(at date: Date, length: CGFloat) -> Double {
-        let dt = min(max(date.timeIntervalSince(last ?? date), 0), 1.0 / 20)
-        last = date
-        if let held {
-            // Follows the finger closely, but not stiffly.
-            angle += (held - angle) * min(1, dt * 24)
-            speed = 0
-            return angle
+        swing.withLock { s in
+            let dt = min(max(date.timeIntervalSince(s.last ?? date), 0), 1.0 / 20)
+            s.last = date
+            if let held = s.held {
+                // Follows the finger closely, but not stiffly.
+                s.angle += (held - s.angle) * min(1, dt * 24)
+                s.speed = 0
+                return s.angle
+            }
+            guard s.angle != 0 || s.speed != 0 else { return 0 }
+            // Gravity over the cord's length, made a touch quicker than real so it reads at this size.
+            let pull = 1500 / Double(max(length, 60))
+            s.speed += (-pull * sin(s.angle) - 0.9 * s.speed) * dt
+            s.angle = min(max(s.angle + s.speed * dt, -Self.reach), Self.reach)
+            if abs(s.angle) < 0.002, abs(s.speed) < 0.01 { s.angle = 0; s.speed = 0 }
+            return s.angle
         }
-        guard angle != 0 || speed != 0 else { return 0 }
-        // Gravity over the cord's length, made a touch quicker than real so it reads at this size.
-        let pull = 1500 / Double(max(length, 60))
-        speed += (-pull * sin(angle) - 0.9 * speed) * dt
-        angle = min(max(angle + speed * dt, -Self.reach), Self.reach)
-        if abs(angle) < 0.002, abs(speed) < 0.01 { angle = 0; speed = 0 }
-        return angle
     }
 
     /// Hanging still, and not held.
-    var settled: Bool { held == nil && angle == 0 && speed == 0 }
+    var settled: Bool { swing.withLock { $0.held == nil && $0.angle == 0 && $0.speed == 0 } }
 
     /// Held by a finger at this angle.
     func hold(_ to: Double) {
-        held = min(max(to, -Self.reach), Self.reach)
+        swing.withLock { $0.held = min(max(to, -Self.reach), Self.reach) }
     }
 
     /// Let go, moving at this many radians a second.
     func release(speed: Double) {
-        held = nil
-        self.speed = min(max(speed, -4), 4)
+        swing.withLock {
+            $0.held = nil
+            $0.speed = min(max(speed, -4), 4)
+        }
     }
 
     /// A tap: a push this way, in radians a second.
     func push(_ by: Double) {
-        held = nil
-        speed = min(max(speed + by, -4), 4)
+        swing.withLock {
+            $0.held = nil
+            $0.speed = min(max($0.speed + by, -4), 4)
+        }
     }
 }
 

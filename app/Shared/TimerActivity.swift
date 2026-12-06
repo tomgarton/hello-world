@@ -7,7 +7,7 @@ import Foundation
 /// feed and since they woke. Shared by the app (which starts, updates and
 /// ends it) and the widget extension (which draws it).
 struct TimerAttributes: ActivityAttributes {
-    struct ContentState: Codable, Hashable {
+    struct ContentState: Codable, Hashable, Sendable {
         /// "feed", "sleep" or "glance".
         var mode: String
         /// "Asleep", "Feeding, left", "Feeding, paused". Empty for a glance.
@@ -112,8 +112,8 @@ enum TimerActions {
 }
 
 struct TimerActionIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "Timer button"
-    static var isDiscoverable: Bool = false
+    static let title: LocalizedStringResource = "Timer button"
+    static let isDiscoverable: Bool = false
 
     @Parameter(title: "Action") var action: String
     @Parameter(title: "Child") var childID: String

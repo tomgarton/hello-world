@@ -231,8 +231,8 @@ struct EventRow: View {
 
     /// The same space above and below, everywhere a row is used.
     static let verticalPadding: CGFloat = 13
-    static let iconWell: CGFloat = 44
-    static let gap: CGFloat = 14
+    nonisolated static let iconWell: CGFloat = 44
+    nonisolated static let gap: CGFloat = 14
 
     var body: some View {
         HStack(alignment: .center, spacing: Self.gap) {

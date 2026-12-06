@@ -115,8 +115,9 @@ final class WeatherWatch: NSObject, ObservableObject, CLLocationManagerDelegate 
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
         Task { @MainActor in
-            switch manager.authorizationStatus {
+            switch status {
             case .authorizedWhenInUse, .authorizedAlways: self.refresh(force: true)
             case .denied, .restricted:
                 if self.isOn { self.trouble = "Location is off for this app. You can allow it in the Settings app, under Privacy, Location Services." }

@@ -174,8 +174,8 @@ private func familyTimeline(_ snapshot: WidgetSnapshot?, chosen: String? = nil) 
 // MARK: One child (small)
 
 struct ChildWidgetIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Child"
-    static var description = IntentDescription("Choose whose day to show.")
+    static let title: LocalizedStringResource = "Child"
+    static let description = IntentDescription("Choose whose day to show.")
     @Parameter(title: "Child") var child: WidgetChild?
 }
 
@@ -601,8 +601,8 @@ private struct TilesWidgetView: View {
 
 @available(iOS 18.0, *)
 struct StartSleepControlIntent: ControlConfigurationIntent {
-    static var title: LocalizedStringResource = "Start sleep"
-    static var description = IntentDescription("Starts a child's sleep timer.")
+    static let title: LocalizedStringResource = "Start sleep"
+    static let description = IntentDescription("Starts a child's sleep timer.")
     @Parameter(title: "Child") var child: WidgetChild?
 }
 

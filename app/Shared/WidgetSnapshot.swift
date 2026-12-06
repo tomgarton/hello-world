@@ -154,8 +154,8 @@ extension WidgetSnapshot.Child {
 
 /// A child to choose when setting up a widget or control.
 struct WidgetChild: AppEntity {
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Child"
-    static var defaultQuery = WidgetChildQuery()
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Child"
+    static let defaultQuery = WidgetChildQuery()
 
     let id: String
     let name: String

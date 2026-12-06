@@ -492,7 +492,9 @@ enum Elapsed {
 }
 
 enum PuggleModel {
-    static let shared: NSManagedObjectModel = build()
+    /// Marked unsafe only because `NSManagedObjectModel` is not declared `Sendable`: it is built once here and
+    /// never changed afterwards (Core Data refuses a change to a model that a store is using).
+    nonisolated(unsafe) static let shared: NSManagedObjectModel = build()
 
     private static func attribute(_ name: String, _ type: NSAttributeType, optional: Bool = true, defaultValue: Any? = nil) -> NSAttributeDescription {
         let a = NSAttributeDescription()

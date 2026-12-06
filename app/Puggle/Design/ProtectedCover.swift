@@ -24,7 +24,7 @@ final class ProtectedHostingController<Content: View>: UIHostingController<Conte
 /// Closes a screen shown with `protectedCover`. Inside one, call this rather
 /// than `dismiss`, which only knows about SwiftUI's own presentations.
 private struct CloseCoverKey: EnvironmentKey {
-    static let defaultValue: (() -> Void)? = nil
+    static var defaultValue: (() -> Void)? { nil }
 }
 
 extension EnvironmentValues {

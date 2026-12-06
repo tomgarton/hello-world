@@ -330,7 +330,7 @@ extension FamilyStore {
         var batch = ""
     }
 
-    static let importPrefix = "import-"
+    nonisolated static let importPrefix = "import-"
 
     /// The mark on the entries of the most recent import, so it can be taken back.
     var lastImportBatch: String? {

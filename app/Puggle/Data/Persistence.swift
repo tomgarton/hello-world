@@ -83,7 +83,7 @@ final class Persistence {
         }
 
         viewContext.automaticallyMergesChangesFromParent = true
-        viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+        viewContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
         viewContext.transactionAuthor = "app"
     }
 

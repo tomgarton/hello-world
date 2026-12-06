@@ -8,8 +8,8 @@ import Foundation
 
 /// A child, as Siri and Shortcuts see them.
 struct ChildEntity: AppEntity {
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Child"
-    static var defaultQuery = ChildQuery()
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Child"
+    static let defaultQuery = ChildQuery()
 
     var id: String
     var name: String
@@ -73,8 +73,8 @@ enum ShortcutError: Error, CustomLocalizedStringResourceConvertible {
 enum NappyKind: String, AppEnum {
     case wet, dirty, both, dry
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Nappy"
-    static var caseDisplayRepresentations: [NappyKind: DisplayRepresentation] = [
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Nappy"
+    static let caseDisplayRepresentations: [NappyKind: DisplayRepresentation] = [
         .wet: "Wet", .dirty: "Dirty", .both: "Both", .dry: "Dry",
     ]
 
@@ -82,8 +82,8 @@ enum NappyKind: String, AppEnum {
 }
 
 struct StartSleepIntent: AppIntent {
-    static var title: LocalizedStringResource = "Start sleep"
-    static var description = IntentDescription("Starts a child's sleep timer.", searchKeywords: ["baby", "sleep", "nap", "bedtime", "asleep", "child", "tracker"])
+    static let title: LocalizedStringResource = "Start sleep"
+    static let description = IntentDescription("Starts a child's sleep timer.", searchKeywords: ["baby", "sleep", "nap", "bedtime", "asleep", "child", "tracker"])
 
     @Parameter(title: "Child") var child: ChildEntity
 
@@ -100,8 +100,8 @@ struct StartSleepIntent: AppIntent {
 }
 
 struct WokeUpIntent: AppIntent {
-    static var title: LocalizedStringResource = "Woke up"
-    static var description = IntentDescription("Ends a child's sleep timer.", searchKeywords: ["baby", "awake", "woke", "wake up", "sleep", "nap", "child", "tracker"])
+    static let title: LocalizedStringResource = "Woke up"
+    static let description = IntentDescription("Ends a child's sleep timer.", searchKeywords: ["baby", "awake", "woke", "wake up", "sleep", "nap", "child", "tracker"])
 
     @Parameter(title: "Child") var child: ChildEntity
 
@@ -118,8 +118,8 @@ struct WokeUpIntent: AppIntent {
 }
 
 struct LogNappyIntent: AppIntent {
-    static var title: LocalizedStringResource = "Log a nappy"
-    static var description = IntentDescription("Saves a nappy change.", searchKeywords: ["baby", "nappy", "diaper", "change", "wet", "dirty", "child", "tracker"])
+    static let title: LocalizedStringResource = "Log a nappy"
+    static let description = IntentDescription("Saves a nappy change.", searchKeywords: ["baby", "nappy", "diaper", "change", "wet", "dirty", "child", "tracker"])
 
     @Parameter(title: "Child") var child: ChildEntity
     @Parameter(title: "Nappy", default: .wet) var nappy: NappyKind
@@ -136,8 +136,8 @@ struct LogNappyIntent: AppIntent {
 }
 
 struct LogBottleIntent: AppIntent {
-    static var title: LocalizedStringResource = "Log a bottle"
-    static var description = IntentDescription("Saves a bottle. Without an amount it uses the child's last one.", searchKeywords: ["baby", "bottle", "feed", "feeding", "formula", "milk", "child", "tracker"])
+    static let title: LocalizedStringResource = "Log a bottle"
+    static let description = IntentDescription("Saves a bottle. Without an amount it uses the child's last one.", searchKeywords: ["baby", "bottle", "feed", "feeding", "formula", "milk", "child", "tracker"])
 
     @Parameter(title: "Child") var child: ChildEntity
     @Parameter(title: "Millilitres", inclusiveRange: (1, 1000)) var amount: Int?
@@ -162,8 +162,8 @@ struct LogBottleIntent: AppIntent {
 
 /// A question, not a log. It reports what was recorded and nothing more.
 struct LastFeedIntent: AppIntent {
-    static var title: LocalizedStringResource = "Last feed"
-    static var description = IntentDescription("Says when a child was last fed.", searchKeywords: ["baby", "feed", "feeding", "last feed", "bottle", "breastfeed", "child", "tracker"])
+    static let title: LocalizedStringResource = "Last feed"
+    static let description = IntentDescription("Says when a child was last fed.", searchKeywords: ["baby", "feed", "feeding", "last feed", "bottle", "breastfeed", "child", "tracker"])
 
     @Parameter(title: "Child") var child: ChildEntity
 
@@ -213,8 +213,8 @@ struct PuggleShortcuts: AppShortcutsProvider {
 /// Appears under a Focus in the Settings app. Switch it on for Sleep and the
 /// app takes its dark look while that Focus is on, whatever the phone is set to.
 struct NightLookFilter: SetFocusFilterIntent {
-    static var title: LocalizedStringResource = "Night look"
-    static var description: IntentDescription? = IntentDescription("Use the dark look while this Focus is on.")
+    static let title: LocalizedStringResource = "Night look"
+    static let description: IntentDescription? = IntentDescription("Use the dark look while this Focus is on.")
 
     /// Off by default: iOS runs this with the defaults when the Focus ends.
     @Parameter(title: "Dark while this Focus is on", default: false) var night: Bool

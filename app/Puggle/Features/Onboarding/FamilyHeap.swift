@@ -254,7 +254,7 @@ enum HeapShape: String, CaseIterable {
     /// Shapes that hold a letter well.
     static let forLetters: [HeapShape] = [.quatrefoil, .softSquare, .blossom, .softHexagon, .pebble]
 
-    static func node(_ kind: HeapShape, side: CGFloat, colour: UIColor, letter: String?) -> SKSpriteNode {
+    @MainActor static func node(_ kind: HeapShape, side: CGFloat, colour: UIColor, letter: String?) -> SKSpriteNode {
         let size = CGSize(width: side, height: side)
         let shape = UIImage(named: "shape-\(kind.rawValue)")?.withTintColor(colour, renderingMode: .alwaysOriginal)
         let image = UIGraphicsImageRenderer(size: size).image { _ in

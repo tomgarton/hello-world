@@ -16,7 +16,7 @@ final class LiveTimers {
     private var syncing = false
     private var again = false
 
-    struct Wanted {
+    struct Wanted: Sendable {
         let attributes: TimerAttributes
         let state: TimerAttributes.ContentState
     }
@@ -193,9 +193,9 @@ final class LiveTimers {
     }
 
     /// When each card was started, by its id, as iOS does not say.
-    private static let startsKey = "liveActivityStarts"
+    private nonisolated static let startsKey = "liveActivityStarts"
 
-    private static func started(_ activity: Activity<TimerAttributes>) {
+    private nonisolated static func started(_ activity: Activity<TimerAttributes>) {
         var starts = UserDefaults.standard.dictionary(forKey: startsKey) as? [String: Double] ?? [:]
         let live = Set(Activity<TimerAttributes>.activities.map(\.id))
         starts = starts.filter { live.contains($0.key) }
@@ -204,7 +204,7 @@ final class LiveTimers {
     }
 
     /// How long a card has been up. One from before this was kept counts as new, and is timed from now.
-    private static func age(of activity: Activity<TimerAttributes>) -> TimeInterval {
+    private nonisolated static func age(of activity: Activity<TimerAttributes>) -> TimeInterval {
         let starts = UserDefaults.standard.dictionary(forKey: startsKey) as? [String: Double] ?? [:]
         guard let start = starts[activity.id] else {
             started(activity)
@@ -213,7 +213,10 @@ final class LiveTimers {
         return Date.now.timeIntervalSince1970 - start
     }
 
-    private func apply(_ wanted: [String: Wanted]) async {
+    /// Off the main thread: a card is not safe to pass between threads, and ending or updating one happens off
+    /// the main thread, so the cards are fetched, compared and changed all in one place. `sync` runs one of
+    /// these at a time.
+    private nonisolated func apply(_ wanted: [String: Wanted]) async {
         var showing = Set<String>()
         for activity in Activity<TimerAttributes>.activities {
             let id = activity.attributes.childID
@@ -309,7 +312,7 @@ final class LiveTimers {
     #endif
 
     /// A running side's start is recomputed each time, so allow a little drift.
-    private func same(_ a: TimerAttributes.ContentState, _ b: TimerAttributes.ContentState) -> Bool {
+    private nonisolated func same(_ a: TimerAttributes.ContentState, _ b: TimerAttributes.ContentState) -> Bool {
         func close(_ x: Date?, _ y: Date?) -> Bool {
             switch (x, y) {
             case (nil, nil): return true

@@ -80,8 +80,8 @@ final class FamilyStore: ObservableObject {
         let name = (UserDefaults.standard.string(forKey: "yourName") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? nil : name
     }
-    private var changeObserver: NSObjectProtocol?
-    private var cacheObserver: NSObjectProtocol?
+    private var changeObserver: Watching?
+    private var cacheObserver: Watching?
     private var familyCache: Family?
 
     init(persistence: Persistence = .shared) {
@@ -90,7 +90,7 @@ final class FamilyStore: ObservableObject {
         // change, including ones Core Data does not report on the child itself, such as
         // a sleep ending, or an edit merged in from another phone.
         // Straight away, on the same thread, so nothing reads a family that has just changed.
-        cacheObserver = NotificationCenter.default.addObserver(
+        cacheObserver = Watching(
             forName: .NSManagedObjectContextObjectsDidChange, object: persistence.viewContext, queue: nil
         ) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -98,7 +98,7 @@ final class FamilyStore: ObservableObject {
                 self?.found = [:]
             }
         }
-        changeObserver = NotificationCenter.default.addObserver(
+        changeObserver = Watching(
             forName: .NSManagedObjectContextObjectsDidChange,
             object: persistence.viewContext,
             queue: .main
@@ -151,11 +151,6 @@ final class FamilyStore: ObservableObject {
         held = (try? context.fetch(request)) ?? []
     }
     private var held: [Event] = []
-
-    deinit {
-        if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
-        if let cacheObserver { NotificationCenter.default.removeObserver(cacheObserver) }
-    }
 
     /// The family on screen: a shared family if this person joined one, otherwise their own.
     func currentFamily() -> Family {
@@ -707,4 +702,19 @@ extension FamilyStore {
         let mine = NSPredicate(format: "family == %@", family)
         return predicate.map { NSCompoundPredicate(andPredicateWithSubpredicates: [$0, mine]) } ?? mine
     }
+}
+
+/// Listens to `NotificationCenter` for as long as it is held, and stops when it is let go, so a class kept to
+/// the main thread needs no `deinit` of its own (which may run on any thread).
+///
+/// Unchecked: the token is set once and never read or changed, only handed back to `removeObserver`,
+/// which may be called from any thread.
+final class Watching: @unchecked Sendable {
+    private let token: any NSObjectProtocol
+
+    init(forName name: Notification.Name, object: Any?, queue: OperationQueue?, using block: @escaping @Sendable (Notification) -> Void) {
+        token = NotificationCenter.default.addObserver(forName: name, object: object, queue: queue, using: block)
+    }
+
+    deinit { NotificationCenter.default.removeObserver(token) }
 }

@@ -282,13 +282,16 @@ final class StickerSpin: ObservableObject {
         guard !reduceMotion, abs(start) > 0.005 else { setBend(0); return }
         let began = CACurrentMediaTime()
         wobble = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] timer in
-            MainActor.assumeIsolated {
-                guard let self else { timer.invalidate(); return }
+            // True once it has settled, or the card has gone: the timer then stops.
+            let done = MainActor.assumeIsolated {
+                guard let self else { return true }
                 let t = Float(CACurrentMediaTime() - began)
                 let value = start * exp(-5.5 * t) * cos(15 * t)
                 self.setBend(value)
-                if t > 1.2 { self.setBend(0); timer.invalidate() }
+                if t > 1.2 { self.setBend(0); return true }
+                return false
             }
+            if done { timer.invalidate() }
         }
     }
 

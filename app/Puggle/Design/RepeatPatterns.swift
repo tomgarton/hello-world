@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 
 // Puggle's repeat patterns: the brand's eight soft shapes, evenly spaced, large and all one size,
@@ -168,14 +169,15 @@ struct PatternField: View {
 }
 
 extension PatternTile {
-    private static var made: [String: UIImage] = [:]
+    /// Behind a lock: a `Canvas` may ask for a tile from any thread.
+    private static let made = OSAllocatedUnfairLock(initialState: [String: UIImage]())
 
     /// One tile as a picture, made once for each pattern, colour and look. It is a whole number of points each way,
     /// so tiles meet without a seam, and a shape that crosses an edge comes back in on the far side.
     static func image(_ tile: PatternTile, colour: PatternColour, dark: Bool, scale: CGFloat) -> UIImage? {
         let w = (tile.width * scale).rounded(), h = (tile.height * scale).rounded()
         let key = "\(tile.marks.count)-\(tile.marks.first?.shape ?? "")-\(tile.width)-\(colour.rawValue)-\(dark)-\(scale)"
-        if let image = made[key] { return image }
+        if let image = made.withLock({ $0[key] }) { return image }
         let sx = w / tile.width, sy = h / tile.height
         let tones = colour.tones(dark: dark).map { UIColor($0) }
         var shapes: [String: UIImage] = [:]
@@ -210,7 +212,7 @@ extension PatternTile {
                 context.restoreGState()
             }
         }
-        made[key] = image
+        made.withLock { $0[key] = image }
         return image
     }
 }

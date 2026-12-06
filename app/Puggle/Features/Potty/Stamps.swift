@@ -503,7 +503,7 @@ struct PaperEffects: ViewModifier, Animatable {
     var back = PaperEffects.cardBack
     static let cardBack = Color(light: 0xE6D9B8, dark: 0x4C4232, night: 0x342D22)
 
-    var animatableData: CGFloat {
+    nonisolated var animatableData: CGFloat {
         get { curl }
         set { curl = newValue }
     }
@@ -760,11 +760,11 @@ extension FamilyStore {
 struct CardBack: View {
     let theme: CardTheme
 
-    private static func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
+    nonisolated private static func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
         Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2))
     }
 
-    var strokes: [(Path, Color, CGFloat)] {
+    nonisolated var strokes: [(Path, Color, CGFloat)] {
         // Head and a round body, a little wonky, as a child draws them.
         var head = Path()
         head.move(to: CGPoint(x: 180, y: 34))
