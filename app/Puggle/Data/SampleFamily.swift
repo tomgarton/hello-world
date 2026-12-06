@@ -36,6 +36,16 @@ final class SampleFamily: ObservableObject {
             // In the sample you are Alex: what you log there says "by Alex", as the rows beside it do.
             sample.authorOverride = SampleFamily.you
             #if DEBUG
+            // For checking the question History asks about two entries that may be one: "-debugTwins 1" has
+            // Robin and you each log the baby's nappy just now, one wet and one dirty.
+            if UserDefaults.standard.string(forKey: "debugTwins") != nil,
+               let baby = (sample.currentFamily().children ?? []).max(by: { ($0.birthDate ?? .distantPast) < ($1.birthDate ?? .distantPast) }) {
+                sample.authorOverride = "Robin"
+                sample.logEach(.nappy, for: [baby], at: Date.now.addingTimeInterval(-90), detail: "Wet")
+                sample.authorOverride = SampleFamily.you
+                sample.logEach(.nappy, for: [baby], at: Date.now.addingTimeInterval(-60), detail: "Dirty")
+                sample.lastSaved = nil
+            }
             // For checking the app with a long history, as after an import: "-debugBig 150" adds that many
             // days of feeds, sleeps and changes for each child, about 18 a day each.
             if let days = UserDefaults.standard.string(forKey: "debugBig").flatMap(Int.init) {

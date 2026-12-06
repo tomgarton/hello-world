@@ -496,8 +496,6 @@ struct LogSheet: View {
         return nil
     }
 
-    /// A second bottle for the same child within five minutes is probably the
-    /// same feed logged twice (two parents, or a double tap).
     /// Another sleep of the same child that shares some of this one's time.
     private func overlapWarning(for who: [Child]) -> String? {
         let end = stillAsleep ? Date.now : endTime
@@ -510,16 +508,6 @@ struct LogSheet: View {
             let from = start.formatted(date: .omitted, time: .shortened)
             let to = other.endedAt.map { "from \(from) to \($0.formatted(date: .omitted, time: .shortened))" } ?? "that began at \(from)"
             return "\(child.displayName) already has a sleep \(to). Save this one as well?"
-        }
-        return nil
-    }
-
-    private func loggedTwiceWarning(for who: [Child]) -> String? {
-        for child in who {
-            guard let last = store.latest(.bottle, for: child), let at = last.startedAt,
-                  abs(time.timeIntervalSince(at)) < 5 * 60 else { continue }
-            let by = (last.loggedBy ?? "").isEmpty ? "" : " by \(last.loggedBy!)"
-            return "\(child.displayName) already has a bottle at \(at.formatted(date: .omitted, time: .shortened))\(by). Save another one?"
         }
         return nil
     }
@@ -1278,7 +1266,11 @@ struct LogSheet: View {
         let vaccineName = vaccine.trimmingCharacters(in: .whitespacesAndNewlines)
         let milestoneName = milestone.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if kind == .bottle, !isEditing, !confirmedTwice, let warning = loggedTwiceWarning(for: who) {
+        // The same thing within five minutes is probably one thing logged twice: two parents, or a double tap.
+        // It was asked for a bottle only; now for anything that happens at a moment (Tom, 6 December 2026).
+        let about = kind == .medicine ? medicineName : kind == .vaccination ? vaccineName : kind == .care ? care : ""
+        if !isEditing, !confirmedTwice, !(kind == .care && bookedVisit),
+           let warning = store.loggedTwiceQuestion(kind, subject: about, for: who, at: time) {
             twice = warning
             Haptics.warning()
             return

@@ -845,4 +845,53 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertNil(filing.zone(of: guide.objectID))
         XCTAssertTrue(store.misfiled(in: try XCTUnwrap(Filing(url: url))).isEmpty)
     }
+
+    // MARK: The same thing logged by two people
+
+    func testTheSameEntryFromTwoPeopleBecomesOne() throws {
+        store.authorOverride = "Robin"
+        let theirs = store.logEach(.nappy, for: [ollie], detail: "Wet")[0]
+        store.authorOverride = "Alex"
+        let mine = store.logEach(.nappy, for: [ollie], detail: "Wet")[0]
+        // Robin's phone hears of Alex's: Robin logged first, so Robin's phone leaves both alone.
+        store.authorOverride = "Robin"
+        XCTAssertEqual(store.mergeTwins(of: [try XCTUnwrap(mine.id)]), 0)
+        // Alex's phone hears of Robin's: Alex logged second without having seen it, so Alex's goes.
+        store.authorOverride = "Alex"
+        XCTAssertEqual(store.mergeTwins(of: [try XCTUnwrap(theirs.id)]), 1)
+        XCTAssertFalse(mine.isLive)
+        XCTAssertTrue(theirs.isLive)
+        XCTAssertEqual(theirs.loggedBy, "Robin and Alex")
+        XCTAssertEqual((ollie.events ?? []).filter { $0.kind == .nappy && $0.isLive }.count, 1)
+    }
+
+    func testEntriesThatDifferAreKeptAndAskedAbout() throws {
+        store.authorOverride = "Robin"
+        let wet = store.logEach(.nappy, for: [ollie], detail: "Wet")[0]
+        let bath = store.logEach(.care, for: [ollie], detail: "bath")[0]
+        store.authorOverride = "Alex"
+        let dirty = store.logEach(.nappy, for: [ollie], detail: "Dirty")[0]
+        let teeth = store.logEach(.care, for: [ollie], detail: "brushing")[0]
+        XCTAssertEqual(store.mergeTwins(of: Set([wet, bath].compactMap(\.id))), 0)
+        // The two nappies may be one; a bath and brushing teeth are two different things.
+        let pairs = store.possiblePairs(in: [wet, bath, dirty, teeth])
+        XCTAssertEqual(pairs.count, 1)
+        XCTAssertEqual(Set([pairs[0].first, pairs[0].second]), Set([wet, dirty]))
+        store.keepBoth(wet, dirty)
+        XCTAssertTrue(store.possiblePairs(in: [wet, bath, dirty, teeth]).isEmpty)
+        UserDefaults.standard.removeObject(forKey: "keptApartPairs")
+    }
+
+    func testSavingAsksWhenTheSameThingWasJustLogged() {
+        store.authorOverride = "Robin"
+        store.logEach(.nappy, for: [ollie], at: ago(minutes: 3), detail: "Wet")
+        store.logEach(.care, for: [ollie], at: ago(minutes: 3), detail: "bath")
+        store.logEach(.potty, for: [ollie], at: ago(minutes: 20), detail: "Wee")
+        store.authorOverride = "Alex"
+        XCTAssertEqual(store.loggedTwiceQuestion(.nappy, for: [ollie], at: .now)?.hasPrefix("Robin logged"), true)
+        XCTAssertNotNil(store.loggedTwiceQuestion(.care, subject: "Bath", for: [ollie], at: .now))
+        XCTAssertNil(store.loggedTwiceQuestion(.care, subject: "brushing", for: [ollie], at: .now))
+        XCTAssertNil(store.loggedTwiceQuestion(.potty, for: [ollie], at: .now), "twenty minutes ago is another time")
+        XCTAssertNil(store.loggedTwiceQuestion(.sleep, for: [ollie], at: .now), "a sleep has its own check")
+    }
 }

@@ -61,9 +61,18 @@ struct HistoryView: View {
     /// The days as last worked out. Sorting thousands of entries into days is done when something changes,
     /// not each time the screen is drawn: it used to be done twice on every redraw.
     @State private var days: [DayGroup] = []
+    /// Pairs that may be one entry logged twice, by the entry listed lower of the two: the question sits under it.
+    @State private var pairs: [NSManagedObjectID: PossiblePair] = [:]
+    @State private var asking: PossiblePair?
     @State private var sorted = false
     /// Goes up when anything in the store changes, so the days are worked out again.
     @State private var changes = 0
+
+    /// "Robin's Nappy · Wet", for the question about a pair.
+    private static func whose(_ event: Event) -> String {
+        let who = (event.loggedBy ?? "").isEmpty ? "Someone" : event.loggedBy!
+        return "\(who)'s \(event.summary)"
+    }
 
     private func makeDays() -> [DayGroup] {
         // A finished sleep is listed on the day it ended, at the time it ended.
@@ -128,6 +137,25 @@ struct HistoryView: View {
                             .alignmentGuide(.listRowSeparatorLeading) { _ in EventRow.iconWell + EventRow.gap }
                             .entrySwipeActions(event)
                             .accessibilityHint("Opens this entry")
+                            if let pair = pairs[event.objectID] {
+                                Button { asking = pair } label: {
+                                    HStack(spacing: 8) {
+                                        Text("These two may be the same").font(.footnote).foregroundStyle(Palette.muted)
+                                        Spacer(minLength: 8)
+                                        Text("Keep one").font(.footnote.weight(.semibold))
+                                            .padding(.horizontal, 12)
+                                            .frame(minHeight: 30)
+                                            .background(Palette.field, in: Capsule())
+                                    }
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .listRowBackground(Palette.paper)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 16 + EventRow.iconWell + EventRow.gap, bottom: 0, trailing: 16))
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                                .accessibilityHint("Asks which of the two entries above to keep")
+                            }
                         }
                     }
                 }
@@ -144,8 +172,24 @@ struct HistoryView: View {
                     .animation(.spring(duration: 0.4, bounce: 0), value: store.justDeleted?.deletedAt)
             }
             .sheet(item: $looking) { EntryDetailView(event: $0.event) }
+            .confirmationDialog("Logged twice?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
+                                titleVisibility: .visible, presenting: asking) { pair in
+                // Keeping one deletes the other, which goes to Recently deleted like any delete.
+                if store.canChange(pair.second) { Button("Keep \(Self.whose(pair.first))") { store.delete(pair.second) } }
+                if store.canChange(pair.first) { Button("Keep \(Self.whose(pair.second))") { store.delete(pair.first) } }
+                Button("Keep both") { store.keepBoth(pair.first, pair.second); changes &+= 1 }
+                Button("Cancel", role: .cancel) {}
+            } message: { pair in
+                Text("\(Self.whose(pair.first)) and \(Self.whose(pair.second)) are for the same child within a few minutes.")
+            }
             .task(id: "\(allEvents.count)|\(kindFilter)|\(filterChild?.id?.uuidString ?? "")|\(changes)") {
                 days = makeDays()
+                // The pair's question sits under whichever of the two is listed lower.
+                let order = Dictionary(days.flatMap(\.events).enumerated().map { ($1.objectID, $0) }, uniquingKeysWith: { a, _ in a })
+                pairs = Dictionary(store.possiblePairs(in: filtered).map { pair in
+                    let lower = (order[pair.first.objectID] ?? 0) > (order[pair.second.objectID] ?? 0) ? pair.first : pair.second
+                    return (lower.objectID, pair)
+                }, uniquingKeysWith: { a, _ in a })
                 sorted = true
             }
             // An entry changed or arrived: wait for the flurry to end, then sort once.

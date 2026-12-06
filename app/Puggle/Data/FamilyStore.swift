@@ -115,6 +115,9 @@ final class FamilyStore: ObservableObject {
                 if many { self.warm() }
                 self.objectWillChange.send()
                 self.mergeCopies(of: arrived)
+                // The same thing logged by two people at once: see Twins.swift. Not for a big batch, which is
+                // history arriving on a new phone or an import, not something just logged.
+                if !many { self.mergeTwins(of: arrived) }
                 self.refreshRole()
                 // A rule saved on another phone has just arrived, or one saved here needs none of this.
                 if !self.isSample, !self.context.hasChanges { self.syncMedicineRules() }
