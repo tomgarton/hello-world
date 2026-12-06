@@ -6,13 +6,20 @@ import Foundation
 //
 //  1. Saving asks first when the child already has the same kind of entry within five minutes (the log sheet).
 //  2. When someone else's entry arrives and this phone has one just like it, logged after theirs, this phone's
-//     goes and theirs stays, now "by" both. See `mergeTwins`.
+//     goes and theirs stays, now "by" both. See `mergeTwins`. Never a medicine or a vaccination: those are
+//     both kept and flagged, as in 3, because two may really have been given.
 //  3. Two that are close but not alike (a wet nappy and a dirty one at the same minute) are both kept, and
 //     History says they may be the same, with a way to keep one. See `possiblePairs`.
 
 extension Event {
     /// Kinds that happen at a moment. A sleep or a feed that runs for a while has its own overlap check.
     static let momentKinds: Set<EventKind> = [.nappy, .potty, .bottle, .solids, .medicine, .temperature, .vaccination, .weight, .care]
+
+    /// Kinds that are never merged, however alike two entries are. Two parents who each gave the same medicine
+    /// before their phones had synced look just like one dose written down twice, and merging would hide a
+    /// double dose, the case where the record matters most (Tom, 6 December 2026). Both are kept, and History
+    /// says they may be the same, so a person decides.
+    static let neverMerged: Set<EventKind> = [.medicine, .vaccination]
 
     /// What the entry is about, where the kind alone does not say: which medicine, which vaccine, or which
     /// kind of looking after. Two entries about different things are never the same entry.
@@ -119,6 +126,7 @@ extension FamilyStore {
         var removed = 0
         for theirs in (try? context.fetch(request)) ?? [] {
             guard theirs.isLive, theirs.loggedByID != me, Event.momentKinds.contains(theirs.kind),
+                  !Event.neverMerged.contains(theirs.kind),
                   let child = theirs.children?.first else { continue }
             let mine = (child.events ?? []).first { event in
                 guard event.loggedByID == me, event.isSame(as: theirs),

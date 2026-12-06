@@ -865,6 +865,21 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual((ollie.events ?? []).filter { $0.kind == .nappy && $0.isLive }.count, 1)
     }
 
+    func testTwoIdenticalDosesAreNeverMergedOnlyFlagged() throws {
+        for kind in [EventKind.medicine, .vaccination] {
+            store.authorOverride = "Robin"
+            let theirs = store.logEach(kind, for: [ollie], detail: "Paracetamol", dose: kind == .medicine ? "2.5 ml" : nil)[0]
+            store.authorOverride = "Alex"
+            let mine = store.logEach(kind, for: [ollie], detail: "Paracetamol", dose: kind == .medicine ? "2.5 ml" : nil)[0]
+            XCTAssertTrue(mine.isSame(as: theirs), "alike in every detail")
+            XCTAssertEqual(store.mergeTwins(of: [try XCTUnwrap(theirs.id)]), 0, "two may really have been given")
+            XCTAssertTrue(mine.isLive)
+            XCTAssertTrue(theirs.isLive)
+            XCTAssertEqual(theirs.loggedBy, "Robin")
+            XCTAssertEqual(store.possiblePairs(in: [mine, theirs]).count, 1, "History asks about them")
+        }
+    }
+
     func testEntriesThatDifferAreKeptAndAskedAbout() throws {
         store.authorOverride = "Robin"
         let wet = store.logEach(.nappy, for: [ollie], detail: "Wet")[0]
