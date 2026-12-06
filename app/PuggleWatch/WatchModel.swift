@@ -23,10 +23,17 @@ final class WatchModel: NSObject, ObservableObject {
         let words: String
         /// How things were before it, to go back to at once.
         let before: WidgetSnapshot?
+        /// For something logged, what the tick says: "Wet nappy", and under it whose and when.
+        var title = ""
+        var who = ""
     }
 
-    /// How long Undo stays.
+    /// How long Undo stays after a timer's tap, and how long the tick stays after something is logged.
     static let undoSeconds = 6.0
+    static let tickSeconds = 3.0
+
+    /// Closes the tick early: a tap anywhere on it.
+    func closeUndo() { undoable = nil }
 
     /// For screenshots and the simulator: "-preview 1" shows the sample family.
     static let previewing = UserDefaults.standard.bool(forKey: "preview")
@@ -38,7 +45,8 @@ final class WatchModel: NSObject, ObservableObject {
             snapshot = WatchModel.sample
             // For checking: "-previewUndo 1" shows Undo, and leaves it up.
             if UserDefaults.standard.bool(forKey: "previewUndo"), let first = snapshot?.children.first {
-                undoable = Undoable(request: WatchLink.Request(action: .nappy, childID: first.id, detail: "Wet"), words: "Wet nappy saved", before: snapshot)
+                undoable = Undoable(request: WatchLink.Request(action: .nappy, childID: first.id, detail: "Wet"), words: "Wet nappy saved", before: snapshot,
+                                    title: "Wet nappy", who: first.name)
             }
             return
         }
@@ -178,10 +186,14 @@ final class WatchModel: NSObject, ObservableObject {
         case .potty: "\(request.detail ?? "Potty") saved"
         case .undo: ""
         }
-        let offer = Undoable(request: request, words: words, before: before)
+        // On the tick: what was logged without "saved", and a bottle with its amount.
+        let title = request.action == .bottle
+            ? (request.ml.map { "Bottle, \(WidgetSnapshot.volume($0, ounces: snapshot?.ounces == true))" } ?? "Bottle")
+            : words.replacingOccurrences(of: " saved", with: "")
+        let offer = Undoable(request: request, words: words, before: before, title: title, who: child(request)?.name ?? "")
         undoable = offer
         Task {
-            try? await Task.sleep(for: .seconds(Self.undoSeconds))
+            try? await Task.sleep(for: .seconds(request.action.isEntry ? Self.tickSeconds : Self.undoSeconds))
             if self.undoable?.id == offer.id { self.undoable = nil }
         }
     }

@@ -3142,6 +3142,16 @@ and Undo as today's bar, a small pill at the top, a full-screen tick, or a butto
 - **The dimmed screen.** With the wrist down, the big buttons become outlines, the log buttons and Undo
   hide, and only the figures stay lit.
 
-**Still open:** the Now page layout and Undo's look (above); the feed counter on the watch face counting its
+**Undo after logging: a tick that fills the screen.** Tom chose the full-screen tick of the four drawn. After a
+nappy, bottle, meal or potty trip the screen shows a tick, what was logged ("Wet nappy", "Bottle, 150 ml"),
+whose and when ("Ollie, 8:58"), and Undo, for three seconds or until tapped (`SavedTick`). It names the child
+because a nappy for Ollie can be logged from Bea's sleep screen. A timer's tap (a sleep or feed started,
+ended or changed) keeps the bar at the foot for six seconds, for now.
+- Not chosen, kept: today's bar for everything; a small pill at the top; Undo in the top-left corner for timers.
+- For the Now page he asked how other Watch apps fit several actions on a screen. Drawn for him: four big
+  tiles (Workout's controls), a big button over three round icons (a call screen), corner buttons (Workout
+  in watchOS 26), the 2×2 of capsules, and the list reordered (Medications). Not chosen yet.
+
+**Still open:** the Now page layout; Undo for timers still covering the main button; the feed counter on the watch face counting its
 pauses; a sleep hiding a running feed; timers needing the iPhone there and then; VoiceOver unable to change
 the bottle amount, the time or the day view; complications for a chosen child.

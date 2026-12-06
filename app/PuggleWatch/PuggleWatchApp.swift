@@ -103,9 +103,19 @@ struct RootView: View {
                 .padding()
             }
         }
-        // For a few seconds after any tap, Undo at the foot of the screen.
+        // Something logged (a nappy, bottle, meal or potty trip) fills the screen with a tick for a moment, with
+        // Undo under it, as Apple Pay and Shortcuts say "done" (Tom, 7 December 2026). It names the child:
+        // a nappy logged for Ollie can show over Bea's page.
+        .overlay {
+            if let last = model.undoable, last.request.action.isEntry, !dimmed {
+                SavedTick(last: last, undo: { model.undo() }, close: { model.closeUndo() })
+                    .id(last.id)
+                    .transition(.opacity)
+            }
+        }
+        // For a few seconds after a timer's tap, Undo at the foot of the screen.
         .overlay(alignment: .bottom) {
-            if let last = model.undoable, !dimmed {
+            if let last = model.undoable, !last.request.action.isEntry, !dimmed {
                 UndoBar(words: last.words) { model.undo() }
                     .id(last.id)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -154,5 +164,49 @@ struct UndoBar: View {
         .background(.ultraThinMaterial, in: Capsule())
         .padding(.horizontal, 6)
         .padding(.bottom, 2)
+    }
+}
+
+/// A tick, what was logged, whose and when, and Undo: the whole screen for a few seconds, or until tapped.
+struct SavedTick: View {
+    let last: WatchModel.Undoable
+    let undo: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Spacer(minLength: 0)
+            Image(systemName: "checkmark")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(Tone.ink)
+                .frame(width: 52, height: 52)
+                .background(Tone.sea, in: Circle())
+                .accessibilityHidden(true)
+            Text(last.title)
+                .font(.system(.headline, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text("\(last.who), \(last.request.at.formatted(date: .omitted, time: .shortened))")
+                .font(.system(.footnote, design: .rounded))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Button(action: undo) {
+                Text("Undo")
+                    .font(.system(.headline, design: .rounded))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.white.opacity(0.16), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Undo, \(last.title) for \(last.who)")
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
+        .contentShape(Rectangle())
+        .onTapGesture(perform: close)
+        .accessibilityAddTraits(.isModal)
     }
 }
