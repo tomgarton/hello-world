@@ -47,7 +47,14 @@ struct CareSettingsView: View {
                                         Haptics.selection()
                                         newIcon = icon
                                     } label: {
-                                        Image(systemName: icon)
+                                        Group {
+                                            if let ours = CareItem.ownAssets[icon] {
+                                                Image(ours + "-plain").resizable().renderingMode(.template).scaledToFit()
+                                                    .frame(width: 24, height: 24)
+                                            } else {
+                                                Image(systemName: icon)
+                                            }
+                                        }
                                             .frame(width: 44, height: 44)
                                             .background(newIcon == icon ? Palette.wattle.opacity(0.45) : Palette.field, in: Circle())
                                     }

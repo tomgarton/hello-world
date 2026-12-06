@@ -318,11 +318,16 @@ struct SampleBanner: View {
     }
 }
 
-/// The sample family's notice on every tab. Tom chose the pill (28 November 2026): a small capsule at the top.
-/// The others are kept behind "-debugBanner": "card" (the old card in Today and Family), "top" (a strip under
+/// The sample family's notice on every tab: a band round the menu, or on older iPhones' menus the pill Tom chose
+/// first (28 November 2026), a small capsule. All are kept behind "-debugBanner": "wrap", "tab", "pill", "card" (the old card in Today and Family), "top" (a strip under
 /// the status bar) and "bottom" (a strip above the tab bar).
 struct SampleStrip: ViewModifier {
-    static var style: String { UserDefaults.standard.string(forKey: "debugBanner") ?? "pill" }
+    static var style: String {
+        if let chosen = UserDefaults.standard.string(forKey: "debugBanner") { return chosen }
+        // Before iOS 26 the menu runs the width of the screen, and the sliding bar trial has a shape of its own.
+        guard #available(iOS 26, *), !UserDefaults.standard.bool(forKey: "slidingTabBar") else { return "pill" }
+        return "wrap"
+    }
     @EnvironmentObject private var sample: SampleFamily
     /// On Today the pill sits to the left, clear of the faces in the picture.
     var overScene = false
@@ -396,6 +401,8 @@ struct SampleStrip: ViewModifier {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityElement(children: .contain)
             }
+        case "wrap", "tab":
+            content.overlay { SampleWrap(whole: Self.style == "wrap") }
         default:
             content
         }
@@ -423,6 +430,147 @@ struct SampleStrip: ViewModifier {
         .padding(.trailing, 10)
         .frame(height: 36)
         .foregroundStyle(Palette.bannerText)
+    }
+}
+
+/// The sample family's notice as a yellow band round the menu (Tom, 5 December 2026: "the sample family chip
+/// could surround the menu", then "full band"). The eye sits over the first menu icon and the way out over the
+/// last. "-debugBanner tab" is the other version he saw: a thin ring, with the words on a small tab above it.
+struct SampleWrap: View {
+    /// How far the band rises above the menu. Pages leave this much room at their foot: see `SampleRoom`.
+    static let lip = 38.0
+    let whole: Bool
+    @EnvironmentObject private var sample: SampleFamily
+    /// The system's floating bar: how far it sits from the screen's sides and foot, and its height.
+    private let inset = 21.0, height = 62.0, band = 5.0
+    /// From the bar's end to the middle of the icon at that end.
+    private let iconIn = 47.0
+
+    var body: some View {
+        GeometryReader { area in
+            let lip = Self.lip
+            let bar = CGRect(x: inset, y: area.size.height - inset - height, width: area.size.width - inset * 2, height: height)
+            let ring = bar.insetBy(dx: -band, dy: -band)
+            let chip = CGRect(x: bar.midX - 92, y: bar.minY - lip, width: 184, height: lip + height / 2)
+            let outer = whole
+                ? Path(roundedRect: CGRect(x: ring.minX, y: bar.minY - lip, width: ring.width, height: ring.maxY - bar.minY + lip),
+                       cornerRadius: height / 2 + band, style: .continuous)
+                : Path(roundedRect: ring, cornerRadius: ring.height / 2, style: .continuous)
+                    .union(Path(roundedRect: chip, cornerRadius: 17, style: .continuous))
+            outer.subtracting(Path(roundedRect: bar, cornerRadius: height / 2, style: .continuous))
+                .fill(Palette.banner)
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                // The band's shadow falls on the page, not on the menu inside it.
+                .mask(Path(CGRect(origin: .zero, size: area.size)).subtracting(Path(roundedRect: bar, cornerRadius: height / 2, style: .continuous)))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            HStack(alignment: .bottom, spacing: 0) {
+                SampleMark()
+                    .frame(width: 44, height: lip)
+                    .accessibilityHidden(true)
+                Text("Sample family").font(.subheadline.weight(.semibold))
+                    .frame(height: lip)
+                    .padding(.leading, -6)
+                if whole { Spacer(minLength: 0) }
+                Button { sample.leave() } label: {
+                    LeaveMark()
+                        .frame(height: lip)
+                        // The touch area is taller than the band, and reaches up so it never covers the menu.
+                        .frame(minWidth: 44, minHeight: 44, alignment: .bottom)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(scale: 0.94))
+                .accessibilityLabel("Leave the sample family")
+            }
+            .foregroundStyle(Palette.bannerText)
+            .padding(.leading, whole ? iconIn - 22 : 0)
+            .padding(.trailing, whole ? iconIn - 18 : 0)
+            .frame(width: whole ? bar.width : chip.width, height: 44, alignment: .bottom)
+            .position(x: bar.midX, y: bar.minY - 22)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .accessibilityElement(children: .contain)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// The picture beside "Sample family" on the band: a teddy bear of our own, from the icon set (Tom, 6 December
+/// 2026). "-debugMark" shows one of the others: "puggle", "bear" (Apple's), "masks", "family", "sparkles" or "eye".
+private struct SampleMark: View {
+    private var mark: String { UserDefaults.standard.string(forKey: "debugMark") ?? "teddy" }
+    private static let symbols = ["bear": "teddybear.fill", "masks": "theatermasks.fill",
+                                  "family": "figure.2.and.child.holdinghands", "sparkles": "sparkles", "eye": "eye"]
+
+    var body: some View {
+        if mark == "puggle" {
+            Image("PuggleFace").resizable().scaledToFit().frame(width: 28, height: 28)
+        } else if let symbol = Self.symbols[mark] {
+            Image(systemName: symbol).font(.subheadline.weight(.semibold))
+        } else {
+            Image("icon-teddy-plain").resizable().renderingMode(.template).scaledToFit().frame(width: 22, height: 22)
+        }
+    }
+}
+
+/// The way out of the sample family, on the band. "-debugLeave" picks another: "x", "exit" or "door".
+private struct LeaveMark: View {
+    private var mark: String { UserDefaults.standard.string(forKey: "debugLeave") ?? "word" }
+
+    var body: some View {
+        switch mark {
+        case "x": round("xmark")
+        case "door": round("door.left.hand.open")
+        case "exit": round("rectangle.portrait.and.arrow.right")
+        default:
+            Text("Leave").font(.caption.weight(.semibold))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 26)
+                .background(Palette.bannerButton, in: Capsule())
+        }
+    }
+
+    private func round(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.footnote.weight(.semibold))
+            .frame(width: 28, height: 28)
+            .background(Palette.bannerButton, in: Circle())
+    }
+}
+
+/// Room at the foot of every page for the sample family's band, so it never covers the last row or a bar.
+struct SampleRoom: ViewModifier {
+    @EnvironmentObject private var sample: SampleFamily
+    func body(content: Content) -> some View {
+        content.background {
+            TabFoot(room: sample.isOn && ["wrap", "tab"].contains(SampleStrip.style) ? SampleWrap.lip : 0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// `safeAreaPadding` round a page stops at its navigation stack, so lists never got it. This raises the foot
+    /// of the whole tab instead.
+    private struct TabFoot: UIViewControllerRepresentable {
+        let room: Double
+        final class Foot: UIViewController {
+            var room = 0.0 { didSet { apply() } }
+            override func didMove(toParent parent: UIViewController?) {
+                super.didMove(toParent: parent)
+                apply()
+            }
+            private func apply() {
+                // The tab's own page: the last one before the tab bar's controller.
+                var page = parent
+                while let up = page?.parent, !(up is UITabBarController) { page = up }
+                guard let page, page.parent is UITabBarController, page.additionalSafeAreaInsets.bottom != room else { return }
+                page.additionalSafeAreaInsets.bottom = room
+            }
+            override func viewDidAppear(_ animated: Bool) {
+                super.viewDidAppear(animated)
+                apply()
+            }
+        }
+        func makeUIViewController(context: Context) -> Foot { Foot() }
+        func updateUIViewController(_ foot: Foot, context: Context) { foot.room = room }
     }
 }
 

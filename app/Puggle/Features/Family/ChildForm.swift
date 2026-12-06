@@ -324,17 +324,28 @@ struct ChildDetailView: View {
     @State private var showingStamps = false
     @State private var confirmingAgain = false
 
+    /// A row's label with an icon from our own set, in one colour (Tom, 6 December 2026).
+    private static func row(_ title: String, _ icon: String) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(icon + "-plain").resizable().renderingMode(.template).scaledToFit()
+                .frame(width: 24, height: 24)
+                .foregroundStyle(Palette.ink)
+        }
+    }
+
     var body: some View {
         Form {
             Section {
-                NavigationLink { MilestonesView(child: child) } label: { Label("Milestones", systemImage: "star") }
-                NavigationLink { GrowthView(child: child) } label: { Label("Growth", systemImage: "scalemass") }
-                NavigationLink { EarnedStickersView(child: child) } label: { Label("Stickers", systemImage: "seal") }
+                NavigationLink { MilestonesView(child: child) } label: { Self.row("Milestones", "icon-milestone") }
+                NavigationLink { GrowthView(child: child) } label: { Self.row("Growth", "icon-growth") }
+                NavigationLink { EarnedStickersView(child: child) } label: { Self.row("Stickers", "icon-sticker") }
                 if child.pottyTraining || !store.stickers(for: child).isEmpty {
-                    Button { showingStamps = true } label: { Label("Stamp book", systemImage: "star.circle") }
+                    Button { showingStamps = true } label: { Self.row("Stamp book", "icon-stamp") }
                 }
                 if store.isParent {
-                    NavigationLink { SummaryView(child: child) } label: { Label("Summary for the doctor", systemImage: "doc.text") }
+                    NavigationLink { SummaryView(child: child) } label: { Self.row("Summary for the doctor", "icon-summary") }
                 }
             }
             // Every card on this page is the app's paper; without this these rows took the system's white.

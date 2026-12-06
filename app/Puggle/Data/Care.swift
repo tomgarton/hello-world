@@ -25,15 +25,23 @@ struct CareItem: Identifiable, Hashable {
 
     @ViewBuilder func image(plain: Bool = true) -> some View {
         if iconIsAsset { Image(icon + (plain ? "-plain" : "")).resizable().scaledToFit() }
+        else if let ours = Self.ownAssets[icon] { Image(ours + (plain ? "-plain" : "")).resizable().scaledToFit() }
         else { Image(systemName: icon).resizable().scaledToFit() }
     }
+
+    /// Our own drawing for each icon a family can pick (Tom, 6 December 2026). What is saved is still the
+    /// name on the left, as it always was, so nothing already chosen changes and older builds still show it.
+    static let ownAssets = ["star": "icon-own-star", "drop": "icon-own-drop", "sun.max": "icon-own-sun",
+                            "figure.pool.swim": "icon-own-swim", "ear": "icon-own-ear", "eye": "icon-own-eye",
+                            "music.note": "icon-own-music", "book": "icon-own-book", "leaf": "icon-own-leaf",
+                            "heart": "icon-own-heart"]
 
     static let bath = CareItem(key: "bath", name: "Bath", icon: "icon-bath", iconIsAsset: true)
     static let brushing = CareItem(key: "brushing", name: "Brushing teeth", icon: "icon-toothbrush", iconIsAsset: true, stamps: true)
     static let nails = CareItem(key: "nails", name: "Nails", icon: "icon-scissors", iconIsAsset: true)
-    static let haircut = CareItem(key: "haircut", name: "Haircut", icon: "comb", iconIsAsset: false)
+    static let haircut = CareItem(key: "haircut", name: "Haircut", icon: "icon-hairbrush", iconIsAsset: true)
     static let dentist = CareItem(key: "dentist", name: "Dentist", icon: "icon-teeth", iconIsAsset: true, appointment: true)
-    static let doctor = CareItem(key: "doctor", name: "Doctor", icon: "stethoscope", iconIsAsset: false, appointment: true)
+    static let doctor = CareItem(key: "doctor", name: "Doctor", icon: "icon-stethoscope", iconIsAsset: true, appointment: true)
 
     static let builtIn: [CareItem] = [.bath, .brushing, .nails, .haircut, .dentist, .doctor]
 
