@@ -89,3 +89,7 @@ Uploaded with `zsh tools/testflight.sh` from `cbe56a2a` (branch `sync-check`) an
 ## Double-entry and icons build sent, 6 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `79dbfab9` and accepted for processing. Since the sync repair build it adds: a guard against the same thing logged by two people (saving asks, identical entries merge, near ones are flagged in History; medicines and vaccinations are never merged, only flagged); the sample-family band with a teddy; drawn icons for haircut, doctor, the pick-your-own ten, the child page, Help and Play; seven fixes from the second review; and "Hide from Today" asks first when a timer is running. No change to what is stored. The merge between two real phones is not yet checked.
+
+## Watch merge build sent, 6 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `b1183a5c` and accepted for processing. It is the double-entry and icons build with the Watch branch merged in: on the Watch, the day view that holds at each event, earlier times, double tap, Undo, meals and the potty; on the phone, a sleep started from the Watch can take an earlier start time. All 179 tests passed and the Watch app built before it was sent. The merged Watch app was not run in a simulator or on a watch before this build. No change to what is stored.
