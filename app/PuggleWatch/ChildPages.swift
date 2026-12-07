@@ -61,6 +61,7 @@ struct DayFigures {
                                : [11.6, 12.1, 11.2, 11.9, 12.4, 10.8, 11.5, 11.9, 12.2, nil, 11.1, 12.6, 11.8, 11.4]
         child.coming = child.asleepSince != nil ? [] : [WidgetSnapshot.Coming(kind: "sleep", at: now.addingTimeInterval(70 * 60))]
         if milk { child.coming?.append(WidgetSnapshot.Coming(kind: "feed", at: now.addingTimeInterval(125 * 60))) }
+        if child.usesNappies, child.pottyTraining != true { child.coming?.append(WidgetSnapshot.Coming(kind: "nappy", at: now.addingTimeInterval(140 * 60))) }
         let made2: [(String, Double)] = milk
             ? [("feed", 2.3), ("nappy", 2.4), ("feed", 6.8), ("nappy", 7.0), ("meal", 8.2), ("feed", 8.7), ("nappy", 9.1), ("feed", 12.0), ("nappy", 12.6), ("feed", 15.2), ("nappy", 16.0)]
             : [("meal", 7.3), ("potty", 7.6), ("meal", 10.0), ("potty", 10.4), ("meal", 12.2), ("potty", 13.0), ("meal", 15.3), ("potty", 16.1)]

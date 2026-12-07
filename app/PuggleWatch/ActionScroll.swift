@@ -11,6 +11,8 @@ import WatchKit
 /// goes back to them, and "-actionScroll 0" launches on them.
 enum Stop: String, Hashable {
     case feeding, asleep, sleep, feed, bottle, meal, nappy, potty
+    /// What is due next, one turn above the first action (`NextTrial`).
+    case next
 
     /// A running feed, then a running sleep, then what can be started or logged, Start sleep always first.
     static func all(for child: WidgetSnapshot.Child) -> [Stop] {
@@ -26,6 +28,23 @@ enum Stop: String, Hashable {
         }
         if child.pottyTraining == true { stops.append(.potty) } else if child.usesNappies { stops.append(.nappy) }
         return stops
+    }
+
+    /// The stops with the Next screen among them: above everything, as chosen, or (an option kept) first of
+    /// what can be started, after anything running.
+    static func shown(for child: WidgetSnapshot.Child) -> [Stop] {
+        var stops = all(for: child)
+        switch NextTrial.option {
+        case "a": stops.insert(.next, at: 0)
+        case "b": stops.insert(.next, at: stops.firstIndex { $0 != .feeding && $0 != .asleep } ?? stops.count)
+        default: break
+        }
+        return stops
+    }
+
+    /// Where the app opens: the first stop, but under the Next screen when that sits one turn above.
+    static func home(for child: WidgetSnapshot.Child) -> Stop {
+        (NextTrial.option == "a" ? all(for: child) : shown(for: child)).first ?? .sleep
     }
 
     /// Where a stop goes when its state changes: Start sleep becomes Asleep, and back.
@@ -70,10 +89,10 @@ struct ScrollChild: View {
     init(child: WidgetSnapshot.Child, selected: Bool = true) {
         self.child = child
         self.selected = selected
-        let stops = Stop.all(for: child)
+        let stops = Stop.shown(for: child)
         // For checking: "-previewStop nappy" opens on that stop.
         let asked = UserDefaults.standard.string(forKey: "previewStop").flatMap(Stop.init(rawValue:))
-        _stop = State(initialValue: asked.flatMap { stops.contains($0) ? $0 : nil } ?? stops.first ?? .sleep)
+        _stop = State(initialValue: asked.flatMap { stops.contains($0) ? $0 : nil } ?? Stop.home(for: child))
         _bottle = State(initialValue: child.lastBottleML ?? 120)
     }
 
@@ -83,7 +102,7 @@ struct ScrollChild: View {
     private var ounces: Bool { model.snapshot?.ounces == true }
 
     var body: some View {
-        let stops = Stop.all(for: child)
+        let stops = Stop.shown(for: child)
         NavigationStack {
             TabView(selection: $stop) {
                 ForEach(stops, id: \.self) { one in
@@ -96,13 +115,22 @@ struct ScrollChild: View {
             .toolbar {
                 // With a button in each top corner the Watch puts the time in the middle, as in Workout.
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { Haptic.tap(); showingToday = true } label: { Image(systemName: "chart.bar.fill").foregroundStyle(.white) }
+                    Button { Haptic.tap(); showingToday = true } label: {
+                        Image(systemName: "chart.bar.fill").foregroundStyle(.white)
+                            // The trial's option C: a dot when something is due soon.
+                            .overlay(alignment: .topTrailing) {
+                                if NextTrial.option == "c", let first = NextTrial.due(for: child, now: .now).first,
+                                   first.at.timeIntervalSinceNow < NextTrial.near * 60 {
+                                    Circle().fill(tint).frame(width: 9, height: 9).offset(x: 9, y: -7)
+                                }
+                            }
+                    }
                         .accessibilityLabel("Today for \(child.name)")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     // A sleep or feed that is running has no time to set. Something stays in the corner all
                     // the same, so the time does not jump from the middle to the right between stops.
-                    if stop == .asleep || stop == .feeding {
+                    if stop == .asleep || stop == .feeding || stop == .next {
                         Color.clear.frame(width: 28, height: 28).accessibilityHidden(true)
                     } else {
                         Button { Haptic.tap(); choosingWhen = true } label: {
@@ -117,12 +145,12 @@ struct ScrollChild: View {
         // No tint here: it would fill the corner buttons with the child's pale colour, under white icons.
         .onChange(of: stop) { at = nil }
         .onChange(of: selected) { _, showing in
-            if !showing { at = nil; stop = stops.first ?? .sleep }
+            if !showing { at = nil; stop = Stop.home(for: child) }
         }
         // A sleep started is now the Asleep stop, and so on; anything else gone goes to the first.
         .onChange(of: stops) { _, now in
             guard !now.contains(stop) else { return }
-            let next = stop.twin.flatMap { now.contains($0) ? $0 : nil } ?? now.first ?? .sleep
+            let next = stop.twin.flatMap { now.contains($0) ? $0 : nil } ?? Stop.home(for: child)
             if reduceMotion { stop = next } else { withAnimation { stop = next } }
         }
         .onChange(of: child.lastBottleML) { _, last in if let last { bottle = last } }
@@ -154,6 +182,9 @@ struct ScrollChild: View {
     private func page(_ one: Stop) -> some View {
         let showing = selected && stop == one
         VStack(spacing: 4) {
+            if NextTrial.option == "d", one != .next, one != .asleep, one != .feeding {
+                NextPill(child: child, stop: one, stops: Stop.shown(for: child)) { due in jump(due) }
+            }
             middle(one)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             // The buttons take their full size first; the words above have what is left.
@@ -170,9 +201,18 @@ struct ScrollChild: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// To the action something due belongs to.
+    private func jump(_ due: NextTrial.Due) {
+        guard let to = due.stop(in: Stop.shown(for: child)) else { return }
+        if reduceMotion { stop = to } else { withAnimation { stop = to } }
+    }
+
     @ViewBuilder
     private func middle(_ one: Stop) -> some View {
         switch one {
+        case .next:
+            NextScreen(child: child, chevrons: NextTrial.option == "b") { due in jump(due) }
+                .padding(.horizontal, 4)
         case .asleep:
             if let since = child.asleepSince {
                 VStack(spacing: 0) {
@@ -311,7 +351,7 @@ struct ScrollChild: View {
             return Words(image: "drop.fill", title: "Log \(Terms.nappyLower)", fact: ago(child.lastNappy), next: due("nappy", Terms.nappy))
         case .potty:
             return Words(image: "toilet.fill", title: "Log potty", fact: ago(child.lastPotty))
-        case .asleep, .feeding:
+        case .asleep, .feeding, .next:
             return Words(image: "", title: "", fact: "")
         }
     }
@@ -324,6 +364,8 @@ struct ScrollChild: View {
         let gesture = showing && !model.settling
         Group {
             switch one {
+            case .next:
+                EmptyView()
             case .asleep:
                 // For a minute after Start sleep, the same button takes it back.
                 if let last = model.recent(child.id, .startSleep) {
@@ -580,6 +622,13 @@ struct TodaySheet: View {
                     }
                 }
                 .listRowBackground(Color.clear)
+            }
+            if NextTrial.option == "c" {
+                Section {
+                    NextScreen(child: child)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
             }
             if let kind = stop.mark {
                 Section(heading(kind)) {
