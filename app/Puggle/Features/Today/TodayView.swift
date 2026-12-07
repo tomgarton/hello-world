@@ -396,7 +396,7 @@ struct TodayView: View {
             log(want.kind, for: want.child)
         } else if let kind = wantsLogAll {
             wantsLogAll = nil
-            // A medicine or a vaccination is never opened for everyone, even if something asks.
+            // What is one child's only (a medicine, a reading) is never opened for everyone, even if something asks.
             guard !ChildActions.oneChildOnly.contains(kind) else { return }
             switch kind {
             case .pump: pumping = true

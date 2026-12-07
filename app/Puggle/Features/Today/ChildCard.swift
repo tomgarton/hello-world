@@ -474,8 +474,9 @@ struct ChildActions: View {
                                              .medicine, .temperature, .vaccination, .milestone, .care, .note]
 
     /// Never offered for several children at once: a medicine or a vaccination is one child's, with their own
-    /// dose. Under "Both" they are not there; choose a child to log one (Tom, 7 December 2026).
-    static let oneChildOnly: Set<EventKind> = [.medicine, .vaccination]
+    /// dose, and a temperature or a weight is a reading of one child. Under "Both" they are not there; choose
+    /// a child to log one (Tom, 7 December 2026).
+    static let oneChildOnly: Set<EventKind> = [.medicine, .vaccination, .temperature, .weight]
 
     /// What every one of these children uses, in the usual order, without what is one child's only.
     static func kinds(shared children: [Child]) -> [EventKind] {
@@ -667,8 +668,9 @@ struct FamilyLogSheet: View {
         .fittedSheet()
     }
 
-    /// Who a tile's entry is for: the child chosen, or every child under "Both". A medicine or a vaccination is
-    /// never for more than one, whatever is showing: under "Both" it is for nobody, and nothing opens.
+    /// Who a tile's entry is for: the child chosen, or every child under "Both". A medicine, a vaccination,
+    /// a temperature or a weight is never for more than one, whatever is showing: under "Both" it is for nobody,
+    /// and nothing opens.
     static func people(for kind: EventKind, chosen: Child?, all: Bool, children: [Child]) -> [Child] {
         if all { return ChildActions.oneChildOnly.contains(kind) ? [] : children }
         return chosen.map { [$0] } ?? []

@@ -19,22 +19,26 @@ final class FamilyPlusTests: XCTestCase {
         kit = store.addChild(name: "Kit", birthDate: ollie.birthDate!, colourIndex: 2, feeding: .both)
     }
 
-    func testBothNeverOffersMedicineOrVaccination() {
+    private let oneChilds: [EventKind] = [.medicine, .vaccination, .temperature, .weight]
+
+    func testBothNeverOffersAMedicineAVaccinationOrAReading() {
         for children in [[bea!, ollie!], [ollie!, kit!], [bea!, ollie!, kit!]] {
             let kinds = ChildActions.kinds(shared: children)
-            XCTAssertFalse(kinds.contains(.medicine))
-            XCTAssertFalse(kinds.contains(.vaccination))
-            XCTAssertTrue(kinds.contains(.temperature))
+            for kind in oneChilds { XCTAssertFalse(kinds.contains(kind), "\(kind)") }
+            XCTAssertTrue(kinds.contains(.nappy))
             XCTAssertTrue(kinds.contains(.note))
         }
     }
 
-    func testOneChildStillHasMedicineAndVaccination() {
+    func testOneChildStillHasThem() {
         for child in [bea!, ollie!, kit!] {
             let kinds = ChildActions.kinds(for: child, facts: [])
+            // Weight is offered until two, so not for Bea.
+            for kind in oneChilds where child.uses(kind) { XCTAssertTrue(kinds.contains(kind), "\(kind)") }
             XCTAssertTrue(kinds.contains(.medicine))
-            XCTAssertTrue(kinds.contains(.vaccination))
+            XCTAssertTrue(kinds.contains(.temperature))
         }
+        XCTAssertTrue(ChildActions.kinds(for: ollie, facts: []).contains(.weight))
     }
 
     func testBothOffersOnlyWhatEveryChildUses() {
@@ -43,9 +47,9 @@ final class FamilyPlusTests: XCTestCase {
         XCTAssertTrue(ChildActions.kinds(shared: [ollie, kit]).contains(.bottle))
     }
 
-    func testAMedicineOrVaccinationFromTheSheetIsNeverForMoreThanOneChild() {
+    func testWhatIsOneChildsIsNeverForMoreThanOneChildFromTheSheet() {
         let families: [[Child]] = [[bea, ollie], [ollie, kit], [bea, ollie, kit]]
-        for kind in [EventKind.medicine, .vaccination] {
+        for kind in oneChilds {
             for children in families {
                 // Under Both, whoever was chosen before: nobody, so nothing opens.
                 for chosen in children.map(Optional.some) + [nil] {
