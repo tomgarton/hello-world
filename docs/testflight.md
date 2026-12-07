@@ -93,3 +93,7 @@ Uploaded with `zsh tools/testflight.sh` from `79dbfab9` and accepted for process
 ## Watch merge build sent, 6 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `b1183a5c` and accepted for processing. It is the double-entry and icons build with the Watch branch merged in: on the Watch, the day view that holds at each event, earlier times, double tap, Undo, meals and the potty; on the phone, a sleep started from the Watch can take an earlier start time. All 179 tests passed and the Watch app built before it was sent. The merged Watch app was not run in a simulator or on a watch before this build. No change to what is stored.
+
+## One plus and Swift 6 step 1 build sent, 7 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `a6f52b31`, pushed to GitHub first, and accepted for processing. Since the Watch merge build it adds, on the phone: one plus for the family on the greeting's line in place of a plus on each card, with the children along the top of its sheet and a "Both" chip that Settings can turn off (never a medicine, a vaccination, a temperature or a weight under Both); and step 1 of the move to Swift 6, which keeps the iCloud store and sync watcher to the main thread. It also carries the Watch branch's work to that commit. All 196 tests passed before it was built. To look for on the phone: the plus and its sheet in dark mode and at large text sizes, Lock Screen cards, and sharing between two phones, none of which was checked in the simulator.
