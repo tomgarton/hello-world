@@ -692,9 +692,20 @@ struct FamilyLogSheet: View {
                         Haptics.tap()
                         all = true
                     } label: {
-                        Text(allTitle).font(.body.weight(.semibold))
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 44)
+                        HStack(spacing: 8) {
+                            // Their avatars, overlapping, so the chip reads like the names beside it (Tom, 7 December 2026).
+                            HStack(spacing: -10) {
+                                ForEach(Array(children.prefix(3).enumerated()), id: \.element.objectID) { index, child in
+                                    ChildAvatar(child: child, size: 30)
+                                        .overlay(Circle().strokeBorder(all ? Palette.ink : Palette.card, lineWidth: 2))
+                                        .zIndex(Double(-index))
+                                }
+                            }
+                            Text(allTitle).font(.body.weight(.semibold))
+                        }
+                        .padding(.leading, 7)
+                        .padding(.trailing, 16)
+                        .frame(minHeight: 44)
                             .foregroundStyle(all ? Palette.sand : Palette.ink)
                             .background(all ? Palette.ink : Palette.card, in: Capsule())
                     }

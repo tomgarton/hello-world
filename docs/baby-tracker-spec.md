@@ -3228,7 +3228,7 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 
 **"Both" on the family's plus (7 December 2026).** Tom chose the names along the top, and asked for a "Both" option that Settings can turn off.
 
-- **The chip** comes after the children's names: "Both" for two children, "Everyone" for three or more. It shows the tiles every child uses, without Past sleep, which is one child's. A tile opens the log sheet with every child ticked (`LogSheet.everyone`).
+- **The chip** comes after the children's names: "Both" for two children, "Everyone" for three or more. It carries the children's avatars, overlapping, so it reads like the names beside it (Tom, same day). It shows the tiles every child uses, without Past sleep, which is one child's. A tile opens the log sheet with every child ticked (`LogSheet.everyone`).
 - **Settings, Today, "Log for both":** on to begin with. The row shows only while the plus is on trial.
 - **Checked in the simulator,** sample family: Both, then Medicine, opened with Ollie and Bea ticked; with the setting off the chip is gone. Picture: `docs/previews/today/one-plus-built-both.png`.
 - **To settle:** Medicine and Vaccination are among the tiles under Both, and the medicine sheet has one dose for everyone ticked. That suits twins and not a baby and a toddler.
