@@ -8,20 +8,21 @@ import CoreData
 /// - shared: families someone else shared with them (a partner, Nan)
 ///
 /// A family is shared as one unit: the Family object plus its children and events.
+@MainActor
 final class Persistence {
     static let shared = Persistence()
     static let preview = Persistence(inMemory: true)
 
     /// Must match the iCloud container in Puggle.entitlements and the Developer portal.
-    static let cloudKitContainerID = "iCloud.com.tomgarton.puggle"
+    nonisolated static let cloudKitContainerID = "iCloud.com.tomgarton.puggle"
 
     /// Off in the "Puggle Local" scheme, which builds without the iCloud entitlement
     /// (a free Apple ID cannot sign it). The stores are then plain local files.
     /// The same files should pick up CloudKit when a build with sync on is installed over the top (untested).
     #if LOCAL_ONLY
-    static let cloudSyncEnabled = false
+    nonisolated static let cloudSyncEnabled = false
     #else
-    static let cloudSyncEnabled = true
+    nonisolated static let cloudSyncEnabled = true
     #endif
 
     let container: NSPersistentCloudKitContainer
@@ -171,6 +172,7 @@ final class Persistence {
 
 /// Whether a joined family's entries are still coming down from iCloud. The import screen waits on this,
 /// so someone who has just joined does not import a file whose entries are already on their way.
+@MainActor
 final class SyncWatch: ObservableObject {
     static let shared = SyncWatch()
 
@@ -227,36 +229,45 @@ final class SyncWatch: ObservableObject {
         observer = NotificationCenter.default.addObserver(
             forName: NSPersistentCloudKitContainer.eventChangedNotification, object: persistence.container, queue: .main
         ) { [weak self, weak persistence] note in
-            guard let self,
-                  let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey] as? NSPersistentCloudKitContainer.Event else { return }
-            if event.type == .export {
-                if event.endDate == nil { self.sends.insert(event.identifier) } else { self.sends.remove(event.identifier) }
-                if self.sending == self.sends.isEmpty { self.sending = !self.sends.isEmpty }
+            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey] as? NSPersistentCloudKitContainer.Event else { return }
+            // The event's own values are read here; only plain ones go on. `queue: .main` above is what
+            // makes this the main thread, so the rest runs straight away, as it always has.
+            let type = event.type, id = event.identifier, ended = event.endDate, ok = event.succeeded
+            let store = event.storeIdentifier
+            let problem = event.error.map { Self.explain($0) }
+            MainActor.assumeIsolated {
+                self?.took(type, id: id, ended: ended, ok: ok, problem: problem, shared: store == persistence?.sharedStore?.identifier)
             }
-            // The sync screen reads the times below, so it is told on every event.
-            self.objectWillChange.send()
-            if let ended = event.endDate {
-                let what = ["Setup", "Fetch", "Send"][min(event.type.rawValue, 2)]
-                let whose = event.storeIdentifier == persistence?.sharedStore?.identifier ? "shared with you" : "your own"
-                let problem = event.error.map { Self.explain($0) }
-                self.last["\(what), \(whose)"] = Last(ended: ended, ok: event.succeeded, error: problem)
-                if !event.succeeded {
-                    self.failures += 1
-                    // Kept apart, so a later try that works does not hide why this one did not.
-                    self.last["\(what), \(whose), last failure"] = Last(ended: ended, ok: false, error: problem)
-                }
-            }
-            guard event.type == .import,
-                  event.storeIdentifier == persistence?.sharedStore?.identifier else { return }
-            if event.endDate == nil {
-                self.running.insert(event.identifier)
-            } else {
-                self.running.remove(event.identifier)
-                if event.succeeded { self.finishedOnce = true }
-            }
-            let now = !self.finishedOnce || !self.running.isEmpty
-            if now != self.arriving { self.arriving = now }
         }
+    }
+
+    /// One step of a send or a fetch, as iCloud reports it.
+    private func took(_ type: NSPersistentCloudKitContainer.EventType, id: UUID, ended: Date?, ok: Bool, problem: String?, shared: Bool) {
+        if type == .export {
+            if ended == nil { sends.insert(id) } else { sends.remove(id) }
+            if sending == sends.isEmpty { sending = !sends.isEmpty }
+        }
+        // The sync screen reads the times below, so it is told on every event.
+        objectWillChange.send()
+        if let ended {
+            let what = ["Setup", "Fetch", "Send"][min(type.rawValue, 2)]
+            let whose = shared ? "shared with you" : "your own"
+            last["\(what), \(whose)"] = Last(ended: ended, ok: ok, error: problem)
+            if !ok {
+                failures += 1
+                // Kept apart, so a later try that works does not hide why this one did not.
+                last["\(what), \(whose), last failure"] = Last(ended: ended, ok: false, error: problem)
+            }
+        }
+        guard type == .import, shared else { return }
+        if ended == nil {
+            running.insert(id)
+        } else {
+            running.remove(id)
+            if ok { finishedOnce = true }
+        }
+        let now = !finishedOnce || !running.isEmpty
+        if now != arriving { arriving = now }
     }
 
     #if DEBUG

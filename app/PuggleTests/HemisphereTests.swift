@@ -2,6 +2,7 @@ import XCTest
 @testable import Puggle
 
 /// The night sky follows the half of the world the family is in.
+@MainActor
 final class HemisphereTests: XCTestCase {
     func testRegionsSouthOfTheEquator() {
         XCTAssertTrue(Hemisphere.isSouth(region: "AU"))

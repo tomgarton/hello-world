@@ -41,6 +41,7 @@ final class EveningTests: XCTestCase {
 
 /// The short age beside a child's name (19 November 2026).
 final class AgeTextTests: XCTestCase {
+    @MainActor
     func testTheHalfYearHasItsUnit() {
         let child = Child(context: Persistence(inMemory: true).viewContext)
         child.birthDate = Calendar.current.date(byAdding: .month, value: -31, to: .now)
