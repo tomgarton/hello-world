@@ -334,7 +334,7 @@ struct LogSheet: View {
     /// same day never guess: the parent picks one, or several.
     private func chooseDefaultChild() {
         guard selected.isEmpty else { return }
-        if everyone {
+        if everyone, !ChildActions.oneChildOnly.contains(kind) {
             selected = Set(children.map(NSManagedObjectIDWrapper.init))
             return
         }

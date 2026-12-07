@@ -473,9 +473,13 @@ struct ChildActions: View {
     private static let order: [EventKind] = [.bottle, .breastfeed, .solids, .nappy, .potty, .pump, .weight,
                                              .medicine, .temperature, .vaccination, .milestone, .care, .note]
 
-    /// What every one of these children uses, in the usual order.
+    /// Never offered for several children at once: a medicine or a vaccination is one child's, with their own
+    /// dose. Under "Both" they are not there; choose a child to log one (Tom, 7 December 2026).
+    static let oneChildOnly: Set<EventKind> = [.medicine, .vaccination]
+
+    /// What every one of these children uses, in the usual order, without what is one child's only.
     static func kinds(shared children: [Child]) -> [EventKind] {
-        order.filter { kind in children.allSatisfy { $0.uses(kind) } }
+        order.filter { kind in !oneChildOnly.contains(kind) && children.allSatisfy { $0.uses(kind) } }
     }
 
     private var kinds: [EventKind] {
@@ -640,10 +644,10 @@ struct FamilyLogSheet: View {
                     if !askFirst { names }
                     if all, let first = children.first {
                         ChildActions(child: first, facts: [], inside: false, together: children,
-                                     onLog: { onLogAll($0); dismiss() }, onPastSleep: {})
+                                     onLog: tapped, onPastSleep: {})
                     } else if let child = chosen {
                         ChildActions(child: child, facts: [], inside: false,
-                                     onLog: { onLog($0, child); dismiss() },
+                                     onLog: tapped,
                                      onPastSleep: { onPastSleep(child); dismiss() })
                             .id(child.objectID)
                     } else {
@@ -661,6 +665,22 @@ struct FamilyLogSheet: View {
             }
         }
         .fittedSheet()
+    }
+
+    /// Who a tile's entry is for: the child chosen, or every child under "Both". A medicine or a vaccination is
+    /// never for more than one, whatever is showing: under "Both" it is for nobody, and nothing opens.
+    static func people(for kind: EventKind, chosen: Child?, all: Bool, children: [Child]) -> [Child] {
+        if all { return ChildActions.oneChildOnly.contains(kind) ? [] : children }
+        return chosen.map { [$0] } ?? []
+    }
+
+    /// The sheet holds no kind of its own, only who is chosen, so changing to "Both" has nothing to carry over:
+    /// who the entry is for is worked out at the tap.
+    private func tapped(_ kind: EventKind) {
+        let who = Self.people(for: kind, chosen: chosen, all: all, children: children)
+        guard let first = who.first else { return }
+        if who.count == 1 { onLog(kind, first) } else { onLogAll(kind) }
+        dismiss()
     }
 
     /// The children along the top. A tap changes the tiles to that child's.
