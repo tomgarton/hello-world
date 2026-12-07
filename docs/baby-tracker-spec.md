@@ -3245,3 +3245,5 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 - **Settings, Today:** "Log for both" ("Log for everyone" with three or more) shows for a family of two or more. Seen in the simulator: `docs/previews/today/one-plus-setting.png`.
 - **Today as it is now:** `docs/previews/today/one-plus-built.png`.
 - **Not yet checked:** dark mode, the largest text sizes, three children, and a phone.
+
+**TestFlight, 7 December 2026, 17:30 ACDT.** Uploaded from the Watch branch at `af351864`, pushed first with Tom's yes: the larger words on the scroll of actions, the bottle screen after the Stand goal, the Next screen one turn above the first action (and how the child is now when nothing is due), and the "Due next" card for the Smart Stack and watch face. For Tom's Watch to show: the crown turn up to Next, tapping a line to go to its action, the card's look and whether it rises in the Stack.
