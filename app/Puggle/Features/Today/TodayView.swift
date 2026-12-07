@@ -132,11 +132,14 @@ struct TodayView: View {
                         } else {
                             childrenFirst
                         }
+                        // In the trial each child's Looking after is in their own card. The card is kept.
+                        if !(TodayTrial.careInCards && layoutRaw != TodayLayout.tiles.rawValue) {
                         CareCard(children: Array(children), onLog: { item in
                             careKey = item.key
                             loggingChild = nil
                             logging = .care
                         }, onSettings: { showingCare = true })
+                        }
                         // One door to everything for the child: drawing, and the stamp book if there is one.
                         if playOffered {
                         Button { showingPlay = true } label: {
@@ -188,7 +191,15 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             // Floats above the tab bar, so saving never moves the tile under your thumb.
             .safeAreaInset(edge: .bottom) {
-                LastSavedRow { editing = EditTarget(event: $0) }
+                LastSavedRow { event in
+                    // A feed whose timer is running opens on its timers, not as a finished entry.
+                    if event.isRunningFeed {
+                        feedChild = event.sortedChildren.first
+                        feedTimer = true
+                    } else {
+                        editing = EditTarget(event: event)
+                    }
+                }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 6)
                     .animation(.spring(duration: 0.4, bounce: 0), value: store.lastSaved?.id)
@@ -319,7 +330,13 @@ struct TodayView: View {
                       },
                       onLog: { log($0, for: child) },
                       onPastSleep: { pastSleepFor = child },
-                      onEdit: { editing = $0 })
+                      onEdit: { editing = $0 },
+                      onCare: { item in
+                          careKey = item.key
+                          loggingChild = child
+                          logging = .care
+                      },
+                      onCareSettings: { showingCare = true })
                 .id(child.objectID)
         }
         if !store.canLog {

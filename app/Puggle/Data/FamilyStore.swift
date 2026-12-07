@@ -438,17 +438,19 @@ final class FamilyStore: ObservableObject {
     }
 
     /// Back to sleep after a night waking: the same sleep carries on, with the waking in it.
-    func resumeSleep(_ sleep: Event) {
+    /// `at` is earlier than now when the child went back down a few minutes ago.
+    func resumeSleep(_ sleep: Event, at: Date = .now) {
         guard let end = sleep.endedAt, sleep.isLive else { return }
-        sleep.addWaking(from: end, to: .now)
+        sleep.addWaking(from: end, to: max(min(at, .now), end))
         sleep.endedAt = nil
         persistence.save()
         lastSaved = LastSaved(events: [sleep], undo: .backToSleep)
     }
 
-    func endSleep(for child: Child) {
+    /// `at` is earlier than now when the child woke a few minutes ago; never before the sleep began.
+    func endSleep(for child: Child, at: Date = .now) {
         guard let sleep = activeSleep(for: child) else { return }
-        sleep.endedAt = .now
+        sleep.endedAt = max(min(at, .now), sleep.startedAt ?? at)
         persistence.save()
         // Twins waking together: sleeps stopped within two minutes share one Undo.
         var together = [sleep]

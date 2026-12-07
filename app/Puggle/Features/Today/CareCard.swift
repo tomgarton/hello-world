@@ -127,15 +127,6 @@ struct CareCard: View {
 
     /// For brushing, today's count ("Twice today"); for the rest, how long since.
     private func text(_ item: CareItem, _ done: [Event], last: Date) -> String {
-        if item.key == CareItem.brushing.key {
-            let today = done.filter { Calendar.current.isDateInToday($0.startedAt ?? .distantPast) }.count
-            switch today {
-            case 0: break
-            case 1: return "Once today"
-            case 2: return "Twice today"
-            default: return "\(today) times today"
-            }
-        }
-        return CareLine.since(last)
+        CareLine.doneText(item, done, last: last)
     }
 }

@@ -3247,3 +3247,20 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 - **Not yet checked:** dark mode, the largest text sizes, three children, and a phone.
 
 **TestFlight, 7 December 2026, 17:30 ACDT.** Uploaded from the Watch branch at `af351864`, pushed first with Tom's yes: the larger words on the scroll of actions, the bottle screen after the Stand goal, the Next screen one turn above the first action (and how the child is now when nothing is due), and the "Due next" card for the Smart Stack and watch face. For Tom's Watch to show: the crown turn up to Next, tapping a line to go to its action, the card's look and whether it rises in the Stack.
+
+**Looking after in each child's card, and touch-and-hold menus (trial, 7 December 2026).** Tom chose "layout 2" from four sketches, and all four menus as sketched, to try behind a switch.
+
+- **Off unless asked for.** Launch with `-debugCareInCards 1`. Without it Today is as it was: the Looking after card, what comes next under the tiles, and only the potty switch on a hold. There is no debug screen in the app, so the switch is a launch option like the others.
+- **What comes next** ("Next sleep around 20:15", or the next feed or nappy if that is sooner) sits under the child's name, beside the sleep button. A medicine that is due, a feed that is running and the milk today stay under the tiles.
+- **Looking after** is no longer its own card. Each child's card ends in chips, one for each thing logged or booked for them, with the words the card used ("Bath Yesterday", "Teeth Once today", "Dentist Booked · Tuesday 10:30"). A small wattle dot marks one past its usual gap; never "overdue", never red. A tap opens the log sheet on that item for that child; a booked visit opens as itself, where it can be changed or marked as done. `CareCard` is kept.
+- **How often** lost its way in with the card's Edit, so with the trial on Settings, Today has a "Looking after" row that opens the same screen.
+- **The menus,** each headed with the child's name and each also under VoiceOver's actions:
+  - **Nappy:** Wet, Dirty, Wet and dirty; Change the last nappy; the potty switch as before. The Potty tile keeps only its switch.
+  - **Fed:** Same bottle again with its amount (the child's last bottle with an amount, same milk); Start breastfeed, left or right (starts the timer; left out while a feed is running or if the child is not breastfed); Change the last feed.
+  - **Awake:** Fell asleep 5, 10 or 15 minutes ago, leaving out any that would be before they last woke; Change the last sleep. At night soon after a waking it asks "Back to sleep?" as the sleep button does, and either answer uses the time chosen.
+  - **Asleep:** Woke up 5, 10 or 15 minutes ago, leaving out any before the sleep began; Change this sleep.
+  - **A chip:** Done now; Done earlier…; How often, with the usual gap under it. A booked visit has Change the booking in place of the first two, since marking it done has no Undo.
+- **Every save from a menu** is for the child whose card was held, goes through `FamilyStore`'s quick saves (`QuickSaves.swift`), and leaves Undo on the Last saved bar. Nothing here can save a medicine, a vaccination, a temperature or a weight. Tests in `QuickSaveTests`.
+- **Changed from the sketch:** a child who takes both bottle and breast had a menu on a tap of Fed, and a hold opened that same menu; in the trial the tap asks in a dialog so the hold is free. "Done now" for brushing teeth does not offer the stamp, which would cover Undo; tapping the chip still does. A quick save skips the log sheet's "already logged?" question for twins. Ate has no menu.
+- **Seen in the simulator,** sample family: `care-in-cards.png`, `hold-fed.png`, `hold-nappy.png`, `hold-awake.png`, `hold-chip.png` in `docs/previews/today/`. Same bottle again saved and Undo took it away.
+- **Not yet checked:** the Asleep menu and the night card's chips on screen, a booked chip, dark mode, the largest text sizes, VoiceOver's actions read aloud, a helper or a viewer, and a phone.

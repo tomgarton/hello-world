@@ -112,8 +112,15 @@ struct ChildCard: View {
     let onPastSleep: () -> Void
     /// Open a running timer or the last entry to change it.
     let onEdit: (EditTarget) -> Void
+    /// The trial with Looking after in the card: log one of its items for this child, and open how often.
+    var onCare: (CareItem) -> Void = { _ in }
+    var onCareSettings: () -> Void = {}
     @AppStorage(Setting.justLog) private var justLog = false
     @State private var backToSleep: Event?
+    /// Set when "Back to sleep?" was asked from "Fell asleep 5 minutes ago": how long ago.
+    @State private var backToSleepMinutes: Int?
+    /// The trial: asking whether a feed is a bottle or a breastfeed.
+    @State private var askingFeed = false
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -124,8 +131,12 @@ struct ChildCard: View {
         .confirmationDialog("Back to sleep?",
                             isPresented: Binding(get: { backToSleep != nil }, set: { if !$0 { backToSleep = nil } }),
                             titleVisibility: .visible, presenting: backToSleep) { sleep in
-            Button("Carry on the same sleep") { store.resumeSleep(sleep) }
-            Button("Start a new sleep") { store.startSleep(for: child) }
+            Button("Carry on the same sleep") {
+                store.resumeSleep(sleep, at: backToSleepMinutes.map { Date.now.addingTimeInterval(Double(-$0) * 60) } ?? .now)
+            }
+            Button("Start a new sleep") {
+                if let minutes = backToSleepMinutes { store.quickFellAsleep(minutesAgo: minutes, for: child) } else { store.startSleep(for: child) }
+            }
             Button("Cancel", role: .cancel) {}
         } message: { sleep in
             let woke = (sleep.endedAt ?? .now).formatted(date: .omitted, time: .shortened)
@@ -139,6 +150,8 @@ struct ChildCard: View {
         let quiet = asleep ? Palette.moon.opacity(0.85) : Palette.muted
         let big = textSize.isAccessibilitySize
         let facts = store.facts(for: child, now: now, counting: !justLog)
+        let trial = TodayTrial.careInCards
+        let nextUnderName = trial ? nextLine(now: now, asleep: asleep) : nil
         let showsSleep = store.canLog && ChildFact.offersSleep(asleep: asleep, hour: Room.hourNow, napped: store.lastNap(for: child, now: now) != nil, months: child.ageMonths)
         return VStack(alignment: .leading, spacing: 10) {
             let top = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
@@ -146,18 +159,29 @@ struct ChildCard: View {
                 Button(action: onOpenDay) {
                     HStack(spacing: 10) {
                         ChildAvatar(child: child, size: 40)
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 6) {
-                                Text(child.displayName).font(.headline)
-                                Text("·").foregroundStyle(quiet)
-                                Text(child.ageText).foregroundStyle(quiet)
+                        VStack(alignment: .leading, spacing: 1) {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 6) {
+                                    Text(child.displayName).font(.headline)
+                                    Text("·").foregroundStyle(quiet)
+                                    Text(child.ageText).foregroundStyle(quiet)
+                                }
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(child.displayName).font(.headline)
+                                    Text(child.ageText).font(.subheadline).foregroundStyle(quiet)
+                                }
                             }
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(child.displayName).font(.headline)
-                                Text(child.ageText).font(.subheadline).foregroundStyle(quiet)
+                            .lineLimit(1)
+                            // The trial: what comes next sits here, under the name, beside the sleep button.
+                            if let next = nextUnderName {
+                                Text(next.text)
+                                    .font(.footnote)
+                                    .foregroundStyle(quiet)
+                                    .monospacedDigit()
+                                    .lineLimit(big ? nil : 2)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
-                        .lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
@@ -216,6 +240,15 @@ struct ChildCard: View {
                 .monospacedDigit()
                 .padding(.horizontal, 2)
             }
+            // The trial: this child's Looking after, as chips at the foot of their card.
+            if trial {
+                let chips = store.careChips(for: child, now: now)
+                if !chips.isEmpty {
+                    FlowLayout(spacing: 8) {
+                        ForEach(chips) { careChip($0, asleep: asleep, quiet: quiet) }
+                    }
+                }
+            }
             if open && store.canLog {
                 ChildActions(child: child, facts: facts.map(\.kind), inside: true, asleep: asleep, onLog: onLog, onPastSleep: onPastSleep)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -239,6 +272,12 @@ struct ChildCard: View {
             guard let side = feed.runningSide else { return (icon, "Feeding · Paused") }
             return (icon, "Feeding · \(side) · \(Elapsed.minutes(feed.feedSeconds(side, now: now)))")
         }
+        // In the trial what comes next is under the child's name.
+        return TodayTrial.careInCards ? nil : nextLine(now: now, asleep: asleep)
+    }
+
+    /// What comes next, until its time has passed.
+    private func nextLine(now: Date, asleep: Bool) -> (icon: String, text: String)? {
         guard !justLog, !asleep, let next = NextUp.soonest(for: child, now: now), next.at > now else { return nil }
         let icon = switch next.kind {
         case .feed: EventKind.bottle.iconName
@@ -297,6 +336,18 @@ struct ChildCard: View {
         return Group {
             if !store.canLog {
                 face
+            } else if fact.kind == .fed, feeds.count > 1, store.activeFeed(for: child) == nil, TodayTrial.careInCards {
+                // The trial: a menu that opens on a tap also opens on a hold, so the hold never reached its own
+                // menu. Here the tap asks which kind of feed in a dialog, and the hold is free.
+                Button {
+                    Haptics.tap()
+                    askingFeed = true
+                } label: { face }
+                .buttonStyle(PressStyle(scale: 0.96))
+                .confirmationDialog("\(child.displayName)'s feed", isPresented: $askingFeed, titleVisibility: .visible) {
+                    ForEach(feeds) { kind in Button(kind.title) { onLog(kind) } }
+                    Button("Cancel", role: .cancel) {}
+                }
             } else if fact.kind == .fed, feeds.count > 1, store.activeFeed(for: child) == nil {
                 Menu {
                     ForEach(feeds) { kind in
@@ -314,14 +365,164 @@ struct ChildCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(fact))
         .accessibilityHint(store.canLog ? hint(fact) : "")
-        // Touch and hold the Nappy or Potty fact to move between them.
+        // Touch and hold the Nappy or Potty fact to move between them. In the trial each fact has a short menu
+        // of its own, headed with the child's name so it is plain who it saves for. A shortcut only: everything
+        // in it is also reached by tapping.
         .contextMenu {
-            if store.canLog, fact.kind == .nappy || fact.kind == .potty {
-                pottySwitch
+            if store.canLog {
+                if TodayTrial.careInCards {
+                    if let title = menuTitle(fact) { Section(title) { quickMenu(fact, sleep: sleep) } }
+                } else if fact.kind == .nappy || fact.kind == .potty {
+                    pottySwitch
+                }
             }
         }
         .accessibilityActions {
-            if store.canLog, fact.kind == .nappy || fact.kind == .potty { pottySwitch }
+            if store.canLog {
+                if TodayTrial.careInCards {
+                    quickMenu(fact, sleep: sleep)
+                } else if fact.kind == .nappy || fact.kind == .potty {
+                    pottySwitch
+                }
+            }
+        }
+    }
+
+    /// "Ollie's nappy": whose it is, at the top of the menu. Nil for a fact with no menu.
+    private func menuTitle(_ fact: ChildFact) -> String? {
+        let name = child.displayName
+        return switch fact.kind {
+        case .nappy: "\(name)'s \(Terms.nappyLower)"
+        case .potty: "\(name)'s potty"
+        case .fed: "\(name)'s feed"
+        case .awake, .asleep: "\(name)'s sleep"
+        case .ate: nil
+        }
+    }
+
+    /// A save from a menu: the same acknowledgement as saving from a sheet, and only if something was saved.
+    private func quick(_ save: () -> Event?) {
+        if save() != nil { Haptics.success() }
+    }
+
+    /// The trial's menu for one fact. What saves at once goes through the store's quick saves, which leave an
+    /// Undo on Today. Never a medicine, a vaccination, a temperature or a weight.
+    @ViewBuilder private func quickMenu(_ fact: ChildFact, sleep: Event?) -> some View {
+        switch fact.kind {
+        case .nappy:
+            Button("Wet") { quick { store.quickNappy("Wet", for: child) } }
+            Button("Dirty") { quick { store.quickNappy("Dirty", for: child) } }
+            Button("Wet and dirty") { quick { store.quickNappy("Both", for: child) } }
+            if let last = store.latest(.nappy, for: child) {
+                Divider()
+                Button { onEdit(EditTarget(event: last)) } label: { Label("Change the last \(Terms.nappyLower)", systemImage: "pencil") }
+            }
+            Divider()
+            pottySwitch
+        case .potty:
+            pottySwitch
+        case .fed:
+            if let bottle = store.lastBottle(for: child) {
+                Button("Same bottle again, \(Units.volume(bottle.amountML))") { quick { store.quickSameBottle(for: child) } }
+            }
+            if child.uses(.breastfeed), store.activeFeed(for: child) == nil {
+                Button("Start breastfeed, left") { quick { store.quickBreastfeed("Left", for: child) } }
+                Button("Start breastfeed, right") { quick { store.quickBreastfeed("Right", for: child) } }
+            }
+            let feeds = [store.latest(.bottle, for: child), store.latest(.breastfeed, for: child)].compactMap { $0 }
+            if let last = feeds.max(by: { ($0.startedAt ?? .distantPast) < ($1.startedAt ?? .distantPast) }) {
+                Divider()
+                Button {
+                    // A feed that is running opens its timers, as tapping does.
+                    if last.isRunningFeed { onLog(.breastfeed) } else { onEdit(EditTarget(event: last)) }
+                } label: { Label("Change the last feed", systemImage: "pencil") }
+            }
+        case .awake:
+            ForEach(store.fellAsleepChoices(for: child), id: \.self) { minutes in
+                Button("Fell asleep \(minutes) minutes ago") { fellAsleep(minutes) }
+            }
+            if let last = store.latest(.sleep, for: child) {
+                Divider()
+                Button { onEdit(EditTarget(event: last)) } label: { Label("Change the last sleep", systemImage: "pencil") }
+            }
+        case .asleep:
+            ForEach(store.wokeChoices(for: child), id: \.self) { minutes in
+                Button("Woke up \(minutes) minutes ago") { quick { store.quickWoke(minutesAgo: minutes, for: child) } }
+            }
+            if let sleep {
+                Divider()
+                Button { onEdit(EditTarget(event: sleep, endingSleep: !store.canChange(sleep))) } label: { Label("Change this sleep", systemImage: "pencil") }
+            }
+        case .ate:
+            EmptyView()
+        }
+    }
+
+    /// At night, soon after waking, the sleep button asks whether this is the same sleep carrying on. So does this.
+    private func fellAsleep(_ minutes: Int) {
+        if let last = store.recentNightSleep(for: child) {
+            backToSleepMinutes = minutes
+            backToSleep = last
+        } else {
+            quick { store.quickFellAsleep(minutesAgo: minutes, for: child) }
+        }
+    }
+
+    /// One Looking after chip: its icon, its name, and how long since or when it is booked. A small wattle dot
+    /// when it has gone a while past its usual gap; never "overdue", never red.
+    private func careChip(_ chip: CareChip, asleep: Bool, quiet: Color) -> some View {
+        let item = chip.item
+        let icon: Image = item.iconIsAsset ? Image(item.icon + "-plain")
+            : (CareItem.ownAssets[item.icon].map { Image($0 + "-plain") } ?? Image(systemName: item.icon))
+        let face = HStack(spacing: 6) {
+            if chip.pastUsual {
+                Circle().fill(Palette.wattle).frame(width: 7, height: 7)
+            }
+            icon.renderingMode(.template).resizable().scaledToFit().frame(width: 15, height: 15)
+            Text(item.chipName).fontWeight(.semibold) + Text(" " + chip.text).foregroundStyle(quiet)
+        }
+        .font(.footnote)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 36)
+        .background(asleep ? Color.white.opacity(0.06) : Color.clear, in: Capsule())
+        .overlay(Capsule().strokeBorder(quiet.opacity(0.35), lineWidth: 1))
+        .contentShape(Capsule().inset(by: -4))
+        let name = child.displayName
+        return Group {
+            if store.canLog {
+                Button {
+                    Haptics.tap()
+                    // A booked visit opens as itself, where it can be changed or marked as done.
+                    if let visit = chip.booked { onEdit(EditTarget(event: visit)) } else { onCare(item) }
+                } label: { face }
+                .buttonStyle(PressStyle(scale: 0.96))
+            } else {
+                face
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name), \(item.name.lowercased()), \(chip.text.lowercased())"
+                            + (chip.pastUsual ? chip.gap.map { ", usually \($0.text.lowercased())" } ?? "" : ""))
+        .accessibilityHint(store.canLog ? (chip.booked == nil ? "Logs \(item.name.lowercased())" : "Opens the booking") : "")
+        .contextMenu {
+            if store.canLog { Section("\(name)'s \(item.name.lowercased())") { careMenu(chip) } }
+        }
+        .accessibilityActions {
+            if store.canLog { careMenu(chip) }
+        }
+    }
+
+    @ViewBuilder private func careMenu(_ chip: CareChip) -> some View {
+        if let visit = chip.booked {
+            Button { onEdit(EditTarget(event: visit)) } label: { Label("Change the booking", systemImage: "pencil") }
+        } else {
+            Button("Done now") { quick { store.quickCare(chip.item, for: child) } }
+            Button("Done earlier…") { onCare(chip.item) }
+        }
+        Divider()
+        Button(action: onCareSettings) {
+            Text("How often")
+            if let gap = chip.gap { Text(gap.text) }
         }
     }
 
@@ -418,6 +619,7 @@ struct ChildCard: View {
             if let last = Self.lastSleepStart, last.child != child.objectID,
                Date.now.timeIntervalSince(last.at) < Self.strayTapWindow { return }
             if let last = store.recentNightSleep(for: child) {
+                backToSleepMinutes = nil
                 backToSleep = last
             } else {
                 store.startSleep(for: child)
