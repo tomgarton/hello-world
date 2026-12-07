@@ -102,6 +102,7 @@ targets:
     sources:
       - path: PuggleWatchWidgets
       - path: Shared/WidgetSnapshot.swift
+      - path: Shared/Terms.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tomgarton.puggle.watchkitapp.widgets

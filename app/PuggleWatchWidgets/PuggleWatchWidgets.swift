@@ -5,6 +5,13 @@ import WidgetKit
 /// otherwise how long since the first child was fed. A tap opens the Watch app. Reads the summary the Watch
 /// app keeps in the shared App Group; with none yet, it is a plain Puggle button.
 @main
+struct PuggleWatchBundle: WidgetBundle {
+    var body: some Widget {
+        PuggleWatchWidgets()
+        PuggleNextWidget()
+    }
+}
+
 struct PuggleWatchWidgets: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "PuggleFace", provider: Provider()) { entry in
