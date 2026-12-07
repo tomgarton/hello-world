@@ -3214,3 +3214,12 @@ within the minute, a swipe to remove an entry behind the chart, and the screen w
 To settle: which place, which sheet, which child the first sheet opens on, and what a family with one child sees (they have no plus today, their actions sit open under the card). The plus on each card is kept whichever is chosen.
 
 **A "Due next" card for the Smart Stack and watch face (7 December 2026).** Tom chose it from four ways to see what is due without opening the app (the others: open on the action due soonest; a Next screen one turn above the first action, which he wants drawn as options first; the due lines alone). A second Watch widget, "Due next" (`PuggleNextWidget`), in the rectangular and inline sizes: up to three lines, soonest first across the children, "Sleep 15:01", with the child's name when there is more than one, and "now" for twenty minutes once something is due. A sleep is left out while they are asleep and a feed while one is running. It asks the Smart Stack to raise it from twenty minutes before a due time until twenty minutes after. The first widget is unchanged. It builds; it has not been seen on a watch face or in the Smart Stack, which the simulator needs taps to set up, so the look and whether it rises are for Tom's Watch to show.
+
+**One plus for the family, built as a trial (7 December 2026).** Tom chose B, the greeting's line: it clears the children's cards, and a tap on a child's name already opens their day with the same things to log, so the plus on each card was saying it twice.
+
+- **Off unless asked for.** Launch with `-debugOnePlus 1` or `-debugOnePlus 2`. Without it each card keeps its plus, as before.
+- **The plus** sits at the end of the greeting's line, in ink, level with the cards' edge. It shows for a family of two or more children, for anyone who can log, on the children-first layout. The cards lose their plus and the sleep button takes its place.
+- **1, names along the top** (`FamilyLogSheet`): the tiles of "Log for Ollie" with the children above them. It opens on the first child who is awake, and a tap on a name changes the tiles and the title.
+- **2, who first:** the sheet asks which child, then shows their tiles.
+- **Pictures** from the simulator, sample family: `one-plus-built.png`, `one-plus-built-names.png`, `one-plus-built-who-first.png` in `docs/previews/today/`.
+- **Still to settle:** 1 or 2; which child sheet 1 opens on; whether this becomes the layout for everyone. A family with one child is unchanged.

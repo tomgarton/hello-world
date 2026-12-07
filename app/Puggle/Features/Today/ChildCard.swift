@@ -452,6 +452,10 @@ struct ChildActions: View {
     /// Whether the plus opens a sheet in place of the grid in the card. Tom chose the sheet after seeing the
     /// two side by side (23 November 2026). The grid is kept: launch with "-debugPlusGrid 1" to see it.
     static var asSheet: Bool { !UserDefaults.standard.bool(forKey: "debugPlusGrid") }
+    /// One plus for the family, on the greeting's line, in place of a plus on each card (Tom, 7 December 2026).
+    /// A trial: launch with "-debugOnePlus 1" for a sheet with the children along the top, or "-debugOnePlus 2"
+    /// for a sheet that asks which child first. Without it each card keeps its plus.
+    static var onePlus: Int { UserDefaults.standard.integer(forKey: "debugOnePlus") }
     @EnvironmentObject private var store: FamilyStore
     @ObservedObject var child: Child
     /// The facts on the card, which already log their own kind.
@@ -575,5 +579,110 @@ struct MoreToLogSheet: View {
             }
         }
         .fittedSheet()
+    }
+}
+
+/// The family's plus as a sheet: the same tiles as `MoreToLogSheet`, for whichever child is chosen here.
+/// Two ways to choose, for Tom to pick between: the children along the top, or a question first.
+struct FamilyLogSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
+    let children: [Child]
+    /// True to ask which child before showing anything to log.
+    let askFirst: Bool
+    /// Called with what to log and for whom; Today opens it once this sheet has gone.
+    let onLog: (EventKind, Child) -> Void
+    let onPastSleep: (Child) -> Void
+    @State private var chosen: Child?
+
+    init(children: [Child], askFirst: Bool, opensOn: Child?,
+         onLog: @escaping (EventKind, Child) -> Void, onPastSleep: @escaping (Child) -> Void) {
+        self.children = children
+        self.askFirst = askFirst
+        self.onLog = onLog
+        self.onPastSleep = onPastSleep
+        _chosen = State(initialValue: askFirst ? nil : (opensOn ?? children.first))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !askFirst { names }
+                    if let child = chosen {
+                        ChildActions(child: child, facts: [], inside: false,
+                                     onLog: { onLog($0, child); dismiss() },
+                                     onPastSleep: { onPastSleep(child); dismiss() })
+                            .id(child.objectID)
+                    } else {
+                        whoFirst
+                    }
+                }
+                .padding(16)
+                .measuredForSheet()
+            }
+            .background(Palette.sand)
+            .navigationTitle(chosen.map { "Log for \($0.displayName)" } ?? "Log for")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+        .fittedSheet()
+    }
+
+    /// The children along the top. A tap changes the tiles to that child's.
+    private var names: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(children) { child in
+                    let on = child == chosen
+                    Button {
+                        Haptics.tap()
+                        chosen = child
+                    } label: {
+                        HStack(spacing: 8) {
+                            ChildAvatar(child: child, size: 30)
+                            Text(child.displayName).font(.body.weight(.semibold))
+                        }
+                        .padding(.leading, 7)
+                        .padding(.trailing, 16)
+                        .frame(minHeight: 44)
+                        .foregroundStyle(on ? Palette.sand : Palette.ink)
+                        .background(on ? Palette.ink : Palette.card, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    /// The question first: which child.
+    private var whoFirst: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: textSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
+            ForEach(children) { child in
+                Button {
+                    Haptics.tap()
+                    chosen = child
+                } label: {
+                    VStack(spacing: 6) {
+                        ChildAvatar(child: child, size: 56)
+                        VStack(spacing: 0) {
+                            Text(child.displayName).font(.headline)
+                            Text(child.ageTextFull).font(.subheadline).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 128)
+                    .foregroundStyle(Palette.ink)
+                    .background(Palette.card, in: shape)
+                    .contentShape(shape)
+                }
+                .buttonStyle(PressStyle(scale: 0.96))
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }

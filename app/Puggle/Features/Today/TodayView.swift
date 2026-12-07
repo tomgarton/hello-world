@@ -26,6 +26,12 @@ struct TodayView: View {
     @State private var openChild: NSManagedObjectID?
     /// The child whose other actions are up as a sheet, when the plus opens a sheet.
     @State private var moreFor: Child?
+    /// The family's plus is up. See `familyPlus`.
+    @State private var plusOpen = false
+    /// One plus on the greeting's line in place of one on each card: a trial, see `ChildActions.onePlus`.
+    private var familyPlus: Bool {
+        ChildActions.onePlus > 0 && children.count > 1 && store.canLog && layoutRaw != TodayLayout.tiles.rawValue
+    }
     @AppStorage(Setting.todayLayout) private var layoutRaw = TodayLayout.children.rawValue
     @State private var pastFeed = false
     @State private var editing: EditTarget?
@@ -246,6 +252,12 @@ struct TodayView: View {
         .sheet(item: $moreFor, onDismiss: openWanted) { child in
             MoreToLogSheet(child: child, onLog: { wantsLog = ($0, child) }, onPastSleep: { wantsPastSleep = child })
         }
+        .sheet(isPresented: $plusOpen, onDismiss: openWanted) {
+            // It opens on a child who is awake: there is more to log for them.
+            FamilyLogSheet(children: Array(children), askFirst: ChildActions.onePlus == 2,
+                           opensOn: children.first { store.activeSleep(for: $0) == nil },
+                           onLog: { wantsLog = ($0, $1) }, onPastSleep: { wantsPastSleep = $0 })
+        }
         .sheet(isPresented: $showingYou) { YouView() }
         .onChange(of: links.pending) { _, _ in openLink() }
         .onAppear { openLink() }
@@ -293,7 +305,7 @@ struct TodayView: View {
         let ordered = children.filter { store.activeSleep(for: $0) != nil } + children.filter { store.activeSleep(for: $0) == nil }
         let alone = ordered.count == 1
         ForEach(ordered) { child in
-            ChildCard(child: child, open: !alone && openChild == child.objectID, hasPlus: !alone,
+            ChildCard(child: child, open: !alone && openChild == child.objectID, hasPlus: !alone && !familyPlus,
                       onOpenDay: { dayOf = child },
                       onToggle: {
                           if ChildActions.asSheet { moreFor = child; return }
@@ -472,7 +484,8 @@ struct TodayView: View {
         // Set before the scene draws, so the rooms follow the children.
         let evening = evening
         let _ = { Evening.now = evening }()
-        return PuggleHeader(quiet: children.contains { store.activeSleep(for: $0) != nil }, evening: evening, title: words.title, line: words.line) {
+        return PuggleHeader(quiet: children.contains { store.activeSleep(for: $0) != nil }, evening: evening, title: words.title, line: words.line,
+                            onPlus: familyPlus ? { plusOpen = true } : nil) {
             showingYou = true
         }
     }

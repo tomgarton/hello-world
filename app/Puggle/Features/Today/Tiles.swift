@@ -339,6 +339,8 @@ struct PuggleHeader: View {
     /// The greeting: "Afternoon, Tom".
     let title: String
     let line: String
+    /// The family's plus, on the greeting's line. Nil where each card has its own. See `ChildActions.onePlus`.
+    var onPlus: (() -> Void)?
     let onYou: () -> Void
 
     @StateObject private var controller = PuggleController()
@@ -401,20 +403,42 @@ struct PuggleHeader: View {
         weather == .storm && appeared && !quiet && !reduceMotion && PuggleScene.room(dark: scheme == .dark || night) == nil
     }
 
+    private var greeting: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // The greeting, not the date: the phone already says what day it is (Tom, 15 November 2026).
+            Text(title)
+                .displayFont(28)
+                .foregroundStyle(Palette.ink)
+            if !line.isEmpty {
+                // One row: several lines take turns, and a long one slides along.
+                GlanceLine(lines: line.split(separator: "\n").map(String.init))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             scene
-            VStack(alignment: .leading, spacing: 2) {
-                // The greeting, not the date: the phone already says what day it is (Tom, 15 November 2026).
-                Text(title)
-                    .displayFont(28)
-                    .foregroundStyle(Palette.ink)
-                if !line.isEmpty {
-                    // One row: several lines take turns, and a long one slides along.
-                    GlanceLine(lines: line.split(separator: "\n").map(String.init))
+            if let onPlus {
+                HStack(spacing: 12) {
+                    greeting.frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        Haptics.tap()
+                        onPlus()
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.body.weight(.semibold))
+                            .frame(width: 44, height: 44)
+                            .foregroundStyle(Palette.sand)
+                            .background(Palette.ink, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Log for a child")
                 }
+            } else {
+                greeting
             }
-            .accessibilityElement(children: .combine)
         }
         // The entrance plays once the splash has gone, each time Today comes
         // back into view, and when the app is opened again.
