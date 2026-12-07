@@ -156,7 +156,10 @@ struct ScrollChild: View {
         VStack(spacing: 4) {
             middle(one)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The buttons take their full size first; the words above have what is left.
             buttons(one, showing: showing)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 6)
@@ -222,16 +225,24 @@ struct ScrollChild: View {
                 // The words at a size to read at arm's length. Where they and the picture do not all fit (the
                 // bottle on a small Watch), the picture goes and the words stay as they are.
                 ViewThatFits(in: .vertical) {
-                    facts(words, picture: true, now: context.date)
-                    facts(words, picture: false, now: context.date)
+                    if one == .bottle {
+                        // The button names the action, so the amount has the room (see `amountBox`).
+                        facts(words, picture: false, title: false, now: context.date)
+                        facts(words, picture: false, title: false, brief: true, now: context.date)
+                    } else {
+                        facts(words, picture: true, now: context.date)
+                        facts(words, picture: false, now: context.date)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
         }
     }
 
-    private func facts(_ words: Words, picture: Bool, now: Date) -> some View {
-        VStack(spacing: 0) {
+    /// `brief` is one line: what is due if anything is, else the fact.
+    private func facts(_ words: Words, picture: Bool, title: Bool = true, brief: Bool = false, now: Date) -> some View {
+        let due = at == nil ? words.next : nil
+        return VStack(spacing: 0) {
             if picture {
                 Image(systemName: words.image)
                     .font(.system(size: 22, weight: .semibold))
@@ -239,19 +250,23 @@ struct ScrollChild: View {
                     .frame(height: 26)
                     .accessibilityHidden(true)
             }
-            Text(words.title)
-                .font(.system(.title3, design: .rounded).weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            if title {
+                Text(words.title)
+                    .font(.system(.title3, design: .rounded).weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
             // Whose it is, and its own fact: "Ollie, awake 1h 11m".
-            Text(at.map { "\(child.name), at \(When.words($0, now: now))" } ?? "\(child.name), \(words.fact)")
-                .font(.system(.body, design: .rounded))
-                .foregroundStyle(at == nil ? Color.white.opacity(0.8) : tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            if !(brief && due != nil) {
+                Text(at.map { "\(child.name), at \(When.words($0, now: now))" } ?? "\(child.name), \(words.fact)")
+                    .font(.system(.body, design: .rounded))
+                    .foregroundStyle(at == nil ? Color.white.opacity(0.8) : tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
             // What is due, in the child's colour so it is the line found first.
-            if let next = words.next, at == nil {
-                Text(next)
+            if let next = due {
+                Text(brief ? "\(child.name), \(next.prefix(1).lowercased() + next.dropFirst())" : next)
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .foregroundStyle(tint)
                     .lineLimit(1)
@@ -365,31 +380,15 @@ struct ScrollChild: View {
                     round("Both", label: "Wet and dirty \(Terms.nappyLower)") { send(.nappy, detail: "Both") }
                 }
             case .bottle:
-                VStack(spacing: 4) {
-                    // Tapped, the amount opens with the crown to turn it a long way.
-                    Button { Haptic.tap(); choosingBottle = true } label: {
-                        Text(WidgetSnapshot.volume(bottle, ounces: ounces))
-                            .font(.system(.body, design: .rounded).weight(.bold))
-                            .monospacedDigit()
-                            .foregroundStyle(tint)
-                            .contentTransition(.numericText(value: Double(bottle)))
-                            .frame(minWidth: 70, minHeight: 22)
-                            .contentShape(Rectangle())
+                // After the Activity app's Stand goal (Tom's screenshot, 7 December 2026): the amount large in
+                // a box with less and more either side, and one wide button under it.
+                VStack(spacing: 6) {
+                    amountBox
+                    wide("Log bottle", systemImage: "checkmark", fill: tint, ink: Tone.ink, height: 44) {
+                        model.send(WatchLink.Request(action: .bottle, childID: child.id, at: at ?? .now, ml: bottle))
+                        at = nil
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Amount, \(WidgetSnapshot.volume(bottle, ounces: ounces))")
-                    .accessibilityHint("Opens the amount to turn with the crown")
-                    HStack {
-                        round(systemImage: "minus", label: "Less") { step(-1) }
-                        Spacer(minLength: 0)
-                        round(systemImage: "checkmark", label: "Save bottle", main: true) {
-                            model.send(WatchLink.Request(action: .bottle, childID: child.id, at: at ?? .now, ml: bottle))
-                            at = nil
-                        }
-                        .handGestureShortcut(.primaryAction, isEnabled: gesture)
-                        Spacer(minLength: 0)
-                        round(systemImage: "plus", label: "More") { step(1) }
-                    }
+                    .handGestureShortcut(.primaryAction, isEnabled: gesture)
                 }
             case .meal:
                 round(systemImage: "checkmark", label: "Save meal", main: true) { send(.meal) }
@@ -410,6 +409,53 @@ struct ScrollChild: View {
             }
         }
         .padding(.horizontal, 4)
+    }
+
+    private var amountBox: some View {
+        // "150 ml" as its number and its unit.
+        let parts = WidgetSnapshot.volume(bottle, ounces: ounces).split(separator: " ", maxSplits: 1)
+        return HStack(spacing: 0) {
+            stepper("minus", label: "Less") { step(-1) }
+            // Tapped, the amount opens with the crown to turn it a long way.
+            Button { Haptic.tap(); choosingBottle = true } label: {
+                VStack(spacing: -4) {
+                    Text(parts.first.map(String.init) ?? "")
+                        .rounded(38, .bold)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(bottle)))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(parts.count > 1 ? String(parts[1]) : "")
+                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                        .foregroundStyle(tint)
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Amount, \(WidgetSnapshot.volume(bottle, ounces: ounces))")
+            .accessibilityHint("Opens the amount to turn with the crown")
+            stepper("plus", label: "More") { step(1) }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .background(Color.white.opacity(dimmed ? 0 : 0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(tint.opacity(dimmed ? 0.3 : 0.55), lineWidth: 1.5) }
+    }
+
+    private func stepper(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(dimmed ? tint : Tone.ink)
+                .frame(width: 34, height: 34)
+                .background(dimmed ? Color.white.opacity(0.06) : tint, in: Circle())
+                // A larger place to tap than the circle drawn.
+                .frame(width: 44, height: 52)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     /// Ten millilitres a tap, or half an ounce.
@@ -471,12 +517,13 @@ struct ScrollChild: View {
     }
 
     /// The full-width button of a sleep or feed that is running. An outline when the screen is dimmed.
-    private func wide(_ title: String, systemImage: String, fill: Color, ink: Color, action: @escaping () -> Void) -> some View {
+    private func wide(_ title: String, systemImage: String, fill: Color, ink: Color, height: CGFloat = 48,
+                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
                 .font(.system(.headline, design: .rounded))
                 .foregroundStyle(dimmed ? fill : ink)
-                .frame(maxWidth: .infinity, minHeight: 48)
+                .frame(maxWidth: .infinity, minHeight: height)
                 .background {
                     if dimmed { Capsule().strokeBorder(fill.opacity(0.6), lineWidth: 1.5) } else { Capsule().fill(fill) }
                 }
