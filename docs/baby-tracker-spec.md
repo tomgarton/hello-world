@@ -3225,3 +3225,10 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 - **Still to settle:** 1 or 2; which child sheet 1 opens on; whether this becomes the layout for everyone. A family with one child is unchanged.
 
 **The bottle screen after the Stand goal (7 December 2026).** Tom sent the Activity app's Stand goal screen as a better way to lay out the bottle and choose the amount. The bottle stop now has the amount large in an outlined box, with less and more either side and "ml" or "oz" under it, and one wide "Log bottle" button below, which double tap presses. The title and picture are gone from this stop, since the button names it; the fact and the due line stay above. Tapping the number still opens the amount to turn with the crown. Not done: turning the crown on the screen itself to change the amount, as the Stand goal does, because the crown turns between actions here. Seen on the 42 and 46 mm simulators; not yet on a Watch.
+
+**"Both" on the family's plus (7 December 2026).** Tom chose the names along the top, and asked for a "Both" option that Settings can turn off.
+
+- **The chip** comes after the children's names: "Both" for two children, "Everyone" for three or more. It shows the tiles every child uses, without Past sleep, which is one child's. A tile opens the log sheet with every child ticked (`LogSheet.everyone`).
+- **Settings, Today, "Log for both":** on to begin with. The row shows only while the plus is on trial.
+- **Checked in the simulator,** sample family: Both, then Medicine, opened with Ollie and Bea ticked; with the setting off the chip is gone. Picture: `docs/previews/today/one-plus-built-both.png`.
+- **To settle:** Medicine and Vaccination are among the tiles under Both, and the medicine sheet has one dose for everyone ticked. That suits twins and not a baby and a toddler.

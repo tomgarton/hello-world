@@ -8,6 +8,8 @@ enum Setting {
     static let justLog = "justLog"
     /// How Today is laid out: "children" (the default) or "tiles". See `TodayLayout`.
     static let todayLayout = "todayLayout"
+    /// Whether the family's plus offers "Both" (or "Everyone"): one entry for every child. On unless turned off.
+    static let logForAll = "logForAll"
     /// A notice two days before a child reaches a new row on a saved tin.
     static let rowNotices = "rowNotices"
     static let pottyStickers = "pottyStickers"
@@ -56,6 +58,7 @@ struct SettingsView: View {
     @EnvironmentObject private var sample: SampleFamily
     @AppStorage(Setting.justLog) private var justLog = false
     @AppStorage(Setting.todayLayout) private var todayLayout = TodayLayout.children.rawValue
+    @AppStorage(Setting.logForAll) private var logForAll = true
     @AppStorage(Setting.pottyStickers) private var stickersOn = true
     @AppStorage(Setting.stampInkRunsOut) private var inkRunsOut = false
     @AppStorage(Setting.playEarly) private var playEarly = false
@@ -144,6 +147,12 @@ struct SettingsView: View {
                 .tint(Palette.muted)
             }
             .onChange(of: justLog) { _, _ in LiveTimers.shared.sync(with: FamilyStore.live) }
+            // Only while the family's plus is on trial: see `ChildActions.onePlus`.
+            if ChildActions.onePlus > 0, todayLayout != TodayLayout.tiles.rawValue {
+                Toggle(isOn: $logForAll) {
+                    named("Log for both", "The plus on Today offers every child together, for one entry each.")
+                }
+            }
             NavigationLink { WeatherSettingsView() } label: {
                 LabeledContent("Weather", value: weatherOn ? "On" : "Off")
             }

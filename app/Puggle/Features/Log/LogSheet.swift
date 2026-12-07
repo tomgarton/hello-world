@@ -22,6 +22,8 @@ struct LogSheet: View {
     var endingSleep = false
     /// For looking after: which item to start on.
     var careKey: String? = nil
+    /// Open with every child chosen: from "Both" on the family's plus.
+    var everyone = false
     /// Called with the new entries after a save (not after an edit).
     var onSaved: ([Event]) -> Void = { _ in }
 
@@ -332,6 +334,10 @@ struct LogSheet: View {
     /// same day never guess: the parent picks one, or several.
     private func chooseDefaultChild() {
         guard selected.isEmpty else { return }
+        if everyone {
+            selected = Set(children.map(NSManagedObjectIDWrapper.init))
+            return
+        }
         if children.count == 1, let only = children.first {
             selected = [NSManagedObjectIDWrapper(only)]
             return

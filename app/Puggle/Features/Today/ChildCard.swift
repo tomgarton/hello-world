@@ -463,14 +463,32 @@ struct ChildActions: View {
     /// Inside a card: four across and small. Under a lone child's card: three across, as tiles.
     let inside: Bool
     var asleep = false
+    /// Every child at once, from "Both" on the family's plus: only what they all use, and no past sleep,
+    /// which is one child's. Empty for one child.
+    var together: [Child] = []
     let onLog: (EventKind) -> Void
     let onPastSleep: () -> Void
     @Environment(\.dynamicTypeSize) private var textSize
 
+    private static let order: [EventKind] = [.bottle, .breastfeed, .solids, .nappy, .potty, .pump, .weight,
+                                             .medicine, .temperature, .vaccination, .milestone, .care, .note]
+
+    /// What every one of these children uses, in the usual order.
+    static func kinds(shared children: [Child]) -> [EventKind] {
+        order.filter { kind in children.allSatisfy { $0.uses(kind) } }
+    }
+
+    private var kinds: [EventKind] {
+        together.isEmpty ? Self.kinds(for: child, facts: facts) : Self.kinds(shared: together)
+    }
+
+    /// Who an entry from here is for, as spoken.
+    private var whose: String {
+        together.isEmpty ? child.displayName : (together.count == 2 ? "both" : "everyone")
+    }
+
     /// What the card's facts leave out, in the usual order.
     static func kinds(for child: Child, facts: [ChildFact.Kind]) -> [EventKind] {
-        let order: [EventKind] = [.bottle, .breastfeed, .solids, .nappy, .potty, .pump, .weight,
-                                  .medicine, .temperature, .vaccination, .milestone, .care, .note]
         var covered: Set<EventKind> = []
         if facts.contains(.fed) { covered.formUnion([.bottle, .breastfeed]) }
         if facts.contains(.ate) { covered.insert(.solids) }
@@ -484,7 +502,7 @@ struct ChildActions: View {
         let shape = RoundedRectangle(cornerRadius: inside ? 14 : 22, style: .continuous)
         let ground = inside ? (asleep ? Color.white.opacity(0.12) : Palette.field) : Palette.card
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
-            ForEach(Self.kinds(for: child, facts: facts)) { kind in
+            ForEach(kinds) { kind in
                 Button {
                     Haptics.tap()
                     onLog(kind)
@@ -493,21 +511,23 @@ struct ChildActions: View {
                 }
                 .buttonStyle(PressStyle(scale: 0.96))
                 // The pump is the parent's own, and "looking after" reads oddly after "log".
-                .accessibilityLabel(kind == .pump ? "Log a pump" : kind == .care ? "Looking after, for \(child.displayName)" : "Log \(title(kind).lowercased()) for \(child.displayName)")
+                .accessibilityLabel(kind == .pump ? "Log a pump" : kind == .care ? "Looking after, for \(whose)" : "Log \(title(kind).lowercased()) for \(whose)")
             }
-            Button {
-                Haptics.tap()
-                onPastSleep()
-            } label: {
-                face("Past sleep", shape: shape, ground: ground) { icon(.sleep) }
+            if together.isEmpty {
+                Button {
+                    Haptics.tap()
+                    onPastSleep()
+                } label: {
+                    face("Past sleep", shape: shape, ground: ground) { icon(.sleep) }
+                }
+                .buttonStyle(PressStyle(scale: 0.96))
+                .accessibilityLabel("Add a past sleep for \(child.displayName)")
             }
-            .buttonStyle(PressStyle(scale: 0.96))
-            .accessibilityLabel("Add a past sleep for \(child.displayName)")
             // From about 18 months: move between the nappy and the potty in one tap (Tom, 20 November 2026).
             // Taken out of this grid on 23 November 2026: among the things to log it read as an entry, but it
             // changes a setting. The switch is on the child's page and on a long press of the Nappy or Potty
             // tile. Kept here, off, in case it comes back.
-            if Self.pottySwitchInGrid, store.canLog, child.ageMonths >= 18 || child.pottyTraining {
+            if Self.pottySwitchInGrid, together.isEmpty, store.canLog, child.ageMonths >= 18 || child.pottyTraining {
                 Button {
                     Haptics.tap()
                     store.setPottyTraining(!child.pottyTraining, for: child)
@@ -520,7 +540,7 @@ struct ChildActions: View {
                 .accessibilityLabel(child.pottyTraining ? "Stop potty training for \(child.displayName)" : "Start potty training for \(child.displayName)")
             }
         }
-        .environment(\.iconChildColour, Palette.childColour(child.colourIndex))
+        .environment(\.iconChildColour, together.isEmpty ? Palette.childColour(child.colourIndex) : nil)
     }
 
     /// A sleeping child's card is in night colours whatever the phone's appearance, so the icons on it take
@@ -529,7 +549,7 @@ struct ChildActions: View {
 
     /// "Meal" for a child past weaning, as the log sheet and History say it.
     private func title(_ kind: EventKind) -> String {
-        kind == .solids && child.eatsMeals ? "Meal" : kind.title
+        kind == .solids && (together.isEmpty ? child.eatsMeals : together.allSatisfy(\.eatsMeals)) ? "Meal" : kind.title
     }
 
     private func icon(_ kind: EventKind) -> some View {
@@ -593,14 +613,23 @@ struct FamilyLogSheet: View {
     /// Called with what to log and for whom; Today opens it once this sheet has gone.
     let onLog: (EventKind, Child) -> Void
     let onPastSleep: (Child) -> Void
+    /// Called with what to log for every child at once.
+    let onLogAll: (EventKind) -> Void
     @State private var chosen: Child?
+    /// "Both" is chosen: one entry for every child.
+    @State private var all = false
+    /// "Both" can be turned off in Settings (Tom, 7 December 2026).
+    @AppStorage(Setting.logForAll) private var offersAll = true
+    private var allTitle: String { children.count == 2 ? "Both" : "Everyone" }
 
     init(children: [Child], askFirst: Bool, opensOn: Child?,
-         onLog: @escaping (EventKind, Child) -> Void, onPastSleep: @escaping (Child) -> Void) {
+         onLog: @escaping (EventKind, Child) -> Void, onPastSleep: @escaping (Child) -> Void,
+         onLogAll: @escaping (EventKind) -> Void) {
         self.children = children
         self.askFirst = askFirst
         self.onLog = onLog
         self.onPastSleep = onPastSleep
+        self.onLogAll = onLogAll
         _chosen = State(initialValue: askFirst ? nil : (opensOn ?? children.first))
     }
 
@@ -609,7 +638,10 @@ struct FamilyLogSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if !askFirst { names }
-                    if let child = chosen {
+                    if all, let first = children.first {
+                        ChildActions(child: first, facts: [], inside: false, together: children,
+                                     onLog: { onLogAll($0); dismiss() }, onPastSleep: {})
+                    } else if let child = chosen {
                         ChildActions(child: child, facts: [], inside: false,
                                      onLog: { onLog($0, child); dismiss() },
                                      onPastSleep: { onPastSleep(child); dismiss() })
@@ -622,7 +654,7 @@ struct FamilyLogSheet: View {
                 .measuredForSheet()
             }
             .background(Palette.sand)
-            .navigationTitle(chosen.map { "Log for \($0.displayName)" } ?? "Log for")
+            .navigationTitle(all ? "Log for \(allTitle.lowercased())" : chosen.map { "Log for \($0.displayName)" } ?? "Log for")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -636,10 +668,11 @@ struct FamilyLogSheet: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(children) { child in
-                    let on = child == chosen
+                    let on = child == chosen && !all
                     Button {
                         Haptics.tap()
                         chosen = child
+                        all = false
                     } label: {
                         HStack(spacing: 8) {
                             ChildAvatar(child: child, size: 30)
@@ -653,6 +686,20 @@ struct FamilyLogSheet: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
+                }
+                if offersAll, children.count > 1 {
+                    Button {
+                        Haptics.tap()
+                        all = true
+                    } label: {
+                        Text(allTitle).font(.body.weight(.semibold))
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 44)
+                            .foregroundStyle(all ? Palette.sand : Palette.ink)
+                            .background(all ? Palette.ink : Palette.card, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(all ? .isSelected : [])
                 }
             }
         }

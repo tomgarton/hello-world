@@ -28,6 +28,10 @@ struct TodayView: View {
     @State private var moreFor: Child?
     /// The family's plus is up. See `familyPlus`.
     @State private var plusOpen = false
+    /// Something to log for every child at once, chosen under "Both" on the family's plus.
+    @State private var wantsLogAll: EventKind?
+    /// The log sheet opens with every child chosen.
+    @State private var loggingAll = false
     /// One plus on the greeting's line in place of one on each card: a trial, see `ChildActions.onePlus`.
     private var familyPlus: Bool {
         ChildActions.onePlus > 0 && children.count > 1 && store.canLog && layoutRaw != TodayLayout.tiles.rawValue
@@ -196,13 +200,14 @@ struct TodayView: View {
             // A link can open the next sheet before this one has finished going; its child is not this one's to clear.
             guard logging == nil else { return }
             loggingChild = nil
+            loggingAll = false
             careKey = nil
             offerSticker()
-        }) { [careKey, loggingChild] kind in
+        }) { [careKey, loggingChild, loggingAll] kind in
             // careKey is captured here so the body reads it and the sheet opens on the item tapped.
             // The child too: opened from a child's plus, the sheet came up for everyone, so twins had nobody
             // chosen and other families could get the wrong child (review, 4 December 2026).
-            LogSheet(kind: kind, children: loggingChild.map { [$0] } ?? relevant(kind), careKey: careKey) { events in
+            LogSheet(kind: kind, children: loggingChild.map { [$0] } ?? relevant(kind), careKey: careKey, everyone: loggingAll) { events in
                 // After a wee, a poo or a try, the child picks a sticker. And after brushing their teeth.
                 if kind == .potty, stickersOn, events.count == 1,
                    let event = events.first, event.detail != "Accident" {
@@ -256,7 +261,8 @@ struct TodayView: View {
             // It opens on a child who is awake: there is more to log for them.
             FamilyLogSheet(children: Array(children), askFirst: ChildActions.onePlus == 2,
                            opensOn: children.first { store.activeSleep(for: $0) == nil },
-                           onLog: { wantsLog = ($0, $1) }, onPastSleep: { wantsPastSleep = $0 })
+                           onLog: { wantsLog = ($0, $1) }, onPastSleep: { wantsPastSleep = $0 },
+                           onLogAll: { wantsLogAll = $0 })
         }
         .sheet(isPresented: $showingYou) { YouView() }
         .onChange(of: links.pending) { _, _ in openLink() }
@@ -388,6 +394,18 @@ struct TodayView: View {
         } else if let want = wantsLog {
             wantsLog = nil
             log(want.kind, for: want.child)
+        } else if let kind = wantsLogAll {
+            wantsLogAll = nil
+            switch kind {
+            case .pump: pumping = true
+            case .breastfeed:
+                feedChild = nil
+                feedTimer = true
+            default:
+                loggingChild = nil
+                loggingAll = true
+                logging = kind
+            }
         }
     }
 
