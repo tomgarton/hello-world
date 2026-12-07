@@ -71,13 +71,15 @@ struct NextScreen: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let due = NextTrial.due(for: child, now: context.date)
             VStack(alignment: .leading, spacing: 5) {
-                Text("\(child.name), next")
+                Text(due.isEmpty ? "\(child.name), now" : "\(child.name), next")
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .foregroundStyle(tint)
                     // Centred, clear of the chart button in the corner.
                     .frame(maxWidth: .infinity)
                 if due.isEmpty {
-                    Text("Nothing due yet").font(.system(.body, design: .rounded)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    // Nothing is guessed (an older child, or too little logged yet). Rather than an empty
+                    // screen, how they are now, drawn the same way (Tom, 7 December 2026).
+                    now(context.date)
                 } else if NextTrial.large {
                     large(due, now: context.date)
                 } else {
@@ -144,6 +146,78 @@ struct NextScreen: View {
                     .buttonStyle(.plain)
                 }
             }
+        }
+    }
+}
+
+extension NextScreen {
+    /// One thing about now: "Awake" and "1h 11m", and the kind of action it belongs to.
+    struct Fact: Hashable {
+        let word: String
+        let value: String
+        let kind: String
+    }
+
+    func facts(now: Date) -> [Fact] {
+        func ago(_ date: Date) -> String { now.timeIntervalSince(date) < 60 ? "just now" : "\(Elapsed.short(from: date, to: now)) ago" }
+        func long(_ date: Date) -> String { now.timeIntervalSince(date) < 60 ? "just now" : Elapsed.short(from: date, to: now) }
+        var facts: [Fact] = []
+        if let since = child.asleepSince {
+            facts.append(Fact(word: "Asleep", value: long(since), kind: "sleep"))
+        } else if let woke = child.lastWoke {
+            facts.append(Fact(word: "Awake", value: long(woke), kind: "sleep"))
+        }
+        if child.usesMilk != false, let fed = child.lastFeed { facts.append(Fact(word: "Fed", value: ago(fed), kind: "feed")) }
+        if child.usesMilk == false, let ate = child.lastSolids { facts.append(Fact(word: "Ate", value: ago(ate), kind: "feed")) }
+        if child.pottyTraining == true {
+            if let potty = child.lastPotty { facts.append(Fact(word: "Potty", value: ago(potty), kind: "nappy")) }
+        } else if child.usesNappies, let nappy = child.lastNappy {
+            facts.append(Fact(word: Terms.nappy, value: ago(nappy), kind: "nappy"))
+        }
+        return facts
+    }
+
+    @ViewBuilder
+    func now(_ date: Date) -> some View {
+        let facts = facts(now: date)
+        if let first = facts.first {
+            Button { Haptic.tap(); go(NextTrial.Due(kind: first.kind, at: date)) } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(first.word) \(first.value)").rounded(30, .bold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    Text("Nothing due yet")
+                        .font(.system(.body, design: .rounded)).foregroundStyle(Color.white.opacity(0.8))
+                }
+                .padding(.leading, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 0)
+            HStack(spacing: 5) {
+                ForEach(facts.dropFirst().prefix(2), id: \.self) { fact in
+                    Button { Haptic.tap(); go(NextTrial.Due(kind: fact.kind, at: date)) } label: {
+                        VStack(spacing: 0) {
+                            Text(fact.word).font(.system(.footnote, design: .rounded)).opacity(0.75)
+                            Text(fact.value).font(.system(.body, design: .rounded).weight(.semibold)).monospacedDigit()
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(fact.word) \(fact.value)")
+                }
+            }
+        } else {
+            // Nothing logged at all.
+            VStack(spacing: 4) {
+                Image(systemName: "moon.stars.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Tone.child(child.colourIndex))
+                Text("Nothing due yet").font(.system(.body, design: .rounded).weight(.semibold))
+                Text("Turn the crown to log").font(.system(.footnote, design: .rounded)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
