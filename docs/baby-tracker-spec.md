@@ -3197,3 +3197,9 @@ found, and then built (`ActionScroll.swift`).
 - **For checking:** `-previewStop nappy` opens on a stop; `-previewToday 1` opens the chart's sheet;
   `-previewDo startSleep` makes that tap a moment after launch.
 - **Not yet tried on a wrist:** how the crown feels from stop to stop, double tap, and the dimmed screen.
+
+**TestFlight, 7 December 2026, 11:35 ACDT:** an upload of 0.1.0 from the Watch branch, `claude/watch-9e2c52`
+at `cd89273f`, pushed to GitHub first. It carries the scroll of actions, the tick after logging, the fixes to
+Undo, the quick times and the dimmed screen, with the Phone branch's work as merged that morning. To feel
+for on the Watch: the crown from stop to stop, double tap on the main button, Cancel sleep and Resume sleep
+within the minute, a swipe to remove an entry behind the chart, and the screen with the wrist down.
