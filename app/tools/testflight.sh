@@ -10,6 +10,10 @@
 set -e
 cd "$(dirname "$0")/.."
 zsh tools/sync-branches.sh --check || { echo "Bring the Watch work in before building."; exit 1 }
+# While this runs, the branch sync leaves both checkouts alone, so the files can't change under the archive.
+lock="$(cd "$(git rev-parse --git-common-dir)" && pwd)/puggle-archive.lock"
+echo $$ > "$lock"
+trap 'rm -f "$lock"' EXIT
 
 auth=()
 if [[ -f ~/.appstoreconnect/puggle.env ]]; then

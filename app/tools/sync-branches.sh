@@ -9,6 +9,7 @@
 # 2. The Watch branch then moves forward to the Phone branch, so new Watch work starts from the latest app.
 # Git refuses either step on its own if it would overwrite unsaved changes in that checkout;
 # then it says so and leaves it for the next commit.
+# While tools/testflight.sh is running it does nothing, so the files can't change under the archive.
 # Set PUGGLE_NO_SYNC=1 to skip it for one command.
 # The hooks live in .git/hooks, which git doesn't track; copies are in app/tools/githooks. On a new Mac:
 #   cp app/tools/githooks/* .git/hooks/
@@ -34,6 +35,13 @@ if [[ "$1" == "--check" ]]; then
     echo "The Watch branch has $missing commit(s) the Phone branch lacks. Run: zsh app/tools/sync-branches.sh"
     exit 1
   fi
+  exit 0
+fi
+
+# A TestFlight archive is building from one of the checkouts: move nothing until it has finished.
+lock="$(cd "$(git rev-parse --git-common-dir)" && pwd)/puggle-archive.lock"
+if [[ -f "$lock" ]] && kill -0 "$(<"$lock")" 2>/dev/null; then
+  echo "Branch sync: a TestFlight build is running, so the branches were left as they are. Run this again after it: zsh app/tools/sync-branches.sh"
   exit 0
 fi
 
