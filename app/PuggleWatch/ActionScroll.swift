@@ -78,6 +78,8 @@ struct ScrollChild: View {
     }
 
     private var tint: Color { Tone.child(child.colourIndex) }
+    /// Room for the dots that count the children, at the foot of the screen.
+    private static let foot: CGFloat = 18
     private var ounces: Bool { model.snapshot?.ounces == true }
 
     var body: some View {
@@ -151,15 +153,17 @@ struct ScrollChild: View {
     @ViewBuilder
     private func page(_ one: Stop) -> some View {
         let showing = selected && stop == one
-        VStack(spacing: 2) {
-            Spacer(minLength: 0)
+        VStack(spacing: 4) {
             middle(one)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             buttons(one, showing: showing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 6)
-        .padding(.bottom, 10)
+        // Down to just above the dots that count the children: the space under the buttons was going spare
+        // while the words above were squeezed small (Tom, on his Watch, 7 December 2026).
+        .padding(.bottom, Self.foot)
+        .ignoresSafeArea(.container, edges: .bottom)
         .accessibilityElement(children: .contain)
     }
 
@@ -182,8 +186,10 @@ struct ScrollChild: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     Text("\(child.name), asleep")
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
-                        .opacity(0.8)
+                        .font(.system(.body, design: .rounded).weight(.semibold))
+                        .opacity(0.85)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(Tone.moon)
             }
@@ -203,8 +209,8 @@ struct ScrollChild: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     Text(child.feedSide.map { "\(child.name), feeding \($0.lowercased())" } ?? "\(child.name), feed paused")
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
-                        .opacity(0.8)
+                        .font(.system(.body, design: .rounded).weight(.semibold))
+                        .opacity(0.85)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
@@ -213,31 +219,43 @@ struct ScrollChild: View {
         default:
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 let words = words(one, now: context.date)
-                VStack(spacing: 0) {
-                    Image(systemName: words.image)
-                        .font(.system(size: 34, weight: .semibold))
-                        .foregroundStyle(tint)
-                        .frame(height: 40)
-                        .accessibilityHidden(true)
-                    Text(words.title)
-                        .font(.system(.headline, design: .rounded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    // Whose it is, and its own fact: "Ollie, awake 1h 11m".
-                    Text(at.map { "\(child.name), at \(When.words($0, now: context.date))" } ?? "\(child.name), \(words.fact)")
-                        .font(.system(.footnote, design: .rounded))
-                        .foregroundStyle(at == nil ? Color.secondary : tint)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    if let next = words.next, at == nil {
-                        Text(next)
-                            .font(.system(.footnote, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
+                // The words at a size to read at arm's length. Where they and the picture do not all fit (the
+                // bottle on a small Watch), the picture goes and the words stay as they are.
+                ViewThatFits(in: .vertical) {
+                    facts(words, picture: true, now: context.date)
+                    facts(words, picture: false, now: context.date)
                 }
                 .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func facts(_ words: Words, picture: Bool, now: Date) -> some View {
+        VStack(spacing: 0) {
+            if picture {
+                Image(systemName: words.image)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(height: 26)
+                    .accessibilityHidden(true)
+            }
+            Text(words.title)
+                .font(.system(.title3, design: .rounded).weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            // Whose it is, and its own fact: "Ollie, awake 1h 11m".
+            Text(at.map { "\(child.name), at \(When.words($0, now: now))" } ?? "\(child.name), \(words.fact)")
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(at == nil ? Color.white.opacity(0.8) : tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            // What is due, in the child's colour so it is the line found first.
+            if let next = words.next, at == nil {
+                Text(next)
+                    .font(.system(.body, design: .rounded).weight(.semibold))
+                    .foregroundStyle(tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
         }
     }
@@ -351,7 +369,7 @@ struct ScrollChild: View {
                     // Tapped, the amount opens with the crown to turn it a long way.
                     Button { Haptic.tap(); choosingBottle = true } label: {
                         Text(WidgetSnapshot.volume(bottle, ounces: ounces))
-                            .font(.system(.footnote, design: .rounded).weight(.bold))
+                            .font(.system(.body, design: .rounded).weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(tint)
                             .contentTransition(.numericText(value: Double(bottle)))
@@ -411,14 +429,14 @@ struct ScrollChild: View {
     /// A round button: the main one larger and in the child's colour, the others quiet.
     private func round(_ title: String? = nil, systemImage: String? = nil, label: String, main: Bool = false,
                        action: @escaping () -> Void) -> some View {
-        let size: CGFloat = main ? 56 : 46
+        let size: CGFloat = main ? 56 : 48
         return Button(action: action) {
             Group {
                 if let systemImage {
                     Image(systemName: systemImage).font(.system(size: main ? 22 : 17, weight: .bold))
                 } else {
                     Text(title ?? "")
-                        .font(.system(size: main ? 14 : 12, weight: .bold, design: .rounded))
+                        .font(.system(size: main ? 16 : 14, weight: .bold, design: .rounded))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .padding(.horizontal, 3)
@@ -441,7 +459,7 @@ struct ScrollChild: View {
     private func short(_ title: String, main: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(.footnote, design: .rounded).weight(.bold))
+                .font(.system(.body, design: .rounded).weight(.bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(main && !dimmed ? Tone.ink : Color.white)
@@ -472,7 +490,7 @@ struct ScrollChild: View {
         let title = on ? "Pause" : (child.feedSide == nil ? "Start" : "Switch to")
         return Button { model.send(WatchLink.Request(action: action, childID: child.id)) } label: {
             Text("\(title) \(name.lowercased())")
-                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, minHeight: 38)
