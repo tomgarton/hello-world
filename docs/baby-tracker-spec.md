@@ -3155,3 +3155,45 @@ ended or changed) keeps the bar at the foot for six seconds, for now.
 **Still open:** the Now page layout; Undo for timers still covering the main button; the feed counter on the watch face counting its
 pauses; a sleep hiding a running feed; timers needing the iPhone there and then; VoiceOver unable to change
 the bottle amount, the time or the day view; complications for a chosen child.
+
+## The Watch as a scroll of actions (7 December 2026)
+
+Tom, shown the Now page drawn several ways, sent screenshots of Workout, Medications and Granola, and asked
+whether Workout's way was better: "the activity option … where you can scroll between them like the
+different exercises", noting that a chosen exercise "does have other actions on the page until you start
+scrolling". It was tried first as a web prototype with the sample family, changed three times from what he
+found, and then built (`ActionScroll.swift`).
+
+- **One action to a screen, turned with the crown:** Start sleep, Start feed, Log bottle (or Log meal), Log
+  nappy (or Log potty), always in that order with Start sleep first. Each shows whose it is and its own
+  fact ("Ollie, awake 1h 11m") and, where the iPhone has a guess, what is due ("Sleep due 12:18").
+- **Its buttons are on the page,** so most sheets are gone: a round Start sleep; Left and Right for a feed,
+  the next side the large one; Dirty, Wet and Both; minus, a tick and plus for the bottle, starting at the
+  last amount (a tap on the amount opens the old sheet, where the crown turns it a long way); a tick for a
+  meal; and Wee, Poo, Tried and Accident as two rows of two, since four circles do not fit the small Watch.
+- **A sleep or feed that is running is the first stop,** in night blue or honey, with Woke up, or the sides
+  and Stop feed. The other actions are a turn away, so nothing needs logging from the sleep screen itself
+  (he asked whether it did; the buttons added there on 7 December are not in this layout). A feed and a
+  sleep running together are two stops, so the sleep no longer hides the feed.
+- **The corners.** With a button in each top corner the Watch puts the time in the middle, as in Workout.
+  Top left, a chart opens the child's day: Awake, Fed and Nappy together (which the scroll no longer shows
+  on one screen), today's entries of that stop's kind, and Sleep today, Next and Last 14 days as they were.
+  Top right, a clock sets an earlier time, with the quick times. The time is for the action showing: it goes
+  when another action or child is turned to.
+- **No Undo button for a sleep or feed.** He asked whether Undo was in the best place. For a minute after a
+  tap the main button takes it back: Cancel sleep after Start sleep, Resume sleep after Woke up, Cancel feed
+  after a feed starts, Resume feed after Stop feed. A double tap is not taken for two seconds after a
+  change, so the gesture made twice does not start and then cancel. A nappy, bottle, meal or potty trip
+  keeps the tick with Undo.
+  - Not chosen, kept: the pill in the top-left corner; a round Undo beside the main button; the tick for
+    timers too.
+- **Removing an entry later.** In the chart's list, a swipe on a feed, meal, nappy or potty trip removes it
+  (`WatchLink` `remove`). The iPhone moves it to Recently deleted as usual. Sleeps are not in the list yet.
+- **Kept beside the pages.** "Use the earlier layout" at the foot of the chart's sheet goes back to the pages
+  of 26 November, and "Use the new layout" at the foot of their Now page comes back. `-actionScroll 0`
+  launches on the pages.
+- **Not chosen, kept:** a 2×2 of tiles; a big button over round icons; corner buttons only; the list
+  reordered; the scroll ordered by what is due; each action on a tile.
+- **For checking:** `-previewStop nappy` opens on a stop; `-previewToday 1` opens the chart's sheet;
+  `-previewDo startSleep` makes that tap a moment after launch.
+- **Not yet tried on a wrist:** how the crown feels from stop to stop, double tap, and the dimmed screen.

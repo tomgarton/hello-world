@@ -107,6 +107,13 @@ final class WatchTapsTests: XCTestCase {
         XCTAssertNil(store.activeFeed(for: ollie)?.runningSide)
     }
 
+    func testRemovingAnEntryFromTheWatchsListDeletesThatOneOnly() {
+        let first = tap(.nappy, at: ago(minutes: 90), detail: "Wet")
+        _ = tap(.nappy, at: ago(minutes: 20), detail: "Dirty")
+        taps.take(WatchLink.Request(action: .remove, childID: ollie.id!.uuidString, at: first.at, detail: "nappy"))
+        XCTAssertEqual((ollie.events ?? []).filter { $0.kind == .nappy && $0.isLive }.map(\.detail), ["Dirty"])
+    }
+
     func testAnUndoThatArrivesFirstStopsItsTap() {
         let nappy = WatchLink.Request(action: .nappy, childID: ollie.id!.uuidString, detail: "Wet")
         taps.take(nappy.undo)

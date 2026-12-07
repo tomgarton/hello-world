@@ -28,6 +28,58 @@ final class WatchModel: NSObject, ObservableObject {
         var who = ""
     }
 
+    /// The last sleep or feed started or stopped for each child. In the scroll of actions the main button takes
+    /// it back for a minute: "Cancel sleep", "Resume sleep", "Cancel feed", "Resume feed" (Tom, 7 December 2026).
+    @Published private(set) var recent: [String: Undoable] = [:]
+    static let takeBackSeconds = 60.0
+    /// True for two seconds after a sleep or feed changes, so a double tap made twice is taken once.
+    @Published private(set) var settling = false
+
+    /// The tap the main button can still take back for this child, if it was one of these.
+    func recent(_ childID: String, _ actions: WatchLink.Request.Action...) -> Undoable? {
+        recent[childID].flatMap { actions.contains($0.request.action) ? $0 : nil }
+    }
+
+    /// Takes back a sleep or feed tap from the last minute.
+    func takeBack(_ last: Undoable) {
+        recent[last.request.childID] = nil
+        if undoable?.id == last.id { undoable = nil }
+        WKInterfaceDevice.current().play(.directionDown)
+        // Only that child goes back to how they were: a minute on, the rest may have moved.
+        if let before = last.before?.children.first(where: { $0.id == last.request.childID }), var now = snapshot,
+           let index = now.children.firstIndex(where: { $0.id == before.id }) {
+            now.children[index] = before
+            settle(&now)
+            snapshot = now
+            now.save()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        settleDown()
+        guard !Self.previewing else { return }
+        if let index = held.firstIndex(where: { $0.key == last.request.key }) {
+            held.remove(at: index)
+            return
+        }
+        deliver(last.request.undo)
+    }
+
+    private func settleDown() {
+        settling = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            self.settling = false
+        }
+    }
+
+    /// Takes one of today's entries off the list. The iPhone moves it to Recently deleted.
+    func remove(_ mark: WidgetSnapshot.Mark, childID: String) {
+        let request = WatchLink.Request(action: .remove, childID: childID, at: mark.at, detail: mark.kind)
+        apply(request)
+        WKInterfaceDevice.current().play(.success)
+        guard !Self.previewing else { return }
+        deliver(request)
+    }
+
     /// How long Undo stays after a timer's tap, and how long the tick stays after something is logged.
     static let undoSeconds = 6.0
     static let tickSeconds = 3.0
@@ -47,6 +99,16 @@ final class WatchModel: NSObject, ObservableObject {
             if UserDefaults.standard.bool(forKey: "previewUndo"), let first = snapshot?.children.first {
                 undoable = Undoable(request: WatchLink.Request(action: .nappy, childID: first.id, detail: "Wet"), words: "Wet nappy saved", before: snapshot,
                                     title: "Wet nappy", who: first.name)
+            }
+            // For checking: "-previewDo startSleep" makes that tap for the child showing, a moment after launch.
+            if let action = UserDefaults.standard.string(forKey: "previewDo").flatMap(WatchLink.Request.Action.init(rawValue:)),
+               let children = snapshot?.children {
+                let index = UserDefaults.standard.integer(forKey: "previewChild")
+                let child = children.indices.contains(index) ? children[index] : children[0]
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    self.send(WatchLink.Request(action: action, childID: child.id, detail: action == .nappy ? "Wet" : nil))
+                }
             }
             return
         }
@@ -184,7 +246,7 @@ final class WatchModel: NSObject, ObservableObject {
         case .bottle: "Bottle saved"
         case .meal: "Meal saved"
         case .potty: "\(request.detail ?? "Potty") saved"
-        case .undo: ""
+        case .undo, .remove: ""
         }
         // On the tick: what was logged without "saved", and a bottle with its amount.
         let title = request.action == .bottle
@@ -192,6 +254,18 @@ final class WatchModel: NSObject, ObservableObject {
             : words.replacingOccurrences(of: " saved", with: "")
         let offer = Undoable(request: request, words: words, before: before, title: title, who: child(request)?.name ?? "")
         undoable = offer
+        if !request.action.isEntry {
+            // A side changed or paused is put right by tapping the side again.
+            let kept = request.action == .startSleep || request.action == .wokeUp || request.action == .finishFeed || words == "Feed started"
+            recent[request.childID] = kept ? offer : nil
+            settleDown()
+            if kept {
+                Task {
+                    try? await Task.sleep(for: .seconds(Self.takeBackSeconds))
+                    if self.recent[request.childID]?.id == offer.id { self.recent[request.childID] = nil }
+                }
+            }
+        }
         Task {
             try? await Task.sleep(for: .seconds(request.action.isEntry ? Self.tickSeconds : Self.undoSeconds))
             if self.undoable?.id == offer.id { self.undoable = nil }
@@ -267,6 +341,7 @@ final class WatchModel: NSObject, ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Self.keptKey) { take(data) }
         // Nothing was saved, so there is nothing to take back.
         undoable = nil
+        recent[request.childID] = nil
         trouble = "Can't reach your iPhone"
         WKInterfaceDevice.current().play(.failure)
     }

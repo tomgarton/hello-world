@@ -23,6 +23,9 @@ enum WatchLink {
             case meal, potty
             /// Takes back the tap whose action is `detail` and whose time is `at`, a moment after it was made.
             case undo
+            /// Removes one of today's entries from the list on the Watch (7 December 2026): its kind is `detail`
+            /// ("feed", "meal", "nappy" or "potty", as the day's marks are named) and its time is `at`.
+            case remove
 
             /// What is logged at a moment and can wait to be delivered, rather than a timer.
             var isEntry: Bool { [.nappy, .bottle, .meal, .potty].contains(self) }
@@ -46,7 +49,7 @@ enum WatchLink {
         /// A nappy or a bottle can wait to be delivered.
         var needsReply: Bool {
             if action == .undo { return !(undoing?.isEntry ?? true) }
-            return !action.isEntry
+            return !action.isEntry && action != .remove
         }
 
         /// For an undo, what is taken back.
@@ -145,6 +148,8 @@ extension WidgetSnapshot.Child {
         case .potty:
             lastPotty = max(lastPotty ?? now, now)
             mark("potty", now)
+        case .remove:
+            marksToday?.removeAll { $0.kind == request.detail && abs($0.at.timeIntervalSince(now)) < 1 }
         case .undo:
             // Put right by the summary kept from the iPhone (`WatchModel.undo`).
             break
@@ -162,6 +167,7 @@ extension WidgetSnapshot.Child {
             || (lastSolids.map { abs($0.timeIntervalSince(request.at)) < 1 } ?? false)
         case .potty: (marksToday ?? []).contains { $0.kind == "potty" && abs($0.at.timeIntervalSince(request.at)) < 1 }
             || (lastPotty.map { abs($0.timeIntervalSince(request.at)) < 1 } ?? false)
+        case .remove: !(marksToday ?? []).contains { $0.kind == request.detail && abs($0.at.timeIntervalSince(request.at)) < 1 }
         default: true
         }
     }

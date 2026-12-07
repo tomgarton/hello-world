@@ -27,6 +27,7 @@ struct ChildPage: View {
     @State private var openedAtFoot = false
     /// The wrist down: the screen dims, so the buttons go to outlines and only the figures stay lit.
     @Environment(\.isLuminanceReduced) private var dimmed
+    @AppStorage("actionScroll") private var scroll = true
 
     var body: some View {
         Group {
@@ -175,6 +176,12 @@ struct ChildPage: View {
                     // (Tom, 27 November 2026), as on Today.
                     if let food = foodLog { row(food.title, systemImage: food.image, action: food.open) }
                     if let change = changeLog { row(change.title, systemImage: change.image, action: change.open) }
+                    // Back to the scroll of actions, which this layout is kept beside.
+                    Button("Use the new layout") { scroll = true }
+                        .font(.system(.footnote, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .buttonStyle(.plain)
+                        .frame(minHeight: 32)
                 }
                 .id("end")
             }

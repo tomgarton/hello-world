@@ -57,6 +57,8 @@ struct RootView: View {
     @EnvironmentObject private var model: WatchModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isLuminanceReduced) private var dimmed
+    /// The scroll of actions (7 December 2026), or the pages before it. "-actionScroll 0" launches on the pages.
+    @AppStorage("actionScroll") private var scroll = true
     /// The child showing. For checking, "-previewChild 1" opens on the second.
     @State private var page: String = {
         let children = WatchModel.shared.snapshot?.children ?? []
@@ -69,7 +71,15 @@ struct RootView: View {
             if let children = model.snapshot?.children, !children.isEmpty {
                 // One page each, side by side; the title says whose it is.
                 // In a navigation stack, so what scrolls up fades under the clock instead of running behind it.
-                if Pages.on {
+                if scroll {
+                    // Each child a scroll of actions, turned with the crown; side by side as before.
+                    TabView(selection: $page) {
+                        ForEach(children) { child in
+                            ScrollChild(child: child, selected: page == child.id).tag(child.id)
+                        }
+                    }
+                    .tabViewStyle(.page)
+                } else if Pages.on {
                     // The paged trial: each child has pages of their own, turned with the crown.
                     TabView(selection: $page) {
                         ForEach(children) { child in
@@ -115,7 +125,8 @@ struct RootView: View {
         }
         // For a few seconds after a timer's tap, Undo at the foot of the screen.
         .overlay(alignment: .bottom) {
-            if let last = model.undoable, !last.request.action.isEntry, !dimmed {
+            // In the scroll of actions the main button takes a timer's tap back instead.
+            if let last = model.undoable, !last.request.action.isEntry, !dimmed, !scroll {
                 UndoBar(words: last.words) { model.undo() }
                     .id(last.id)
                     .transition(.move(edge: .bottom).combined(with: .opacity))

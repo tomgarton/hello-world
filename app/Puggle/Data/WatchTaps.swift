@@ -97,6 +97,19 @@ struct WatchTaps {
                               detail: last?.detail ?? "Formula")
             }
             return .entry(kind: kind.rawValue, at: request.at)
+        case .remove:
+            // One of today's entries, taken off the list on the Watch. It goes to Recently deleted as usual.
+            let kinds: [EventKind] = switch request.detail {
+            case "feed": [.bottle, .breastfeed]
+            case "meal": [.solids]
+            case "nappy": [.nappy]
+            case "potty": [.potty]
+            default: []
+            }
+            if let entry = (child.events ?? []).first(where: { kinds.contains($0.kind) && !$0.isRunningFeed && Self.near($0.startedAt, request.at) }) {
+                store.delete(entry)
+            }
+            return nil
         case .undo:
             return nil
         }
