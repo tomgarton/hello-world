@@ -3205,3 +3205,10 @@ for on the Watch: the crown from stop to stop, double tap on the main button, Ca
 within the minute, a swipe to remove an entry behind the chart, and the screen with the wrist down.
 
 **Larger words on the scroll of actions (7 December 2026).** On his Watch Tom found the words very small to read. The page was leaving the space under the buttons empty, and with a "due" line the words above were squeezed and shrank. Now the page runs down to just above the dots that count the children; the action's name is the title size, and the fact ("Ollie, awake 1h 11m") and what is due ("Sleep due 15:01", in the child's colour) are the body size; the picture is smaller, and goes where it and the words do not all fit (the bottle, and the feed on a 42 mm Watch). Button words are larger too. Seen on the 42 and 46 mm simulators for every stop; not yet on a Watch. Still open: where "what is due next" for the whole child is seen on opening the app, which the earlier Now page gave. The watch face piece and the Smart Stack do not show what is due.
+
+**One plus for the family (7 December 2026, mock-up, open).** Tom asked for the plus to come out of each child's card, with one plus in the top right that opens a sheet where the child is chosen. Nothing built. Two pictures in `docs/previews/today/`, drawn over simulator screenshots of the sample family:
+
+- `one-plus-where.png`, where it goes. Now: a plus on each card. A: beside the You button in the sky, made the same way. B: level with the greeting, above the cards, which is a shorter reach and leaves the scene clear. In both the card's sleep button moves to the edge.
+- `one-plus-opens.png`, what it opens. Now: "Log for Ollie", the child known from the card. 1: one sheet with the children along the top, and a tap on a name changes the tiles to theirs. 2: a short sheet asks which child, then the sheet as it is now.
+
+To settle: which place, which sheet, which child the first sheet opens on, and what a family with one child sees (they have no plus today, their actions sit open under the card). The plus on each card is kept whichever is chosen.
