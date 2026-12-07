@@ -452,10 +452,13 @@ struct ChildActions: View {
     /// Whether the plus opens a sheet in place of the grid in the card. Tom chose the sheet after seeing the
     /// two side by side (23 November 2026). The grid is kept: launch with "-debugPlusGrid 1" to see it.
     static var asSheet: Bool { !UserDefaults.standard.bool(forKey: "debugPlusGrid") }
-    /// One plus for the family, on the greeting's line, in place of a plus on each card (Tom, 7 December 2026).
-    /// A trial: launch with "-debugOnePlus 1" for a sheet with the children along the top, or "-debugOnePlus 2"
-    /// for a sheet that asks which child first. Without it each card keeps its plus.
-    static var onePlus: Int { UserDefaults.standard.integer(forKey: "debugOnePlus") }
+    /// One plus for the family, on the greeting's line, in place of a plus on each card. Tom chose it on
+    /// 7 December 2026, with the children along the top of its sheet (1). Kept: the plus on each card, launch
+    /// with "-debugCardPlus 1" (0 here); and a sheet that asks which child first, "-debugOnePlus 2".
+    static var onePlus: Int {
+        if UserDefaults.standard.bool(forKey: "debugCardPlus") { return 0 }
+        return UserDefaults.standard.integer(forKey: "debugOnePlus") == 2 ? 2 : 1
+    }
     @EnvironmentObject private var store: FamilyStore
     @ObservedObject var child: Child
     /// The facts on the card, which already log their own kind.

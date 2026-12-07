@@ -32,7 +32,7 @@ struct TodayView: View {
     @State private var wantsLogAll: EventKind?
     /// The log sheet opens with every child chosen.
     @State private var loggingAll = false
-    /// One plus on the greeting's line in place of one on each card: a trial, see `ChildActions.onePlus`.
+    /// One plus on the greeting's line in place of one on each card: see `ChildActions.onePlus`.
     private var familyPlus: Bool {
         ChildActions.onePlus > 0 && children.count > 1 && store.canLog && layoutRaw != TodayLayout.tiles.rawValue
     }

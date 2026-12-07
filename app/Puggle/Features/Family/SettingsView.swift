@@ -147,10 +147,10 @@ struct SettingsView: View {
                 .tint(Palette.muted)
             }
             .onChange(of: justLog) { _, _ in LiveTimers.shared.sync(with: FamilyStore.live) }
-            // Only while the family's plus is on trial: see `ChildActions.onePlus`.
-            if ChildActions.onePlus > 0, todayLayout != TodayLayout.tiles.rawValue {
+            // Where the family's plus is: two or more children, on the children-first layout.
+            if ChildActions.onePlus > 0, allChildren.count > 1, todayLayout != TodayLayout.tiles.rawValue {
                 Toggle(isOn: $logForAll) {
-                    named("Log for both", "The plus on Today offers every child together, for one entry each.")
+                    named(allChildren.count == 2 ? "Log for both" : "Log for everyone", "The plus on Today offers every child together, for one entry each.")
                 }
             }
             NavigationLink { WeatherSettingsView() } label: {
