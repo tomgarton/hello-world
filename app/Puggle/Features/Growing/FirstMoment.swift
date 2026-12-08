@@ -11,7 +11,8 @@ import SwiftUI
 ///
 /// To see them: "-debugFirst show" opens the moment over Today for the first child; "-debugFirst wrap" uses
 /// it for a milestone added in a child's milestones, in place of the yellow hooray; "-debugDrift 1" puts the
-/// drifting shapes in the sky on Today and behind the drawings in the first-time cards.
+/// drifting shapes in the sky on Today and behind the drawings in the first-time cards; "-debugParcel flat"
+/// brings back the first drawing of the parcel.
 struct FirstMoment: View {
     let name: String
     let title: String
@@ -55,13 +56,23 @@ struct FirstMoment: View {
                                 .overlay(Circle().strokeBorder(Palette.fixedInk.opacity(0.85), style: StrokeStyle(lineWidth: 3, dash: [2, 7], dashPhase: 0)).padding(9))
                                 .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
                                 .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        }
+                        if GiftBox.flat {
+                            if !opened {
+                                Parcel()
+                                    .frame(width: 150, height: 150)
+                                    .rotationEffect(.degrees(lean * 4), anchor: .bottom)
+                                    .offset(y: lean == 0 ? 0 : -3)
+                                    .scaleEffect(pressed ? 0.94 : 1)
+                                    .transition(.scale(scale: 1.25).combined(with: .opacity))
+                            }
                         } else {
-                            Parcel()
+                            // The present stays in the picture so its lid can lift away as it opens.
+                            GiftBox(colour: colour, open: opened, peek: lean != 0)
                                 .frame(width: 150, height: 150)
                                 .rotationEffect(.degrees(lean * 4), anchor: .bottom)
-                                .offset(y: lean == 0 ? 0 : -3)
-                                .scaleEffect(pressed ? 0.94 : 1)
-                                .transition(.scale(scale: 1.25).combined(with: .opacity))
+                                .scaleEffect(pressed ? 0.94 : 1, anchor: .bottom)
+                                .zIndex(-1)
                         }
                     }
                     .frame(height: 170)
@@ -140,7 +151,124 @@ struct FirstMoment: View {
     }
 }
 
-/// A wrapped parcel: paper, a ribbon both ways, and a quatrefoil where they cross.
+/// A present: a box of spotted paper, a lid that sits a little wider, a ribbon down the front and a bow.
+/// The lid hops when the box leans, as if something inside wants out, and lifts away when it opens.
+private struct GiftBox: View {
+    let colour: Color
+    var open = false
+    /// The lid is up a crack.
+    var peek = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The first drawing, kept: "-debugParcel flat".
+    static var flat: Bool { UserDefaults.standard.string(forKey: "debugParcel") == "flat" }
+
+    private let ink = Palette.fixedInk
+
+    var body: some View {
+        let moving = !reduceMotion
+        ZStack(alignment: .top) {
+            // The box.
+            ZStack {
+                UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 4, style: .continuous)
+                    .fill(Palette.fixedPaper)
+                Spots().fill(colour.opacity(0.85))
+                Rectangle().fill(ink).frame(width: 24)
+                // The lid's shadow on the box.
+                Rectangle().fill(Palette.fixedInk.opacity(0.10)).frame(height: 9)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 4, style: .continuous))
+            .frame(width: 128, height: 88)
+            .shadow(color: .black.opacity(0.14), radius: 14, y: 8)
+            .offset(y: 62)
+            .offset(y: open && moving ? 36 : 0)
+            .scaleEffect(open ? 0.9 : 1, anchor: .bottom)
+            .opacity(open ? 0 : 1)
+
+            // The lid and its bow.
+            ZStack(alignment: .top) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.fixedPaper)
+                    Rectangle().fill(ink).frame(width: 24)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(width: 150, height: 30)
+                .offset(y: 36)
+                // The tails, lying on the lid.
+                BowTail().fill(ink).frame(width: 30, height: 30).offset(x: -20, y: 30)
+                BowTail().fill(ink).frame(width: 30, height: 30).scaleEffect(x: -1).offset(x: 20, y: 30)
+                // The loops.
+                BowLoop().fill(ink).frame(width: 50, height: 36).offset(x: -27, y: 2)
+                BowLoop().fill(ink).frame(width: 50, height: 36).scaleEffect(x: -1).offset(x: 27, y: 2)
+                BowLoop().fill(colour).frame(width: 24, height: 16).offset(x: -29, y: 11)
+                BowLoop().fill(colour).frame(width: 24, height: 16).scaleEffect(x: -1).offset(x: 29, y: 11)
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ink)
+                    .frame(width: 20, height: 22).offset(y: 18)
+            }
+            .frame(width: 150)
+            .offset(y: peek && !open && moving ? -5 : 0)
+            .rotationEffect(.degrees(open && moving ? -24 : (peek && moving ? -2 : 0)))
+            .offset(x: open && moving ? -30 : 0, y: open && moving ? -150 : 0)
+            .opacity(open ? 0 : 1)
+        }
+        .frame(width: 150, height: 150, alignment: .top)
+        .animation(.spring(duration: 0.28, bounce: 0.5), value: peek)
+        .allowsHitTesting(false)
+    }
+}
+
+/// One loop of a bow, its knot at the right-hand end. Flip it for the other side.
+private struct BowLoop: Shape {
+    func path(in rect: CGRect) -> Path {
+        func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y) }
+        var path = Path()
+        path.move(to: at(1, 0.72))
+        path.addCurve(to: at(0.04, 0.3), control1: at(0.72, -0.2), control2: at(0.1, -0.22))
+        path.addCurve(to: at(1, 0.72), control1: at(-0.04, 0.9), control2: at(0.5, 1.12))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// One tail of a bow, falling away from the knot at its top right, with a notch cut in its end.
+private struct BowTail: Shape {
+    func path(in rect: CGRect) -> Path {
+        func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y) }
+        var path = Path()
+        path.move(to: at(1, 0))
+        path.addLine(to: at(0.62, 0.05))
+        path.addLine(to: at(0, 0.78))
+        path.addLine(to: at(0.3, 0.74))
+        path.addLine(to: at(0.34, 1))
+        path.addLine(to: at(1, 0.3))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The paper's spots: a few rows, every other one set across by half.
+private struct Spots: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let gap = 22.0, size = 7.0
+        var row = 0
+        var y = rect.minY + 20
+        while y < rect.maxY - size {
+            var x = rect.minX + (row.isMultiple(of: 2) ? 12 : 12 + gap / 2)
+            while x < rect.maxX + size {
+                path.addEllipse(in: CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size))
+                x += gap
+            }
+            y += gap * 0.8
+            row += 1
+        }
+        return path
+    }
+}
+
+/// The first drawing of the parcel, kept ("-debugParcel flat"): paper, a ribbon both ways, and a quatrefoil
+/// where they cross.
 private struct Parcel: View {
     var body: some View {
         ZStack {
