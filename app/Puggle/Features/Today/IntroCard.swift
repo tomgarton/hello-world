@@ -84,6 +84,8 @@ struct IntroCard: View {
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 LinearGradient(colors: [Palette.harbour.opacity(0.10), Palette.harbour.opacity(0.30)], startPoint: .top, endPoint: .bottom)
+                // A trial: slow, soft shapes behind the drawing. "-debugDrift 1".
+                if DriftField.trial, !big { DriftField(tint: Palette.paper, count: 8, strength: 0.5) }
                 if !big {
                     shown.picture
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

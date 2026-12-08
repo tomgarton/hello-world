@@ -608,6 +608,11 @@ struct PuggleHeader: View {
         let canBubble = room == nil && SceneKind.today == .backyard && !isNight && fine && !quiet && !reduceMotion && appeared && !holding
         return ZStack(alignment: .bottom) {
             PuggleScene(kind: .today, dark: dim, appeared: appeared, pull: pull, rooms: true, puggleX: x, puggleShadow: !holding && !inBed)
+            // A trial: slow, soft shapes in the sky when she is outdoors, for depth. "-debugDrift 1".
+            if DriftField.trial, room == nil {
+                DriftField(tint: .white, count: 9, strength: isNight ? 0.14 : 0.6)
+                    .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.62)))
+            }
             // Whoever is with her: today's companion behind her on the same ground, her family at the tea table,
             // or at bedtime whoever is reading to her or sleeping over.
             let gathering = Company.gathering(kind: .today, room: room, afterDark: room == nil && (isNight || Room.hourNow >= 18),

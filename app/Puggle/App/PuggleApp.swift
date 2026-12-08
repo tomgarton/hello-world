@@ -178,6 +178,8 @@ struct RootView: View {
             .modifier(RunningBand(tab: $tab, children: Array(children)))
             // First-time cards, each shown once: the running bar, and touch and hold. "-debugIntro running" shows one at will.
             .modifier(IntroHook(tab: tab, hasChildren: !children.isEmpty))
+            // A mock-up of a first that waits for a tap: "-debugFirst show".
+            .modifier(FirstMockHook(children: Array(children)))
             // A mock-up of one book per child: "-debugBook Bea".
             .modifier(ChildBookMockHook())
             .environment(\.splashing, splashing)

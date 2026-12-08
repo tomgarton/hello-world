@@ -67,7 +67,13 @@ struct MilestonesView: View {
             }
         }
         .overlay {
-            if let title = celebrating {
+            if let title = celebrating, UserDefaults.standard.string(forKey: "debugFirst") == "wrap" {
+                // A trial: the first arrives wrapped, in the child's colour, and waits for a tap.
+                FirstMoment(name: child.displayName, title: title, colour: Palette.childColour(child.colourIndex)) {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { celebrating = nil }
+                }
+                .transition(.opacity)
+            } else if let title = celebrating {
                 Hooray(name: child.displayName, title: title) {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { celebrating = nil }
                 }
