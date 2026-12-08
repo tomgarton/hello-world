@@ -176,8 +176,8 @@ struct RootView: View {
             .modifier(SampleStrip(overScene: tab == 0, staysHigh: tab == 4, barBelow: tab == 1))
             // A bar above the menu while a feed or a sleep is running. "-debugRunningBand 0" is without it.
             .modifier(RunningBand(tab: $tab, children: Array(children)))
-            // A mock-up of first-time cards: "-debugIntro running", "hold" or "tin".
-            .modifier(IntroMockHook())
+            // First-time cards, each shown once: the running bar, and touch and hold. "-debugIntro running" shows one at will.
+            .modifier(IntroHook(tab: tab, hasChildren: !children.isEmpty))
             // A mock-up of one book per child: "-debugBook Bea".
             .modifier(ChildBookMockHook())
             .environment(\.splashing, splashing)

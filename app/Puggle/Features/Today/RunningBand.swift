@@ -26,6 +26,8 @@ enum RunningTrial {
 final class RunningNow: ObservableObject {
     static let shared = RunningNow()
     @Published var showing = false
+    /// The bar itself is on screen (it is not, on Today, for a child whose card is showing).
+    @Published var barUp = false
     /// The children whose cards are on screen on Today.
     @Published var cards: Set<NSManagedObjectID> = []
 }
@@ -122,6 +124,7 @@ struct RunningBand: ViewModifier {
                     }
                     .animation(.easeInOut(duration: 0.35), value: shown.first?.id)
                     .onChange(of: all.isEmpty, initial: true) { _, none in now.showing = !none }
+                    .onChange(of: shown.isEmpty, initial: true) { _, none in now.barUp = !none }
                 }
             }
         } else {

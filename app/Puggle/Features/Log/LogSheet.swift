@@ -637,7 +637,7 @@ struct LogSheet: View {
             }
             .foregroundStyle(Palette.ink)
             .accessibilityHint("Types up the table of ages, water and scoops from a photo, for the family.")
-            .sheet(isPresented: $readingTin) { BoxReaderView(kind: .formula) }
+            .sheet(isPresented: $readingTin) { BoxReaderView(kind: .formula).modifier(TinIntro()) }
         }
     }
 
