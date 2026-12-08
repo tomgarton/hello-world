@@ -31,7 +31,7 @@ struct MilkDay: Equatable {
     var line: String? {
         guard drunk > 0 else { return nil }
         let today = "\(Units.volume(drunk)) today"
-        return guide.map { "\(today) · Tin suggests about \(Units.volume(Double($0.total)))" } ?? today
+        return guide.map { "\(today) · Tin suggests about \($0.totalWords)" } ?? today
     }
 
     /// "630 of 840 ml", or "630 of 840 ml today"; without a tin, "630 ml" or "630 ml today". For the shorter
@@ -41,7 +41,7 @@ struct MilkDay: Equatable {
         let tail = today ? " today" : ""
         guard let guide else { return Units.volume(drunk) + tail }
         let number = Units.volume(drunk).split(separator: " ").first.map(String.init) ?? Units.volume(drunk)
-        return "\(number) of \(Units.volume(Double(guide.total)))" + tail
+        return "\(number) of \(guide.totalWords)" + tail
     }
 
     /// "630 ml in 3 bottles".
@@ -54,9 +54,9 @@ struct MilkDay: Equatable {
     /// "The tin suggests about 840 ml a day at 6 months: 4 feeds of 210 ml, 28 scoops."
     var guideLine: String? {
         guard let guide else { return nil }
-        let scoops = guide.totalScoops.map { ", \($0) scoops" } ?? ""
-        return "The tin suggests about \(Units.volume(Double(guide.total))) a day at \(guide.age): "
-            + "\(guide.feeds) feeds of \(Units.volume(Double(guide.water)))\(scoops)."
+        let scoops = guide.scoopsWords.map { ", \($0) scoops" } ?? ""
+        return "The tin suggests about \(guide.totalWords) a day at \(guide.age): "
+            + "\(guide.feedsWords) feeds of \(Units.volume(Double(guide.water)))\(scoops)."
     }
 
     /// How far through the tin's day, from 0 to 1. Past it is still 1: there is nothing to go over.

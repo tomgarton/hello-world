@@ -274,10 +274,10 @@ struct ChildCard: View {
                 let left = whole - milk.drunk
                 // Pieces: one for each bottle, as wide as its share of the tin's day, then what is left in as many
                 // even pieces as the tin has feeds still to come. Slots: the tin's feeds as even slots, filling across.
-                let toCome = max(guide.feeds - milk.amounts.count, 1)
+                let toCome = max(guide.most - milk.amounts.count, 1)
                 let given: [(Double, Bool)] = milk.amounts.map { ($0, true) }
                 let rest: [(Double, Bool)] = left > 0 ? Array(repeating: (left / Double(toCome), false), count: toCome) : []
-                let slot = whole / Double(max(guide.feeds, 1))
+                let slot = whole / Double(max(guide.most, 1))
                 GeometryReader { geo in
                     if MilkPlace.now == .pieces {
                         HStack(spacing: 3) {
@@ -288,9 +288,9 @@ struct ChildCard: View {
                         }
                     } else {
                         HStack(spacing: 3) {
-                            ForEach(0..<max(guide.feeds, 1), id: \.self) { index in
+                            ForEach(0..<max(guide.most, 1), id: \.self) { index in
                                 let fill = min(max((milk.drunk - Double(index) * slot) / slot, 0), 1)
-                                let width = max(4, (geo.size.width + 3) / Double(max(guide.feeds, 1)) - 3)
+                                let width = max(4, (geo.size.width + 3) / Double(max(guide.most, 1)) - 3)
                                 ZStack(alignment: .leading) {
                                     Capsule().fill(quiet.opacity(0.2))
                                     if fill > 0 { Capsule().fill(quiet.opacity(0.8)).frame(width: max(4, width * fill)) }

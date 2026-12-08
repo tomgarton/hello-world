@@ -339,7 +339,7 @@ struct RecapCards: View {
                                     art: AnyView(VStack(alignment: .leading, spacing: 6) {
                                         MiniBars(values: days.map(\.bottleML), colour: InsightColour.feeds)
                                         if let tin = model.tin {
-                                            Text("The tin suggests about \(Units.volume(Double(tin.total)))").font(.caption2).foregroundStyle(Palette.muted)
+                                            Text("The tin suggests about \(tin.totalWords)").font(.caption2).foregroundStyle(Palette.muted)
                                         }
                                     })))
         }

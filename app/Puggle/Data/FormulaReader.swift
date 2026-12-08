@@ -214,15 +214,34 @@ enum FormulaReader {
 }
 
 /// What a tin suggests for one day at one age: so many feeds of so much.
+/// Some tins give a range ("3-4" feeds per day): then `feeds` is the fewest and `feedsTo` the most.
 struct FormulaDay: Equatable {
     /// The row's own words: "6 months".
     let age: String
     let water: Int
     let feeds: Int
     let scoops: Int?
+    var feedsTo: Int? = nil
 
-    var total: Int { water * feeds }
-    var totalScoops: Int? { scoops.map { $0 * feeds } }
+    /// The most feeds the tin gives for the day: the same as `feeds` unless the tin gives a range.
+    var most: Int { max(feedsTo ?? feeds, feeds) }
+    /// The day's milk, at the top of the tin's range if it gives one. A bar is drawn to this.
+    var total: Int { water * most }
+    var totalScoops: Int? { scoops.map { $0 * most } }
+
+    /// "720 ml", or "540 to 720 ml" for a tin that gives a range.
+    var totalWords: String {
+        let top = Units.volume(Double(total))
+        let low = Units.volume(Double(water * feeds)).split(separator: " ").first.map(String.init) ?? "\(water * feeds)"
+        return most > feeds ? "\(low) to \(top)" : top
+    }
+    /// "4", or "3 to 4".
+    var feedsWords: String { most > feeds ? "\(feeds) to \(most)" : "\(feeds)" }
+    /// "24", or "18 to 24".
+    var scoopsWords: String? {
+        guard let scoops else { return nil }
+        return most > feeds ? "\(scoops * feeds) to \(scoops * most)" : "\(scoops * most)"
+    }
 }
 
 extension BoxTable {
@@ -234,13 +253,23 @@ extension BoxTable {
             return (row, date)
         }
         guard let row = started.max(by: { $0.1 < $1.1 })?.0 else { return nil }
-        func number(_ name: String) -> Int? {
-            guard let column = columns.firstIndex(of: name), row.values.indices.contains(column) else { return nil }
-            let digits = row.values[column].prefix { $0.isNumber }
-            return Int(digits)
+        // The headings are the reader's own ("Water", "Feeds in 24 hours") or the tin's, copied by the plain
+        // reader ("Cooled boiled water (mL)", "Feeds per day"). Only a heading that says what it is counts:
+        // nothing is guessed from where a column sits, so scoops are never taken for feeds.
+        func cell(_ name: String, saying word: String) -> String? {
+            let column = columns.firstIndex(of: name) ?? columns.firstIndex { $0.range(of: word, options: .caseInsensitive) != nil }
+            guard let column, row.values.indices.contains(column) else { return nil }
+            return row.values[column].trimmingCharacters(in: .whitespaces)
         }
+        func number(_ text: String?) -> Int? { text.flatMap { Int($0.prefix { $0.isNumber }) } }
         // A tin read before this reader has "Water" and "Scoops" and nothing about feeds: no day to give.
-        guard let water = number(FormulaReader.water), let feeds = number(FormulaReader.feeds), water > 0, feeds > 0 else { return nil }
-        return FormulaDay(age: row.age, water: water, feeds: feeds, scoops: number(FormulaReader.scoops))
+        let feedsText = cell(FormulaReader.feeds, saying: "feed")
+        guard let water = number(cell(FormulaReader.water, saying: "water")), let feeds = number(feedsText), water > 0, feeds > 0 else { return nil }
+        // "3-4" or "3 to 4" feeds: the tin gives a range.
+        var top: Int?
+        if let feedsText, let match = feedsText.range(of: #"^\d+\s*(?:-|–|—|to)\s*(\d+)"#, options: .regularExpression) {
+            top = Int(feedsText[match].reversed().prefix { $0.isNumber }.reversed().map(String.init).joined()).flatMap { $0 > feeds ? $0 : nil }
+        }
+        return FormulaDay(age: row.age, water: water, feeds: feeds, scoops: number(cell(FormulaReader.scoops, saying: "scoop")), feedsTo: top)
     }
 }

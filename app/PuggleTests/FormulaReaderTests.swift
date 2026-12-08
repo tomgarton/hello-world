@@ -180,4 +180,27 @@ final class FormulaReaderTests: XCTestCase {
         XCTAssertEqual(MilkDay(drunk: 300, bottles: 2, guide: nil).line, "\(Units.volume(300)) today")
         XCTAssertNil(MilkDay(drunk: 0, bottles: 0, guide: tin).line)
     }
+
+    /// A tin copied by the plain reader keeps the tin's own headings, and some tins give feeds as a range
+    /// (Tom's tin, 8 December 2026: "Cooled boiled water (mL)", "Level scoops of powder", "Feeds per day").
+    func testATinWithItsOwnHeadingsAndARangeOfFeedsGivesADay() throws {
+        let table = BoxTable(columns: ["Cooled boiled water (mL)", "Level scoops of powder", "Feeds per day"], rows: [
+            .init(age: "0-2 weeks", from: AgeMark(count: 0, unit: .weeks), values: ["60mL", "2", "7-9"]),
+            .init(age: "3-6 months", from: AgeMark(count: 3, unit: .months), values: ["180mL", "6", "4-5"]),
+            .init(age: "Over 6 months", from: AgeMark(count: 6, unit: .months), values: ["180mL", "6", "3-4"]),
+        ])
+        let birth = try XCTUnwrap(Calendar.current.date(byAdding: .month, value: -6, to: .now)).addingTimeInterval(-86400)
+        let day = try XCTUnwrap(table.formulaDay(birth: birth))
+        XCTAssertEqual(day.water, 180)
+        XCTAssertEqual(day.feeds, 3)
+        XCTAssertEqual(day.most, 4)
+        XCTAssertEqual(day.total, 720, "The bar is drawn to the top of the range")
+        XCTAssertEqual(day.totalWords, "540 to \(Units.volume(720))")
+        let milk = MilkDay(drunk: 360, bottles: 2, guide: day)
+        XCTAssertEqual(milk.short(today: true), "360 of 540 to \(Units.volume(720)) today")
+        XCTAssertEqual(milk.guideLine, "The tin suggests about 540 to \(Units.volume(720)) a day at Over 6 months: 3 to 4 feeds of \(Units.volume(180)), 18 to 24 scoops.")
+        // Headings that do not say what they are give no day: scoops are never taken for feeds.
+        let plain = BoxTable(columns: ["Water", "Scoops", "Column 3"], rows: table.rows)
+        XCTAssertNil(plain.formulaDay(birth: birth))
+    }
 }
