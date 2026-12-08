@@ -395,6 +395,10 @@ struct PuggleHeader: View {
     @State private var glancing = false
     /// When Today was last left, for how big a hello to give on coming back.
     nonisolated(unsafe) private static var leftAt: Date?
+    /// How the scene looked when Today was last left: see `looks`.
+    nonisolated(unsafe) private static var leftLooks: String?
+    /// A wash of the page over the scene, for coming back to a scene that has changed. 1 covers it.
+    @State private var wash: Double = 0
 
     static let sceneHeight: CGFloat = 250
 
@@ -469,11 +473,25 @@ struct PuggleHeader: View {
             // Kept: "-debugSceneLeave hide" is as it was, hidden as soon as Today starts to go, so the scene as
             // left never shows for a moment before a full entrance.
             guard UserDefaults.standard.string(forKey: "debugSceneLeave") == "hide" else {
-                if now == .background { Self.leftAt = .now }
+                if now == .background { Self.leftAt = .now; Self.leftLooks = looks }
                 if old == .background, now != .background, !splashing {
-                    let gone = Self.leftAt.map { Date.now.timeIntervalSince($0) } ?? .infinity
-                    if gone > 20 * 60, !reduceMotion { away = true }
-                    playEntrance()
+                    var gone = Self.leftAt.map { Date.now.timeIntervalSince($0) } ?? .infinity
+                    var changed = Self.leftLooks != looks
+                    // For checking: "-debugAway same" is back after a long while to the same scene, "changed" to another.
+                    if let forced = UserDefaults.standard.string(forKey: "debugAway") { gone = .infinity; changed = forced == "changed" }
+                    if gone > 20 * 60, changed {
+                        // The room, the time of day, the weather or the company has changed: the scene as left
+                        // is covered at once by a wash of the page, and the new one comes up through it with
+                        // its entrance (Tom, 9 December 2026).
+                        var instant = Transaction()
+                        instant.disablesAnimations = true
+                        withTransaction(instant) { wash = 1; if !reduceMotion { away = true } }
+                        playEntrance(long: true)
+                        withAnimation(.easeOut(duration: 0.55).delay(0.15)) { wash = 0 }
+                    } else {
+                        // The same scene, however long it has been: they were here all along, and look up.
+                        playEntrance(inPlace: true)
+                    }
                 }
                 return
             }
@@ -537,11 +555,25 @@ struct PuggleHeader: View {
             let amount = max(0, geometry.frame(in: .named("todayScroll")).minY)
             sceneContent(width: geometry.size.width)
                 .frame(width: geometry.size.width, height: Self.sceneHeight + amount)
+                .overlay { Palette.sand.opacity(wash).allowsHitTesting(false).accessibilityHidden(true) }
                 .offset(y: -amount)
                 .onChange(of: amount) { _, now in pulled(to: now) }
         }
         .frame(height: Self.sceneHeight)
         .padding(.horizontal, -16)
+    }
+
+    /// What the scene shows, in a line: the place or room, her bed, day or night, the weather, and who is with
+    /// her. Two visits with the same line look the same, so nothing needs covering between them.
+    private var looks: String {
+        let dim = scheme == .dark || night
+        let room = PuggleScene.room(dark: dim)
+        let bed = bedPose(room)
+        let isNight = PuggleScene.isNight(dark: dim)
+        let gathering = Company.gathering(kind: .today, room: room, afterDark: room == nil && (isNight || Room.hourNow >= 18),
+                                          bed: bed, minute: Evening.minuteNow)
+        let who = gathering.map { "\($0.member.rawValue)-\($0.pose)" }.joined(separator: ",")
+        return "\(SceneKind.today) \(String(describing: room)) \(String(describing: bed)) \(isNight) \(dim) \(weather) \(quiet) \(who)"
     }
 
     /// The sky grows upwards as Today is pulled down, so Puggle stays on her hill.
@@ -779,12 +811,12 @@ struct PuggleHeader: View {
         return side * (width / 2 + 70) - x
     }
 
-    private func playEntrance() {
+    private func playEntrance(inPlace: Bool = false, long: Bool = false) {
         let gone = Self.leftAt.map { Date.now.timeIntervalSince($0) } ?? .infinity
-        fullEntrance = gone > 20 * 60
+        fullEntrance = (gone > 20 * 60 || long) && !inPlace
         #if DEBUG
         // Checking an entrance: play it in full every time.
-        if UserDefaults.standard.string(forKey: "debugArrive") != nil { fullEntrance = true }
+        if UserDefaults.standard.string(forKey: "debugArrive") != nil, !inPlace { fullEntrance = true }
         #endif
         if fullEntrance, !reduceMotion {
             // Coming back to Today can keep the phone busy for a moment. The entrance starts from a task, which runs

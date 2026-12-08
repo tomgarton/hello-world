@@ -101,3 +101,7 @@ Uploaded with `zsh tools/testflight.sh` from `a6f52b31`, pushed to GitHub first,
 ## New Today and running bar build sent, 8 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `55c065c5`, pushed to GitHub first with Tom's yes, and accepted for processing at 22:19 ACDT. Since the one plus build it adds, on the phone: Looking after as chips in each child's card, in one scrolling row under a hairline, with "due" on a chip past its usual gap; what comes next under the child's name; touch-and-hold menus on Fed, Nappy, Awake, Asleep and the chips; milk today as a bar with a piece for each bottle; and a glass bar above the menu while a feed or a sleep is running (iOS 26). It also carries the Watch branch's work to that commit. All 206 tests passed before it was built. No change to what is stored. To look for on the phone: all of it by day and at large text sizes, the bar's fade as a card scrolls away, VoiceOver, and a helper or viewer; none of those was checked in the simulator.
+
+## Milk, first-time cards and the scene on swipe up, sent 9 December 2026
+
+Uploaded with `zsh tools/testflight.sh` from `35186f89` and accepted for processing. It carries the milk bar for a tin with its own headings and a range of feeds, the sheet behind the milk line, the three first-time cards with their movement, and Puggle and her friends staying in place when the app is swiped up. No change to what is stored, so no schema deploy was needed. Not in it: the greeting in place and the wash for a changed scene, which came after.
