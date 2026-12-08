@@ -181,6 +181,13 @@ struct ChildCard: View {
                                     .lineLimit(big ? nil : 2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
+                            if MilkPlace.now == .underName, !justLog, let milk = MilkDay(child: child, store: store, now: now)?.short(today: true) {
+                                Text(milk)
+                                    .font(.footnote)
+                                    .foregroundStyle(quiet)
+                                    .monospacedDigit()
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                             if inCards, ChipMark.now == .underName {
                                 let due = store.careChips(for: child, now: now).filter(\.pastUsual).map(\.item.chipName)
                                 if !due.isEmpty {
@@ -209,7 +216,9 @@ struct ChildCard: View {
             // What comes next, and the milk today: a line each, led by its activity's icon (Tom, 19 November 2026).
             let extras = [underLine(now: now, asleep: asleep),
                           // Milk from bottles today, beside what the tin suggests. Only once there has been a bottle.
-                          justLog ? nil : MilkDay(child: child, store: store, now: now)?.line.map { (icon: EventKind.bottle.iconName, text: $0) }]
+                          justLog || ![.line, .short, .bar, .pieces, .slots].contains(MilkPlace.now) ? nil
+                              : MilkDay(child: child, store: store, now: now).flatMap { MilkPlace.now == .line ? $0.line : $0.short(today: true) }
+                                  .map { (icon: EventKind.bottle.iconName, text: $0) }]
                 .compactMap { $0 }
             if !extras.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -249,13 +258,85 @@ struct ChildCard: View {
                 .monospacedDigit()
                 .padding(.horizontal, 2)
             }
+            if MilkPlace.now == .bar, !justLog, let share = MilkDay(child: child, store: store, now: now).flatMap({ $0.drunk > 0 ? $0.share : nil }) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(quiet.opacity(0.2))
+                        Capsule().fill(quiet.opacity(0.8)).frame(width: max(6, geo.size.width * share))
+                    }
+                }
+                .frame(height: 5)
+                .padding(.horizontal, 2)
+                .accessibilityHidden(true)
+            }
+            if [.pieces, .slots].contains(MilkPlace.now), !justLog, let milk = MilkDay(child: child, store: store, now: now), milk.drunk > 0, let guide = milk.guide {
+                let whole = max(Double(guide.total), milk.drunk)
+                let left = whole - milk.drunk
+                // Pieces: one for each bottle, as wide as its share of the tin's day, then what is left in as many
+                // even pieces as the tin has feeds still to come. Slots: the tin's feeds as even slots, filling across.
+                let toCome = max(guide.feeds - milk.amounts.count, 1)
+                let given: [(Double, Bool)] = milk.amounts.map { ($0, true) }
+                let rest: [(Double, Bool)] = left > 0 ? Array(repeating: (left / Double(toCome), false), count: toCome) : []
+                let slot = whole / Double(max(guide.feeds, 1))
+                GeometryReader { geo in
+                    if MilkPlace.now == .pieces {
+                        HStack(spacing: 3) {
+                            ForEach(Array((given + rest).enumerated()), id: \.offset) { _, piece in
+                                Capsule().fill(quiet.opacity(piece.1 ? 0.8 : 0.2))
+                                    .frame(width: max(4, (geo.size.width + 3) * piece.0 / whole - 3))
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 3) {
+                            ForEach(0..<max(guide.feeds, 1), id: \.self) { index in
+                                let fill = min(max((milk.drunk - Double(index) * slot) / slot, 0), 1)
+                                let width = max(4, (geo.size.width + 3) / Double(max(guide.feeds, 1)) - 3)
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(quiet.opacity(0.2))
+                                    if fill > 0 { Capsule().fill(quiet.opacity(0.8)).frame(width: max(4, width * fill)) }
+                                }
+                                .frame(width: width)
+                            }
+                        }
+                    }
+                }
+                .frame(height: 6)
+                .padding(.horizontal, 2)
+                .accessibilityHidden(true)
+            }
             // This child's Looking after, as chips at the foot of their card.
             if inCards {
                 let all = store.careChips(for: child, now: now)
-                let chips = ChipMark.now == .first ? all.filter(\.pastUsual) + all.filter { !$0.pastUsual } : all
-                if !chips.isEmpty {
-                    FlowLayout(spacing: 8) {
+                let chips = ChipRow.oneRow ? all.dueAndBookedFirst
+                    : (ChipMark.now == .first ? all.filter(\.pastUsual) + all.filter { !$0.pastUsual } : all)
+                let milkChip = MilkPlace.now == .chip && !justLog ? MilkDay(child: child, store: store, now: now)?.short(today: false) : nil
+                if !chips.isEmpty || milkChip != nil {
+                    let oneRow = ChipRow.oneRow
+                    if ChipRow.divider {
+                        Rectangle().fill(quiet.opacity(0.22)).frame(height: 1).padding(.horizontal, 2).accessibilityHidden(true)
+                    }
+                    let flow = oneRow ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(FlowLayout(spacing: 8))
+                    let row = flow {
+                        if let milkChip {
+                            HStack(spacing: 6) {
+                                Image(EventKind.bottle.iconName + "-plain").renderingMode(.template).resizable().scaledToFit().frame(width: 15, height: 15)
+                                Text("Milk").fontWeight(.semibold) + Text(" " + milkChip).foregroundStyle(quiet)
+                            }
+                            .font(.footnote)
+                            .monospacedDigit()
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
+                            .background(asleep ? Color.white.opacity(0.06) : Color.clear, in: Capsule())
+                            .overlay(Capsule().strokeBorder(quiet.opacity(0.35), lineWidth: 1))
+                        }
                         ForEach(chips) { careChip($0, asleep: asleep, quiet: quiet) }
+                    }
+                    if oneRow {
+                        // One row that scrolls sideways, running to the card's edges so a cut-off chip shows there is more.
+                        ScrollView(.horizontal, showsIndicators: false) { row.padding(.horizontal, 14) }
+                            .padding(.horizontal, -14)
+                    } else {
+                        row
                     }
                 }
             }
@@ -318,6 +399,14 @@ struct ChildCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .contentTransition(.numericText())
+                if fact.kind == .fed, MilkPlace.now == .inFed, let milk = MilkDay(child: child, store: store)?.short(today: false) {
+                    Text(milk)
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(quiet)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
                 // Still in nappies while learning the potty: the last nappy, small, under it.
                 if let nappy = fact.nappy {
                     HStack(spacing: 4) {

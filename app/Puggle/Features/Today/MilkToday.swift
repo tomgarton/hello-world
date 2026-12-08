@@ -8,6 +8,8 @@ struct MilkDay: Equatable {
     let drunk: Double
     let bottles: Int
     let guide: FormulaDay?
+    /// Each bottle today with an amount, oldest first, for the bar with a piece for each feed.
+    var amounts: [Double] = []
 
     @MainActor
     init?(child: Child, store: FamilyStore, now: Date = .now) {
@@ -16,6 +18,7 @@ struct MilkDay: Equatable {
         // Nothing to say for a child with no bottles today and no tin to go by.
         guard !bottles.isEmpty || (guide != nil && child.uses(.bottle)) else { return nil }
         self.init(drunk: bottles.reduce(0) { $0 + Double($1.amountML) }, bottles: bottles.count, guide: guide)
+        amounts = bottles.sorted { ($0.startedAt ?? .distantPast) < ($1.startedAt ?? .distantPast) }.map { Double($0.amountML) }.filter { $0 > 0 }
     }
 
     init(drunk: Double, bottles: Int, guide: FormulaDay?) {
@@ -29,6 +32,16 @@ struct MilkDay: Equatable {
         guard drunk > 0 else { return nil }
         let today = "\(Units.volume(drunk)) today"
         return guide.map { "\(today) · Tin suggests about \(Units.volume(Double($0.total)))" } ?? today
+    }
+
+    /// "630 of 840 ml", or "630 of 840 ml today"; without a tin, "630 ml" or "630 ml today". For the shorter
+    /// places the milk can sit (see `MilkPlace`).
+    func short(today: Bool) -> String? {
+        guard drunk > 0 else { return nil }
+        let tail = today ? " today" : ""
+        guard let guide else { return Units.volume(drunk) + tail }
+        let number = Units.volume(drunk).split(separator: " ").first.map(String.init) ?? Units.volume(drunk)
+        return "\(number) of \(Units.volume(Double(guide.total)))" + tail
     }
 
     /// "630 ml in 3 bottles".
@@ -116,5 +129,19 @@ struct MilkTodayCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where the milk today sits on a child's card: a short line under the tiles ("510 of 900 ml today") with a bar
+/// in pieces, one for each bottle and the rest in even pieces for the tin's feeds still to come (Tom, 8 December
+/// 2026). Without a tin there is no bar, only "510 ml today".
+/// Kept: launch with "-debugMilkLine 0" for the line as it was ("510 ml today · Tin suggests about 900 ml"),
+/// 1 inside the Fed tile, 2 a chip, 3 under the name, 4 the short line with a plain bar, 5 the short line alone,
+/// 6 not on the card, 8 the tin's feeds as even slots that fill across.
+enum MilkPlace: Int {
+    case line, inFed, chip, underName, bar, short, none, pieces, slots
+    static var now: MilkPlace {
+        guard UserDefaults.standard.object(forKey: "debugMilkLine") != nil else { return .pieces }
+        return MilkPlace(rawValue: UserDefaults.standard.integer(forKey: "debugMilkLine")) ?? .pieces
     }
 }

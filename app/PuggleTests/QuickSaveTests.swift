@@ -183,4 +183,14 @@ final class QuickSaveTests: XCTestCase {
         XCTAssertFalse(chips[1].pastUsual)
         for chip in chips { XCTAssertFalse(chip.text.lowercased().contains("overdue")) }
     }
+
+    func testDueAndBookedChipsComeFirstInTheRow() {
+        let now = Date.now
+        store.logEach(.care, for: [bea], at: now.addingTimeInterval(-3600), detail: CareItem.brushing.key)
+        store.logEach(.care, for: [bea], at: now.addingTimeInterval(-3 * 86_400), detail: CareItem.bath.key)
+        store.logEach(.care, for: [bea], at: now.addingTimeInterval(86_400 * 3), detail: CareItem.dentist.key, dose: Event.booked)
+        let chips = store.careChips(for: bea, now: now)
+        XCTAssertEqual(Set(chips.map(\.item.key)), [CareItem.brushing.key, CareItem.bath.key, CareItem.dentist.key])
+        XCTAssertEqual(chips.dueAndBookedFirst.map(\.item.key), [CareItem.bath.key, CareItem.dentist.key, CareItem.brushing.key])
+    }
 }

@@ -3276,3 +3276,13 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 - **Kept:** launch with `-debugChipMark 1` for the wattle dot, 2 both numbers ("10 days ago, usually 7 days", which takes its own row), 3 a tinted chip, 4 a small clock, 5 order only, 6 "Nails about due" under the name, 7 no mark, 8 the word and the tint. `ChipMark` in `QuickSaves.swift`.
 - **Seen in the simulator,** sample family, evening colours: `docs/previews/today/chip-due.png`.
 - **Not yet checked:** daytime colours, the largest text sizes, a sleeping child's night card.
+
+**Milk bar, a divider, and chips in one row (8 December 2026).** Tom, before pushing the new Today: the milk line had not changed with the rest. He saw seven places for it, liked a progress bar, asked for a piece for each feed with the pieces showing in the unfilled part too, then asked for a divider above the chips and chose one scrolling row over stacked rows.
+
+- **Milk today** is a short line under the tiles, "510 of 900 ml today", over a bar in pieces: one filled piece for each bottle today, as wide as its share of the tin's day, then what is left in even empty pieces, one for each of the tin's feeds still to come (at least one). Past the tin's amount the bar is full. Without a tin there is no bar, only "510 ml today". The words "Tin suggests about" are gone from the card; the child's day still has the tin's line. The bar is hidden from VoiceOver, which reads the line.
+- **A hairline** sits above the chips, between today's numbers and Looking after.
+- **Chips** are one row that scrolls sideways and runs to the card's edges, so a cut-off chip shows there is more. Any chip that is due comes first, then any booked visit, then the rest (`dueAndBookedFirst`, tested), so those are never off screen.
+- **Kept:** `-debugMilkLine 0` the line as it was, 1 inside the Fed tile, 2 a chip, 3 under the name, 4 a plain bar, 5 the short line alone, 6 not on the card, 8 the tin's feeds as even slots that fill across. `-debugChipRow 0` chips that wrap onto rows in their own order. `-debugChipDivider 0` no hairline.
+- **Medicine:** Tom wondered about showing it in a similar way. Not built. A bar could read as a target when a limit is a ceiling, shows how many but not when, and a day from midnight is the wrong window for a 24-hour limit; dots after the time, counted over 24 hours, were offered instead. Waiting on Tom.
+- **Seen in the simulator,** sample family, evening colours: `docs/previews/today/milk-bar-one-row.png`.
+- **Not yet checked:** daytime colours, the largest text sizes, a sleeping child's night card, a child with bottles and no tin, more bottles than the tin's feeds, swiping the row on a phone.

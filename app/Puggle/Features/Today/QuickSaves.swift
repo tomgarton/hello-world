@@ -19,6 +19,25 @@ enum ChipMark: Int {
     static var now: ChipMark { ChipMark(rawValue: UserDefaults.standard.integer(forKey: "debugChipMark")) ?? .word }
 }
 
+/// How the chips sit at the foot of a card: under a hairline, in one row that scrolls sideways, with any that are
+/// due and any booked visit first so they are never off screen (Tom, 8 December 2026, option 2 of four).
+/// Kept: launch with "-debugChipRow 0" for chips that wrap onto as many rows as they need, in their own order,
+/// and "-debugChipDivider 0" for no hairline.
+enum ChipRow {
+    static var oneRow: Bool { on("debugChipRow") }
+    static var divider: Bool { on("debugChipDivider") }
+    private static func on(_ key: String) -> Bool {
+        UserDefaults.standard.object(forKey: key) == nil || UserDefaults.standard.bool(forKey: key)
+    }
+}
+
+extension Array where Element == CareChip {
+    /// Those past their usual gap, then booked visits, then the rest; each group in its own order.
+    var dueAndBookedFirst: [CareChip] {
+        filter(\.pastUsual) + filter { !$0.pastUsual && $0.booked != nil } + filter { !$0.pastUsual && $0.booked == nil }
+    }
+}
+
 /// What the touch-and-hold menus save. Each is for one child, the one whose card was held, and each leaves
 /// an Undo on Today. Nothing here saves a medicine, a vaccination, a temperature or a weight: those are only
 /// ever logged from their own sheet.
