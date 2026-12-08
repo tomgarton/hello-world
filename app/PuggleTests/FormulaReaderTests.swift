@@ -197,7 +197,7 @@ final class FormulaReaderTests: XCTestCase {
         XCTAssertEqual(day.total, 720, "The bar is drawn to the top of the range")
         XCTAssertEqual(day.totalWords, "540 to \(Units.volume(720))")
         let milk = MilkDay(drunk: 360, bottles: 2, guide: day)
-        XCTAssertEqual(milk.short(today: true), "360 of 540 to \(Units.volume(720)) today")
+        XCTAssertEqual(milk.short(today: true), "360 of up to \(Units.volume(720)) today", "At a glance, only the top of the range")
         XCTAssertEqual(milk.guideLine, "The tin suggests about 540 to \(Units.volume(720)) a day at Over 6 months: 3 to 4 feeds of \(Units.volume(180)), 18 to 24 scoops.")
         // Headings that do not say what they are give no day: scoops are never taken for feeds.
         let plain = BoxTable(columns: ["Water", "Scoops", "Column 3"], rows: table.rows)

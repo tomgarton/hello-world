@@ -121,6 +121,8 @@ struct ChildCard: View {
     @State private var backToSleepMinutes: Int?
     /// Asking whether a feed is a bottle or a breastfeed.
     @State private var askingFeed = false
+    /// The day's milk and the tin's table, behind the milk line.
+    @State private var showingMilk = false
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -248,11 +250,27 @@ struct ChildCard: View {
                             }
                             .buttonStyle(PressStyle(scale: 0.97))
                             .accessibilityHint("Opens the feed timers")
+                        } else if extra.icon == EventKind.bottle.iconName, !extra.text.hasPrefix("Feeding"), store.formulaGuide() != nil {
+                            // The milk today: its line opens the day against the tin, and the tin's table.
+                            Button {
+                                Haptics.tap()
+                                showingMilk = true
+                            } label: {
+                                HStack(spacing: 4) {
+                                    line
+                                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                                }
+                                .frame(minHeight: 28)
+                                .contentShape(Rectangle().inset(by: -8))
+                            }
+                            .buttonStyle(PressStyle(scale: 0.97))
+                            .accessibilityHint("Shows the day's milk and the tin's table")
                         } else {
                             line
                         }
                     }
                 }
+                .sheet(isPresented: $showingMilk) { MilkSheet(child: child) }
                 .font(.footnote)
                 .foregroundStyle(quiet)
                 .monospacedDigit()
@@ -302,6 +320,8 @@ struct ChildCard: View {
                 }
                 .frame(height: 6)
                 .padding(.horizontal, 2)
+                .contentShape(Rectangle().inset(by: -8))
+                .onTapGesture { showingMilk = true }
                 .accessibilityHidden(true)
             }
             // This child's Looking after, as chips at the foot of their card.

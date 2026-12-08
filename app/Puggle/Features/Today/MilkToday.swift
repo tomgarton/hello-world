@@ -41,7 +41,15 @@ struct MilkDay: Equatable {
         let tail = today ? " today" : ""
         guard let guide else { return Units.volume(drunk) + tail }
         let number = Units.volume(drunk).split(separator: " ").first.map(String.init) ?? Units.volume(drunk)
-        return "\(number) of \(guide.totalWords)" + tail
+        // A tin that gives a range ("3-4 feeds"): both ends were too much to take in at a glance (Tom, 9 December
+        // 2026). The card says "up to" the top; the sheet behind the line has both ends and the tin's table.
+        let top = Units.volume(Double(guide.total))
+        guard guide.most > guide.feeds else { return "\(number) of \(top)" + tail }
+        switch MilkRange.now {
+        case .upTo: return "\(number) of up to \(top)" + tail
+        case .alone: return Units.volume(drunk) + tail
+        case .both: return "\(number) of \(guide.totalWords)" + tail
+        }
     }
 
     /// "630 ml in 3 bottles".
@@ -129,6 +137,47 @@ struct MilkTodayCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// How the card words a tin that gives a range of feeds: "510 of up to 900 ml today".
+/// Kept: launch with "-debugMilkRange 1" for "510 ml today" with the bar alone, 2 for both ends ("510 of 720 to 900 ml today").
+enum MilkRange: Int {
+    case upTo, alone, both
+    static var now: MilkRange { MilkRange(rawValue: UserDefaults.standard.integer(forKey: "debugMilkRange")) ?? .upTo }
+}
+
+/// Behind the milk line on a child's card: the day against the tin, and the tin's own table. One sheet, with
+/// nothing opened over it.
+struct MilkSheet: View {
+    @EnvironmentObject private var store: FamilyStore
+    @Environment(\.dismiss) private var dismiss
+    let child: Child
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(child.displayName)'s milk").displayFont(28)
+                        if let line = child.ageLine() { Text(line).foregroundStyle(Palette.muted) }
+                    }
+                    if let day = MilkDay(child: child, store: store) { MilkTodayCard(day: day) }
+                    if let tin = store.formulaGuide(), let table = tin.table, !table.rows.isEmpty {
+                        TableCard(table: table, heading: "From the tin: \(tin.name ?? "Formula")")
+                    }
+                    Text("The tin is a guide. Every baby is different, and some days they take more or less.")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(20)
+            }
+            .background(Palette.sand.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+            }
+        }
     }
 }
 
