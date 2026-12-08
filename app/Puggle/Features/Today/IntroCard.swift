@@ -73,6 +73,10 @@ struct IntroCard: View {
     let onDone: () -> Void
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far the card has been pulled down. Past a third of the way it closes.
+    @State private var pulled: CGFloat = 0
+    /// The words arrive a moment after the card.
+    @State private var landed = false
 
     var body: some View {
         let shown = pages[min(page, pages.count - 1)]
@@ -96,6 +100,7 @@ struct IntroCard: View {
                         .overlay(Circle().stroke(Palette.ink.opacity(0.12)))
                         .frame(width: 44, height: 44)
                 }
+                .buttonStyle(PressStyle(scale: 0.9))
                 .accessibilityLabel("Close")
                 .padding(12)
             }
@@ -108,6 +113,8 @@ struct IntroCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityLabel(shown.title.replacingOccurrences(of: "\n", with: " "))
+                    .id("title \(shown.id)")
+                    .transition(.opacity.combined(with: .offset(y: 6)))
                 // Room for three lines on every card, so the button never moves between cards.
                 Text(shown.tied)
                     .font(.callout)
@@ -115,10 +122,14 @@ struct IntroCard: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: big ? 0 : 64, alignment: .top)
+                    .id("words \(shown.id)")
+                    .transition(.opacity.combined(with: .offset(y: 6)))
                 if pages.count > 1 {
                     HStack(spacing: 6) {
                         ForEach(pages) { one in
-                            Circle().fill(Palette.ink.opacity(one.id == shown.id ? 0.9 : 0.25)).frame(width: 6, height: 6)
+                            // The dot for this card is a short bar.
+                            Capsule().fill(Palette.ink.opacity(one.id == shown.id ? 0.9 : 0.25))
+                                .frame(width: one.id == shown.id ? 16 : 6, height: 6)
                         }
                     }
                     .accessibilityElement()
@@ -137,11 +148,14 @@ struct IntroCard: View {
                         .foregroundStyle(Palette.paper)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(Palette.ink, in: Capsule())
+                        .contentTransition(.opacity)
                 }
-                .buttonStyle(PressStyle(scale: 0.98))
+                .buttonStyle(PressStyle(scale: 0.97))
                 .padding(.top, 10)
             }
             .foregroundStyle(Palette.ink)
+            .opacity(landed ? 1 : 0)
+            .offset(y: landed ? 0 : 10)
             .padding(.horizontal, 24)
             .padding(.top, 22)
             .padding(.bottom, 24)
@@ -150,7 +164,24 @@ struct IntroCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
+        .offset(y: pulled)
+        // Pulled down it follows the finger, and lets go past a third of the way. Pulled up it barely gives.
+        .gesture(DragGesture(minimumDistance: 8)
+            .onChanged { drag in pulled = drag.translation.height > 0 ? drag.translation.height : drag.translation.height / 8 }
+            .onEnded { drag in
+                if drag.translation.height > 130 || drag.predictedEndTranslation.height > 320 {
+                    onDone()
+                } else {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { pulled = 0 }
+                }
+            })
+        .onAppear {
+            Haptics.tap()
+            guard !reduceMotion else { landed = true; return }
+            withAnimation(.easeOut(duration: 0.35).delay(0.18)) { landed = true }
+        }
         .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onDone)
     }
 }
 
@@ -238,11 +269,39 @@ struct TinIntro: ViewModifier {
     }
 }
 
-// MARK: The pictures: small drawings of the thing itself
+// MARK: The pictures: small drawings of the thing itself, each with one quiet movement
 
-/// The foot of a phone: the glass bar for a running feed, above the menu.
+/// Counts up through a drawing's steps and starts again, for its movement. With Reduce Motion it stays on
+/// the last step, where everything is in place.
+private struct Steps: ViewModifier {
+    @Binding var step: Int
+    let count: Int
+    /// Seconds each step is held.
+    let beat: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.task {
+            guard !reduceMotion else { step = count - 1; return }
+            step = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(beat))
+                guard !Task.isCancelled else { return }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { step = (step + 1) % count }
+            }
+        }
+    }
+}
+
+/// The foot of a phone: the glass bar for a running feed comes up, and stays while the pages change.
 private struct RunningPicture: View {
+    /// 0 no bar yet; 1 to 5 the bar is up and the menu moves along a page each time; 6 a rest.
+    @State private var step = 0
+    private let icons = ["house.fill", "calendar", "chart.bar.fill", "person.2.fill", "book.closed.fill"]
+
     var body: some View {
+        let up = step > 0
+        let page = up ? min(step - 1, icons.count - 1) : 0
         VStack(spacing: 10) {
             Spacer(minLength: 0)
             HStack(spacing: 10) {
@@ -250,7 +309,8 @@ private struct RunningPicture: View {
                     .overlay(Text("O").font(.caption.weight(.bold)).foregroundStyle(Palette.ink))
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Ollie is feeding").font(.footnote.weight(.semibold))
-                    Text("Left · 6 min").font(.caption2).opacity(0.7)
+                    Text("Left · \(6 + page) min").font(.caption2).monospacedDigit().opacity(0.7)
+                        .contentTransition(.numericText())
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "pause.fill").font(.subheadline)
@@ -261,10 +321,14 @@ private struct RunningPicture: View {
             .background(Palette.input, in: Capsule())
             .overlay(Capsule().stroke(Palette.ink.opacity(0.12)))
             .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            .opacity(up ? 1 : 0)
+            .offset(y: up ? 0 : 14)
+            .scaleEffect(up ? 1 : 0.96)
             HStack {
-                ForEach(["house.fill", "calendar", "chart.bar.fill", "person.2.fill", "book.closed.fill"], id: \.self) { name in
+                ForEach(Array(icons.enumerated()), id: \.offset) { index, name in
                     Image(systemName: name).font(.body).frame(maxWidth: .infinity)
-                        .foregroundStyle(Palette.ink.opacity(name == "calendar" ? 0.9 : 0.35))
+                        .foregroundStyle(Palette.ink.opacity(index == page ? 0.9 : 0.3))
+                        .scaleEffect(index == page ? 1.08 : 1)
                 }
             }
             .frame(height: 44)
@@ -276,12 +340,18 @@ private struct RunningPicture: View {
         .background(Palette.paper, in: UnevenRoundedRectangle(bottomLeadingRadius: 38, bottomTrailingRadius: 38, style: .continuous))
         .overlay(UnevenRoundedRectangle(bottomLeadingRadius: 38, bottomTrailingRadius: 38, style: .continuous).stroke(Palette.harbour.opacity(0.35)))
         .frame(maxHeight: .infinity, alignment: .top)
+        .modifier(Steps(step: $step, count: 7, beat: 0.9))
     }
 }
 
-/// A tile under a finger, and the menu that comes from it.
+/// A tile under a finger: the finger comes down, the tile gives, and the menu opens from it.
 private struct HoldPicture: View {
+    /// 0 at rest; 1 the finger is down; 2 and 3 the menu is open; 4 a rest.
+    @State private var step = 0
+
     var body: some View {
+        let down = step == 1 || step == 2 || step == 3
+        let open = step == 2 || step == 3
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Fed", systemImage: "drop.fill").font(.caption).foregroundStyle(Palette.muted)
@@ -291,9 +361,12 @@ private struct HoldPicture: View {
             .padding(12)
             .frame(width: 96, alignment: .leading)
             .background(Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .scaleEffect(down ? 0.95 : 1)
             .overlay(alignment: .bottomTrailing) {
                 Circle().stroke(Palette.harbour.opacity(0.7), lineWidth: 2).frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.harbour.opacity(0.18)))
+                    .background(Circle().fill(Palette.harbour.opacity(down ? 0.32 : 0.12)))
+                    .scaleEffect(down ? 0.82 : 1.1)
+                    .opacity(step == 4 ? 0 : 1)
                     .offset(x: 8, y: 10)
             }
             .padding(.top, 26)
@@ -308,15 +381,20 @@ private struct HoldPicture: View {
             .frame(width: 196, alignment: .leading)
             .background(Palette.input, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+            .scaleEffect(open ? 1 : 0.86, anchor: .topLeading)
+            .opacity(open ? 1 : 0)
         }
         .padding(.top, 34)
         .frame(maxHeight: .infinity, alignment: .top)
+        .modifier(Steps(step: $step, count: 5, beat: 0.8))
     }
 }
 
 /// The tin's table: under the camera, then with a number to check, then the day's bar beside it.
 private struct TinPicture: View {
     let step: Int
+    /// The drawing's own movement: the camera closing in, the marked number, the bar filling.
+    @State private var beat = 0
     private let rows = [("2 to 4 weeks", "90 ml", "3", "6"), ("1 to 2 months", "120 ml", "4", "5"), ("3 to 5 months", "180 ml", "6", "5")]
 
     var body: some View {
@@ -327,6 +405,8 @@ private struct TinPicture: View {
                     ForEach(Array(rows.enumerated()), id: \.offset) { index, one in
                         Divider().opacity(0.5)
                         row(one.0, one.1, one.2, one.3, doubt: step == 1 && index == 1)
+                            // Under the camera the rows are read one at a time.
+                            .opacity(step == 0 && beat <= index ? 0.35 : 1)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -335,23 +415,25 @@ private struct TinPicture: View {
                 .background(Palette.input, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay {
                     if step == 0 {
-                        // The camera's corners.
+                        // The camera's corners, closing in.
                         ForEach(0..<4, id: \.self) { corner in
                             CornerMark().stroke(Palette.harbour, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                                 .frame(width: 22, height: 22)
                                 .rotationEffect(.degrees(Double(corner) * 90))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity,
                                        alignment: [.topLeading, .topTrailing, .bottomTrailing, .bottomLeading][corner])
-                                .padding(-8)
+                                .padding(beat == 0 ? -16 : -8)
                         }
                     }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("510 of 900 ml today", systemImage: "drop.fill").font(.footnote).foregroundStyle(Palette.muted)
+                    Label("\(min(beat, 3) * 170) of 900 ml today", systemImage: "drop.fill").font(.footnote).foregroundStyle(Palette.muted)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
                     HStack(spacing: 3) {
                         ForEach(0..<5, id: \.self) { index in
-                            Capsule().fill(Palette.ink.opacity(index < 3 ? 0.8 : 0.2)).frame(height: 6)
+                            Capsule().fill(Palette.ink.opacity(index < min(beat, 3) ? 0.8 : 0.2)).frame(height: 6)
                         }
                     }
                     Divider().opacity(0.5)
@@ -364,6 +446,7 @@ private struct TinPicture: View {
         }
         .padding(.top, step < 2 ? 56 : 76)
         .frame(maxHeight: .infinity, alignment: .top)
+        .modifier(Steps(step: $beat, count: step == 1 ? 2 : 6, beat: step == 1 ? 0.9 : 0.7))
     }
 
     private func row(_ age: String, _ water: String, _ scoops: String, _ feeds: String, head: Bool = false, doubt: Bool = false) -> some View {
@@ -373,7 +456,14 @@ private struct TinPicture: View {
             Text(scoops).frame(width: 48, alignment: .trailing)
             Text(feeds)
                 .padding(.horizontal, doubt ? 6 : 0)
-                .background { if doubt { RoundedRectangle(cornerRadius: 5).stroke(Palette.harbour, lineWidth: 1.5).padding(.vertical, -2) } }
+                .background {
+                    if doubt {
+                        // The number to check: its ring breathes.
+                        RoundedRectangle(cornerRadius: 5).stroke(Palette.harbour, lineWidth: 1.5).padding(.vertical, -2)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(Palette.harbour.opacity(beat == 1 ? 0.18 : 0)).padding(.vertical, -2))
+                            .scaleEffect(beat == 1 ? 1.12 : 1)
+                    }
+                }
                 .frame(width: 44, alignment: .trailing)
         }
         .font(head ? .caption2.weight(.semibold) : .caption)

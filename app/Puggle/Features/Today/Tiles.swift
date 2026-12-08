@@ -463,8 +463,20 @@ struct PuggleHeader: View {
         .onDisappear { appeared = false; away = true; Self.leftAt = .now }
         .onChange(of: splashing) { _, now in if !now { playEntrance() } }
         .onChange(of: scenePhase) { old, now in
-            // Hidden as soon as Today starts to go, while it can still draw: by the time it is in the background
-            // it may not draw again, and the scene as left would flash up on the way back.
+            // Everyone stays where they are while the app is swiped up, in the app switcher and in the background
+            // (Tom, 9 December 2026: Puggle and her friends vanished as the app was swiped up). Coming back
+            // within 20 minutes they were here all along; after longer they step out and make their entrance.
+            // Kept: "-debugSceneLeave hide" is as it was, hidden as soon as Today starts to go, so the scene as
+            // left never shows for a moment before a full entrance.
+            guard UserDefaults.standard.string(forKey: "debugSceneLeave") == "hide" else {
+                if now == .background { Self.leftAt = .now }
+                if old == .background, now != .background, !splashing {
+                    let gone = Self.leftAt.map { Date.now.timeIntervalSince($0) } ?? .infinity
+                    if gone > 20 * 60, !reduceMotion { away = true }
+                    playEntrance()
+                }
+                return
+            }
             if now == .inactive, old == .active { away = true; glancing = true }
             if now == .background { appeared = false; away = true; glancing = false; Self.leftAt = .now }
             if old == .background, now != .background, !splashing { playEntrance() }
