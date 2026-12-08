@@ -3270,3 +3270,9 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 - **Kept:** Today as it was, with the Looking after card, what comes next under the tiles and only the potty switch on a hold: launch with `-debugCareCard 1`. The earlier `-debugCareInCards` does nothing now. The shared tiles layout is unchanged and keeps the Looking after card.
 - **Seen in the simulator,** sample family, both ways. Today as it is now: `docs/previews/today/care-in-cards.png`.
 - **Not yet checked:** as listed above for the trial.
+
+**A chip past its usual gap says "due" (8 December 2026).** Tom asked what the yellow dot on Ollie's Nails chip was: on the Looking after card it sat beside "Usually every 7 days", on a chip it stood alone. He saw nine ways in the simulator and chose a word: "Nails 10 days ago · due". No dot, no colour; never "overdue", never red. VoiceOver still adds the usual gap, and the touch-and-hold menu still shows How often.
+
+- **Kept:** launch with `-debugChipMark 1` for the wattle dot, 2 both numbers ("10 days ago, usually 7 days", which takes its own row), 3 a tinted chip, 4 a small clock, 5 order only, 6 "Nails about due" under the name, 7 no mark, 8 the word and the tint. `ChipMark` in `QuickSaves.swift`.
+- **Seen in the simulator,** sample family, evening colours: `docs/previews/today/chip-due.png`.
+- **Not yet checked:** daytime colours, the largest text sizes, a sleeping child's night card.

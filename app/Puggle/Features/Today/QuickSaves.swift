@@ -10,6 +10,15 @@ enum TodayTrial {
     static var careInCards: Bool { !UserDefaults.standard.bool(forKey: "debugCareCard") }
 }
 
+/// How a chip shows it has gone a while past its usual gap: the word "due" after it ("Nails 10 days ago · due"),
+/// chosen by Tom on 8 December 2026 because the dot alone did not explain itself. Never "overdue", never red.
+/// Kept, to compare: launch with "-debugChipMark 1" for the wattle dot, 2 both numbers, 3 a tinted chip,
+/// 4 a small clock, 5 order only, 6 said under the name, 7 no mark, 8 the word and the tint.
+enum ChipMark: Int {
+    case word, dot, both, tint, clock, first, underName, none, wordAndTint
+    static var now: ChipMark { ChipMark(rawValue: UserDefaults.standard.integer(forKey: "debugChipMark")) ?? .word }
+}
+
 /// What the touch-and-hold menus save. Each is for one child, the one whose card was held, and each leaves
 /// an Undo on Today. Nothing here saves a medicine, a vaccination, a temperature or a weight: those are only
 /// ever logged from their own sheet.
@@ -99,7 +108,7 @@ struct CareChip: Identifiable {
     let item: CareItem
     /// "3 days ago", "Twice today", "Booked · Tuesday 10:30".
     let text: String
-    /// Past its usual gap. Shown as a small wattle dot, never as "overdue" and never red.
+    /// Past its usual gap. Shown as the word "due" after it (see `ChipMark`), never as "overdue" and never red.
     let pastUsual: Bool
     /// A visit booked and not yet marked done.
     let booked: Event?

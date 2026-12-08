@@ -181,6 +181,15 @@ struct ChildCard: View {
                                     .lineLimit(big ? nil : 2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
+                            if inCards, ChipMark.now == .underName {
+                                let due = store.careChips(for: child, now: now).filter(\.pastUsual).map(\.item.chipName)
+                                if !due.isEmpty {
+                                    Text(due.joined(separator: ", ") + " about due")
+                                        .font(.footnote)
+                                        .foregroundStyle(quiet)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                         }
                         Spacer(minLength: 0)
                     }
@@ -242,7 +251,8 @@ struct ChildCard: View {
             }
             // This child's Looking after, as chips at the foot of their card.
             if inCards {
-                let chips = store.careChips(for: child, now: now)
+                let all = store.careChips(for: child, now: now)
+                let chips = ChipMark.now == .first ? all.filter(\.pastUsual) + all.filter { !$0.pastUsual } : all
                 if !chips.isEmpty {
                     FlowLayout(spacing: 8) {
                         ForEach(chips) { careChip($0, asleep: asleep, quiet: quiet) }
@@ -468,24 +478,34 @@ struct ChildCard: View {
         }
     }
 
-    /// One Looking after chip: its icon, its name, and how long since or when it is booked. A small wattle dot
-    /// when it has gone a while past its usual gap; never "overdue", never red.
+    /// One Looking after chip: its icon, its name, and how long since or when it is booked. It ends
+    /// "· due" when it has gone a while past its usual gap; never "overdue", never red.
     private func careChip(_ chip: CareChip, asleep: Bool, quiet: Color) -> some View {
         let item = chip.item
         let icon: Image = item.iconIsAsset ? Image(item.icon + "-plain")
             : (CareItem.ownAssets[item.icon].map { Image($0 + "-plain") } ?? Image(systemName: item.icon))
+        let mark = chip.pastUsual ? ChipMark.now : .none
+        let tinted = mark == .tint || mark == .wordAndTint
+        let after: String = switch mark {
+        case .word, .wordAndTint: " · due"
+        case .both: chip.gap.map { ", usually " + $0.text.lowercased().replacingOccurrences(of: "every ", with: "") } ?? ""
+        default: ""
+        }
         let face = HStack(spacing: 6) {
-            if chip.pastUsual {
+            if mark == .dot {
                 Circle().fill(Palette.wattle).frame(width: 7, height: 7)
             }
+            if mark == .clock {
+                Image(systemName: "clock").font(.caption2.weight(.semibold)).foregroundStyle(Palette.wattle)
+            }
             icon.renderingMode(.template).resizable().scaledToFit().frame(width: 15, height: 15)
-            Text(item.chipName).fontWeight(.semibold) + Text(" " + chip.text).foregroundStyle(quiet)
+            Text(item.chipName).fontWeight(.semibold) + Text(" " + chip.text + after).foregroundStyle(quiet)
         }
         .font(.footnote)
         .padding(.horizontal, 12)
         .frame(minHeight: 36)
-        .background(asleep ? Color.white.opacity(0.06) : Color.clear, in: Capsule())
-        .overlay(Capsule().strokeBorder(quiet.opacity(0.35), lineWidth: 1))
+        .background(tinted ? Palette.wattle.opacity(asleep ? 0.22 : 0.28) : (asleep ? Color.white.opacity(0.06) : Color.clear), in: Capsule())
+        .overlay(Capsule().strokeBorder(tinted ? Palette.wattle.opacity(0.7) : quiet.opacity(0.35), lineWidth: 1))
         .contentShape(Capsule().inset(by: -4))
         let name = child.displayName
         return Group {
