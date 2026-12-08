@@ -1,17 +1,19 @@
 import CoreData
 import SwiftUI
 
-/// A trial (Tom, 8 December 2026): while a feed or a sleep is running, a band round the menu says so on every
-/// tab, like the "now playing" bar of a music app. It has the shape of the sample family's band and none of its
-/// yellow, which stays the mark of made-up entries: a feed takes the child's colour, a sleep the night's.
-/// A tap opens the sheet that feed or sleep already has. A feed has one button, to pause; a sleep has none, so
-/// nothing just above the menu can end a sleep by a stray touch.
-/// While that child's card is on screen on Today the band steps away, since the card already says it; it comes
+/// While a feed or a sleep is running, a bar just above the menu says so on every tab, like the "now playing"
+/// bar of a music app (Tom, 8 December 2026). It is a glass capsule with the child's avatar and two lines of
+/// words. A tap opens the sheet that feed or sleep already has. A feed has one button, to pause; a sleep has
+/// none, so nothing just above the menu can end a sleep by a stray touch.
+/// While that child's card is on screen on Today the bar steps away, since the card already says it; it comes
 /// back, rising softly, once the card is scrolled off or another tab is showing.
-/// Off unless asked for: launch with "-debugRunningBand 1" for the band, or "2" for a second look closer to a
-/// music app's bar: a glass capsule of its own floating just above the menu, with two lines of words.
+/// Kept: launch with "-debugRunningBand 1" for the first look, a band round the menu in the shape of the sample
+/// family's (the child's colour for a feed, the night's for a sleep, never the sample's yellow), and
+/// "-debugRunningBand 0" for no bar at all.
 enum RunningTrial {
-    static var style: Int { UserDefaults.standard.integer(forKey: "debugRunningBand") }
+    static var style: Int {
+        UserDefaults.standard.object(forKey: "debugRunningBand") == nil ? 2 : UserDefaults.standard.integer(forKey: "debugRunningBand")
+    }
     static var on: Bool { style > 0 }
     static var capsule: Bool { style == 2 }
     /// How much room the pages leave at their foot while something runs.

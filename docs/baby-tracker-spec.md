@@ -3297,3 +3297,10 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 - **Not done:** opening the sheet over the tab you are on; a swipe between two things running; the Last saved bar still sits above the band; pause not pressed in testing. Not checked: daytime colours, large text, VoiceOver, a viewer, iPhones before iOS 26 (no band there).
 
 **Chips fade at the card's edges (8 December 2026).** Tom's screenshot showed a chip cut hard at the card's edge. The one-row strip now fades out over the last stretch on each side.
+
+**The running bar is a glass capsule, and it is on (8 December 2026).** Tom saw both looks and chose the glass capsule. It shows without any switch while a feed or a sleep is running, on iOS 26 and later.
+
+- **Kept:** `-debugRunningBand 1` the band round the menu; `-debugRunningBand 0` no bar.
+- **Seen in the simulator,** sample family, evening colours: the bar on History (`docs/previews/today/running-bar.png`), hidden on Today while the child's card is on screen and back once it is scrolled off, a tap opening the feed timers, and pause turning it to "Paused" with a play button that opens the timers.
+- **Not done:** opening the sheet over the tab you are on (it goes to Today first); a swipe between two things running; Undo inside the bar (the Last saved bar still sits above it for a few seconds after a save).
+- **Not yet checked:** daytime colours, the largest text sizes, VoiceOver, a viewer, a phone, iPhones before iOS 26 (no bar there).
