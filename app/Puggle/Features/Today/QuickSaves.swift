@@ -1,12 +1,13 @@
 import CoreData
 import SwiftUI
 
-/// A trial for Today (Tom, 7 December 2026), off unless the app is launched with "-debugCareInCards 1":
-/// Looking after moves into each child's card as chips, the next sleep sits under the child's name, and
-/// touching and holding a tile or a chip opens a short menu of things that save at once.
-/// With it off, Today is as it was: the Looking after card and the potty switch on a long press.
+/// Today since 8 December 2026 (Tom: "Lets just build it, we don't need it as a trial, but keep the old layouts
+/// just in case"): Looking after is in each child's card as chips, what comes next sits under the child's name,
+/// and touching and holding a tile or a chip opens a short menu of things that save at once.
+/// Kept: Today as it was, with the Looking after card, what comes next under the tiles, and only the potty
+/// switch on a long press. Launch with "-debugCareCard 1" to see it.
 enum TodayTrial {
-    static var careInCards: Bool { UserDefaults.standard.bool(forKey: "debugCareInCards") }
+    static var careInCards: Bool { !UserDefaults.standard.bool(forKey: "debugCareCard") }
 }
 
 /// What the touch-and-hold menus save. Each is for one child, the one whose card was held, and each leaves

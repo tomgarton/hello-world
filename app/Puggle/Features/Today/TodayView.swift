@@ -132,7 +132,7 @@ struct TodayView: View {
                         } else {
                             childrenFirst
                         }
-                        // In the trial each child's Looking after is in their own card. The card is kept.
+                        // Each child's Looking after is in their own card. This card is kept, for the older Today.
                         if !(TodayTrial.careInCards && layoutRaw != TodayLayout.tiles.rawValue) {
                         CareCard(children: Array(children), onLog: { item in
                             careKey = item.key

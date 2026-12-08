@@ -3264,3 +3264,9 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 - **Changed from the sketch:** a child who takes both bottle and breast had a menu on a tap of Fed, and a hold opened that same menu; in the trial the tap asks in a dialog so the hold is free. "Done now" for brushing teeth does not offer the stamp, which would cover Undo; tapping the chip still does. A quick save skips the log sheet's "already logged?" question for twins. Ate has no menu.
 - **Seen in the simulator,** sample family: `care-in-cards.png`, `hold-fed.png`, `hold-nappy.png`, `hold-awake.png`, `hold-chip.png` in `docs/previews/today/`. Same bottle again saved and Undo took it away.
 - **Not yet checked:** the Asleep menu and the night card's chips on screen, a booked chip, dark mode, the largest text sizes, VoiceOver's actions read aloud, a helper or a viewer, and a phone.
+
+**Looking after in the cards is the layout (8 December 2026).** Tom: "Lets just build it, we don't need it as a trial, but keep the old layouts just in case". It is on without any switch, on the children-first layout, with the touch-and-hold menus. The Settings, Today row "Looking after" is there for everyone on that layout.
+
+- **Kept:** Today as it was, with the Looking after card, what comes next under the tiles and only the potty switch on a hold: launch with `-debugCareCard 1`. The earlier `-debugCareInCards` does nothing now. The shared tiles layout is unchanged and keeps the Looking after card.
+- **Seen in the simulator,** sample family, both ways. Today as it is now: `docs/previews/today/care-in-cards.png`.
+- **Not yet checked:** as listed above for the trial.

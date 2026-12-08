@@ -112,14 +112,14 @@ struct ChildCard: View {
     let onPastSleep: () -> Void
     /// Open a running timer or the last entry to change it.
     let onEdit: (EditTarget) -> Void
-    /// The trial with Looking after in the card: log one of its items for this child, and open how often.
+    /// Looking after in the card: log one of its items for this child, and open how often.
     var onCare: (CareItem) -> Void = { _ in }
     var onCareSettings: () -> Void = {}
     @AppStorage(Setting.justLog) private var justLog = false
     @State private var backToSleep: Event?
     /// Set when "Back to sleep?" was asked from "Fell asleep 5 minutes ago": how long ago.
     @State private var backToSleepMinutes: Int?
-    /// The trial: asking whether a feed is a bottle or a breastfeed.
+    /// Asking whether a feed is a bottle or a breastfeed.
     @State private var askingFeed = false
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -150,8 +150,8 @@ struct ChildCard: View {
         let quiet = asleep ? Palette.moon.opacity(0.85) : Palette.muted
         let big = textSize.isAccessibilitySize
         let facts = store.facts(for: child, now: now, counting: !justLog)
-        let trial = TodayTrial.careInCards
-        let nextUnderName = trial ? nextLine(now: now, asleep: asleep) : nil
+        let inCards = TodayTrial.careInCards
+        let nextUnderName = inCards ? nextLine(now: now, asleep: asleep) : nil
         let showsSleep = store.canLog && ChildFact.offersSleep(asleep: asleep, hour: Room.hourNow, napped: store.lastNap(for: child, now: now) != nil, months: child.ageMonths)
         return VStack(alignment: .leading, spacing: 10) {
             let top = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
@@ -172,7 +172,7 @@ struct ChildCard: View {
                                 }
                             }
                             .lineLimit(1)
-                            // The trial: what comes next sits here, under the name, beside the sleep button.
+                            // What comes next sits here, under the name, beside the sleep button.
                             if let next = nextUnderName {
                                 Text(next.text)
                                     .font(.footnote)
@@ -240,8 +240,8 @@ struct ChildCard: View {
                 .monospacedDigit()
                 .padding(.horizontal, 2)
             }
-            // The trial: this child's Looking after, as chips at the foot of their card.
-            if trial {
+            // This child's Looking after, as chips at the foot of their card.
+            if inCards {
                 let chips = store.careChips(for: child, now: now)
                 if !chips.isEmpty {
                     FlowLayout(spacing: 8) {
@@ -272,7 +272,7 @@ struct ChildCard: View {
             guard let side = feed.runningSide else { return (icon, "Feeding · Paused") }
             return (icon, "Feeding · \(side) · \(Elapsed.minutes(feed.feedSeconds(side, now: now)))")
         }
-        // In the trial what comes next is under the child's name.
+        // What comes next is under the child's name; in the older Today it is here.
         return TodayTrial.careInCards ? nil : nextLine(now: now, asleep: asleep)
     }
 
@@ -337,7 +337,7 @@ struct ChildCard: View {
             if !store.canLog {
                 face
             } else if fact.kind == .fed, feeds.count > 1, store.activeFeed(for: child) == nil, TodayTrial.careInCards {
-                // The trial: a menu that opens on a tap also opens on a hold, so the hold never reached its own
+                // A menu that opens on a tap also opens on a hold, so the hold never reached its own
                 // menu. Here the tap asks which kind of feed in a dialog, and the hold is free.
                 Button {
                     Haptics.tap()
@@ -365,7 +365,7 @@ struct ChildCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(fact))
         .accessibilityHint(store.canLog ? hint(fact) : "")
-        // Touch and hold the Nappy or Potty fact to move between them. In the trial each fact has a short menu
+        // Touch and hold the Nappy or Potty fact to move between them: that is the older Today. Now each fact has a short menu
         // of its own, headed with the child's name so it is plain who it saves for. A shortcut only: everything
         // in it is also reached by tapping.
         .contextMenu {
@@ -405,7 +405,7 @@ struct ChildCard: View {
         if save() != nil { Haptics.success() }
     }
 
-    /// The trial's menu for one fact. What saves at once goes through the store's quick saves, which leave an
+    /// The touch-and-hold menu for one fact. What saves at once goes through the store's quick saves, which leave an
     /// Undo on Today. Never a medicine, a vaccination, a temperature or a weight.
     @ViewBuilder private func quickMenu(_ fact: ChildFact, sleep: Event?) -> some View {
         switch fact.kind {

@@ -153,7 +153,7 @@ struct SettingsView: View {
                     named(allChildren.count == 2 ? "Log for both" : "Log for everyone", "The plus on Today offers every child together, for one entry each.")
                 }
             }
-            // The trial with Looking after in each child's card: its card on Today, and the Edit on it, are
+            // With Looking after in each child's card, its card on Today, and the Edit on it, are
             // gone, so what is looked after and how often is opened from here.
             if TodayTrial.careInCards, todayLayout != TodayLayout.tiles.rawValue, !allChildren.isEmpty {
                 Button { showingCare = true } label: {
