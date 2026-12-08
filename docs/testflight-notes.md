@@ -2,6 +2,24 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Build of 8 December 2026
+
+What's new: a tidier Today, shortcuts on a touch and hold, and a bar for what is running.
+
+Please try:
+
+- Today. Looking after (bath, teeth, nails, visits) now sits in each child's card as a row of chips. Swipe the row sideways.
+- A chip that ends in "due". It has gone a while past its usual gap.
+- Touching and holding Fed, Nappy, Awake or a chip. A short menu saves at once, and Undo shows after.
+- The milk bar under the tiles, for a child with bottles today and a tin's guide read in.
+- Starting a breastfeed or a sleep, then going to History. A bar above the menu shows it. Tap it to open the timer.
+- Scrolling Today while something is running. The bar should fade in once that child's card is off screen.
+
+Good to know:
+
+- The bar above the menu needs iOS 26.
+- These were checked in the evening colours only. Tell Tom how they look by day and at large text sizes.
+
 ## Build of 4 December 2026
 
 What's new: a Milestones tab, and a mark made for each child.
