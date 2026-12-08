@@ -3286,3 +3286,14 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 - **Medicine:** Tom wondered about showing it in a similar way. Not built. A bar could read as a target when a limit is a ceiling, shows how many but not when, and a day from midnight is the wrong window for a 24-hour limit; dots after the time, counted over 24 hours, were offered instead. Waiting on Tom.
 - **Seen in the simulator,** sample family, evening colours: `docs/previews/today/milk-bar-one-row.png`.
 - **Not yet checked:** daytime colours, the largest text sizes, a sleeping child's night card, a child with bottles and no tin, more bottles than the tin's feeds, swiping the row on a phone.
+
+**A band for what is running (trial, 8 December 2026).** Tom: reuse the sample family's band round the menu, "a bit more like the 'now playing' from music apps", so a running sleep or feed can be seen and opened from anywhere.
+
+- **Off unless asked for.** Launch with `-debugRunningBand 1` for the band round the menu, or `2` for a second look closer to a music app: a glass capsule of its own just above the menu, the child's avatar, two lines ("Ollie feeding" over "Left · 6 min"). `RunningBand.swift`.
+- **What it shows:** a feed in the child's colour with a pause button; a sleep in the night colour with no button, so nothing just above the menu can end a sleep by a stray touch. Feeds come first; anything else running shows as a small avatar beside it. Never yellow, which stays the mark of made-up entries.
+- **A tap** goes to Today and opens the sheet that feed or sleep already has, by the same road as a widget's link.
+- **Hidden while the card says it.** On Today, while that child's card is on screen, the band steps away; it fades and rises back in once the card is scrolled off or another tab shows (Tom: "we don't need to duplicate it").
+- **The sample family's notice** gives up the band while something runs and becomes its small pill, kept at the top of the screen.
+- **Not done:** opening the sheet over the tab you are on; a swipe between two things running; the Last saved bar still sits above the band; pause not pressed in testing. Not checked: daytime colours, large text, VoiceOver, a viewer, iPhones before iOS 26 (no band there).
+
+**Chips fade at the card's edges (8 December 2026).** Tom's screenshot showed a chip cut hard at the card's edge. The one-row strip now fades out over the last stretch on each side.

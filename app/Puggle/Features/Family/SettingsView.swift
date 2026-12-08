@@ -355,9 +355,11 @@ struct SampleStrip: ViewModifier {
     /// top: it used to sit over the bar's words (seen 4 December 2026).
     var barBelow = false
     @EnvironmentObject private var store: FamilyStore
+    /// While a feed or a sleep has the band (a trial), the notice is the small pill.
+    @ObservedObject private var running = RunningNow.shared
 
     func body(content: Content) -> some View {
-        switch sample.isOn ? Self.style : "off" {
+        switch sample.isOn ? (running.showing && ["wrap", "tab"].contains(Self.style) ? "pill" : Self.style) : "off" {
         case "top":
             content.safeAreaInset(edge: .top, spacing: 0) {
                 strip.background(Palette.banner.ignoresSafeArea(edges: .top))
@@ -373,7 +375,8 @@ struct SampleStrip: ViewModifier {
             // Away from Today the top of the screen belongs to the page: its title, Back, "All firsts", the
             // child picker. There the pill sits low, just above the tab bar, where it covers nothing that can
             // be tapped. "-debugPillPlace top" puts it back at the top.
-            let low = !overScene && !staysHigh && UserDefaults.standard.string(forKey: "debugPillPlace") != "top"
+            // While a feed or a sleep has the foot of the screen (a trial), the pill stays up too.
+            let low = !overScene && !staysHigh && !running.showing && UserDefaults.standard.string(forKey: "debugPillPlace") != "top"
                 && !(barBelow && store.justDeleted != nil)
             content.overlay(alignment: overScene ? .topLeading : (low ? .bottom : .top)) {
                 // The label, then a small button of its own to leave: only the button leaves, so a stray tap on
@@ -557,9 +560,10 @@ private struct LeaveMark: View {
 /// Room at the foot of every page for the sample family's band, so it never covers the last row or a bar.
 struct SampleRoom: ViewModifier {
     @EnvironmentObject private var sample: SampleFamily
+    @ObservedObject private var running = RunningNow.shared
     func body(content: Content) -> some View {
         content.background {
-            TabFoot(room: sample.isOn && ["wrap", "tab"].contains(SampleStrip.style) ? SampleWrap.lip : 0)
+            TabFoot(room: running.showing ? RunningTrial.room : (sample.isOn && ["wrap", "tab"].contains(SampleStrip.style) ? SampleWrap.lip : 0))
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }

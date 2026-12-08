@@ -174,6 +174,8 @@ struct RootView: View {
     var body: some View {
         content
             .modifier(SampleStrip(overScene: tab == 0, staysHigh: tab == 4, barBelow: tab == 1))
+            // A trial: a band round the menu while a feed or a sleep is running. "-debugRunningBand 1".
+            .modifier(RunningBand(tab: $tab, children: Array(children)))
             // A mock-up of one book per child: "-debugBook Bea".
             .modifier(ChildBookMockHook())
             .environment(\.splashing, splashing)

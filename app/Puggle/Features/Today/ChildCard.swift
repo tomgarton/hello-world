@@ -333,7 +333,15 @@ struct ChildCard: View {
                     }
                     if oneRow {
                         // One row that scrolls sideways, running to the card's edges so a cut-off chip shows there is more.
+                        // The row fades out at the card's edges, so a chip slides under them and is not cut off.
                         ScrollView(.horizontal, showsIndicators: false) { row.padding(.horizontal, 14) }
+                            .mask {
+                                HStack(spacing: 0) {
+                                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 14)
+                                    Color.black
+                                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 28)
+                                }
+                            }
                             .padding(.horizontal, -14)
                     } else {
                         row
@@ -350,6 +358,7 @@ struct ChildCard: View {
         .foregroundStyle(asleep ? Palette.fixedPaper : Palette.ink)
         .background(asleep ? Palette.night : Palette.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .animation(.easeInOut(duration: 0.35), value: asleep)
+        .modifier(CardSeen(child: child.objectID))
     }
 
     /// A medicine that is due comes first; then a feed running; then what comes next, until its time has passed.
