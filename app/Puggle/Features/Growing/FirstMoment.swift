@@ -12,7 +12,8 @@ import SwiftUI
 /// To see them: "-debugFirst show" opens the moment over Today for the first child; "-debugFirst wrap" uses
 /// it for a milestone added in a child's milestones, in place of the yellow hooray; "-debugDrift 1" puts the
 /// drifting shapes in the sky on Today and behind the drawings in the first-time cards; "-debugParcel flat"
-/// brings back the first drawing of the parcel.
+/// brings back the first drawing of the parcel; "-debugRibbon ink|child|red|contrast" tries a ribbon colour and
+/// "-debugFirstColour 0...7" a child colour.
 struct FirstMoment: View {
     let name: String
     let title: String
@@ -163,24 +164,74 @@ private struct GiftBox: View {
     /// The first drawing, kept: "-debugParcel flat".
     static var flat: Bool { UserDefaults.standard.string(forKey: "debugParcel") == "flat" }
 
-    private let ink = Palette.fixedInk
+    /// The ribbon's colour, still to choose: "-debugRibbon ink" (the first, dark brown), "child" (a deep shade
+    /// of the child's own colour), "red", or "contrast" (the colour across the wheel from the child's).
+    private var ribbon: Color {
+        switch UserDefaults.standard.string(forKey: "debugRibbon") {
+        case "child": colour.shifted(hue: 0, saturation: 2.2, add: 0.2, brightness: 0.6)
+        case "red": Palette.waratahFill
+        case "contrast": colour.shifted(hue: 0.5, saturation: 2.2, add: 0.2, brightness: 0.72)
+        default: Palette.fixedInk
+        }
+    }
+
+    private let boxShape = UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 4, style: .continuous)
+
+    /// A length of ribbon, lit along its left edge and shaded along its right.
+    private var band: some View {
+        ribbon
+            .overlay(alignment: .leading) { Color.white.opacity(0.24).frame(width: 4) }
+            .overlay(alignment: .trailing) { Color.black.opacity(0.2).frame(width: 6) }
+            .frame(width: 24)
+    }
+
+    /// The light comes from the upper left: the right-hand side falls away.
+    private var sideShade: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0.5), .init(color: Palette.fixedInk.opacity(0.13), location: 1)],
+                       startPoint: .leading, endPoint: .trailing)
+    }
+
+    private func loop(flipped: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            BowLoop().fill(ribbon).frame(width: 50, height: 36)
+            // The far side of the loop, seen through it.
+            BowLoop().fill(ribbon).overlay(BowLoop().fill(.black.opacity(0.38)))
+                .frame(width: 26, height: 18).offset(x: 11, y: 9)
+            // Light along the top of the loop.
+            BowLoop().trim(from: 0.14, to: 0.36)
+                .stroke(.white.opacity(0.34), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .frame(width: 40, height: 27).offset(x: 6, y: 4.5)
+        }
+        .frame(width: 50, height: 36)
+        .scaleEffect(x: flipped ? -1 : 1)
+    }
 
     var body: some View {
         let moving = !reduceMotion
         ZStack(alignment: .top) {
+            // Its shadow on the ground.
+            Ellipse().fill(.black.opacity(0.2))
+                .frame(width: 124, height: 14).blur(radius: 7)
+                .offset(y: 144)
+                .opacity(open ? 0 : 1)
             // The box.
             ZStack {
-                UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 4, style: .continuous)
-                    .fill(Palette.fixedPaper)
+                boxShape.fill(Palette.fixedPaper)
                 Spots().fill(colour.opacity(0.85))
-                Rectangle().fill(ink).frame(width: 24)
+                sideShade
+                band
                 // The lid's shadow on the box.
-                Rectangle().fill(Palette.fixedInk.opacity(0.10)).frame(height: 9)
+                LinearGradient(colors: [Palette.fixedInk.opacity(0.26), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 14)
                     .frame(maxHeight: .infinity, alignment: .top)
+                // The box turns under at its foot.
+                LinearGradient(colors: [.clear, Palette.fixedInk.opacity(0.1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 16)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 4, style: .continuous))
+            .clipShape(boxShape)
             .frame(width: 128, height: 88)
-            .shadow(color: .black.opacity(0.14), radius: 14, y: 8)
+            .shadow(color: .black.opacity(0.1), radius: 10, y: 6)
             .offset(y: 62)
             .offset(y: open && moving ? 36 : 0)
             .scaleEffect(open ? 0.9 : 1, anchor: .bottom)
@@ -190,21 +241,32 @@ private struct GiftBox: View {
             ZStack(alignment: .top) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.fixedPaper)
-                    Rectangle().fill(ink).frame(width: 24)
+                    sideShade
+                    // Its top catches the light, and its lip turns under.
+                    Color.white.opacity(0.55).frame(height: 7).frame(maxHeight: .infinity, alignment: .top)
+                    band
+                    Palette.fixedInk.opacity(0.1).frame(height: 5).frame(maxHeight: .infinity, alignment: .bottom)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .frame(width: 150, height: 30)
                 .offset(y: 36)
-                // The tails, lying on the lid.
-                BowTail().fill(ink).frame(width: 30, height: 30).offset(x: -20, y: 30)
-                BowTail().fill(ink).frame(width: 30, height: 30).scaleEffect(x: -1).offset(x: 20, y: 30)
-                // The loops.
-                BowLoop().fill(ink).frame(width: 50, height: 36).offset(x: -27, y: 2)
-                BowLoop().fill(ink).frame(width: 50, height: 36).scaleEffect(x: -1).offset(x: 27, y: 2)
-                BowLoop().fill(colour).frame(width: 24, height: 16).offset(x: -29, y: 11)
-                BowLoop().fill(colour).frame(width: 24, height: 16).scaleEffect(x: -1).offset(x: 29, y: 11)
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ink)
-                    .frame(width: 20, height: 22).offset(y: 18)
+                Group {
+                    // The tails, lying on the lid, a little in the bow's shade.
+                    BowTail().fill(ribbon).overlay(BowTail().fill(.black.opacity(0.16)))
+                        .frame(width: 30, height: 30).offset(x: -20, y: 30)
+                    BowTail().fill(ribbon).overlay(BowTail().fill(.black.opacity(0.16)))
+                        .frame(width: 30, height: 30).scaleEffect(x: -1).offset(x: 20, y: 30)
+                    loop(flipped: false).offset(x: -27, y: 2)
+                    loop(flipped: true).offset(x: 27, y: 2)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ribbon)
+                        .overlay(alignment: .topLeading) {
+                            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.white.opacity(0.3))
+                                .frame(width: 5, height: 10).padding(4)
+                        }
+                        .frame(width: 20, height: 22).offset(y: 18)
+                }
+                .compositingGroup()
+                .shadow(color: .black.opacity(0.22), radius: 2.5, y: 3)
             }
             .frame(width: 150)
             .offset(y: peek && !open && moving ? -5 : 0)
@@ -215,6 +277,16 @@ private struct GiftBox: View {
         .frame(width: 150, height: 150, alignment: .top)
         .animation(.spring(duration: 0.28, bounce: 0.5), value: peek)
         .allowsHitTesting(false)
+    }
+}
+
+private extension Color {
+    /// The same colour moved round the wheel and made deeper, for a ribbon against a soft field.
+    func shifted(hue turn: Double, saturation times: Double, add: Double, brightness: Double) -> Color {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        let hue = (Double(h) + turn).truncatingRemainder(dividingBy: 1)
+        return Color(hue: hue, saturation: min(0.62, Double(s) * times + add), brightness: brightness)
     }
 }
 
@@ -332,7 +404,9 @@ struct FirstMockHook: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay {
             if showing, let child = children.first {
-                FirstMoment(name: child.displayName, title: "First smile", colour: Palette.childColour(child.colourIndex)) {
+                // "-debugFirstColour 3" tries another child colour.
+                let index = UserDefaults.standard.string(forKey: "debugFirstColour").flatMap { Int16($0) } ?? child.colourIndex
+                FirstMoment(name: child.displayName, title: "First smile", colour: Palette.childColour(index)) {
                     withAnimation(.easeOut(duration: 0.25)) { showing = false }
                 }
                 .transition(.opacity)
