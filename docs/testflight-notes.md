@@ -2,6 +2,25 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Build of 9 December 2026
+
+What's new: the milk bar reads more tins, a sheet behind the milk line, and cards that show a new thing once.
+
+Please try:
+
+- The milk bar, if a tin was read and no bar showed before. It now reads a tin that keeps its own headings and gives feeds as a range, such as "3-4". No need to read the tin again.
+- Tapping the milk line. A sheet shows the day's milk and the tin's table.
+- Opening Today. A card about touch and hold shows once. Pull it down, or tap Continue.
+- Starting a feed or a sleep, then going to History. A card about the bar above the menu shows once.
+- Reading a new tin from a bottle feed. Three cards show before the camera.
+- Swiping the app up and coming back. Puggle and her friends stay where they were.
+
+Good to know:
+
+- Only one card shows each time the app is opened.
+- A card cannot be seen again yet once it is closed.
+- After 20 minutes away, Puggle may show for a moment before she makes her entrance.
+
 ## Build of 8 December 2026
 
 What's new: a tidier Today, shortcuts on a touch and hold, and a bar for what is running.
