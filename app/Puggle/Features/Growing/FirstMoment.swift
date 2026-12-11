@@ -20,7 +20,16 @@ struct FirstMoment: View {
     let colour: Color
     /// Where the wipe grows from, as a share of the screen.
     var from: UnitPoint = UnitPoint(x: 0.5, y: 0.9)
+    /// When it happened and how old they were: "11 December 2026, at 2½ years".
+    var when: String? = nil
     let onDone: () -> Void
+
+    /// How the opened moment is laid out, still to choose: "-debugFirstLayout plain" (as first built: the
+    /// words in the middle, Continue alone at the foot), "lines" (lifted a little, with when it happened
+    /// under the name), or "page" (a sheet of paper comes up from the foot holding the words and Continue,
+    /// and the stamp sits in the colour above it).
+    private enum Layout: String { case plain, lines, page }
+    private var layout: Layout { Layout(rawValue: UserDefaults.standard.string(forKey: "debugFirstLayout") ?? "") ?? .plain }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The colour has covered the screen.
@@ -32,6 +41,8 @@ struct FirstMoment: View {
     @State private var lean: Double = 0
     /// The finger is on it.
     @State private var pressed = false
+    /// How tall the sheet of paper is, so the stamp can sit in the middle of what is left.
+    @State private var pageHeight: CGFloat = 250
 
     var body: some View {
         GeometryReader { area in
@@ -80,17 +91,10 @@ struct FirstMoment: View {
                     .scaleEffect(arrived ? 1 : 0.5)
                     .opacity(arrived ? 1 : 0)
                     if opened {
-                        VStack(spacing: 6) {
-                            // The thing itself is the heading, then whose it is (Tom, 11 December 2026).
-                            Text(title).displayFont(48)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(3)
-                                .minimumScaleFactor(0.6)
-                            Text(name)
-                                .font(.title3.weight(.semibold))
-                                .multilineTextAlignment(.center)
+                        if layout != .page {
+                            words(size: 48)
+                                .transition(.opacity.combined(with: .offset(y: 10)))
                         }
-                        .transition(.opacity.combined(with: .offset(y: 10)))
                     } else {
                         Text("Tap to open")
                             .font(.headline)
@@ -99,20 +103,39 @@ struct FirstMoment: View {
                 }
                 .foregroundStyle(Palette.fixedInk)
                 .padding(24)
+                // Opened, the stamp moves up: a little for "lines", into the colour above the paper for "page".
+                .padding(.bottom, !opened ? 0 : layout == .page ? pageHeight : layout == .lines ? area.size.height * 0.1 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if opened {
-                    Button(action: onDone) {
-                        Text("Continue")
-                            .font(.headline)
-                            .foregroundStyle(Palette.fixedPaper)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(Palette.fixedInk, in: Capsule())
+                if opened, layout == .page {
+                    // A sheet of paper from the foot: the words, a torn line, and the way on.
+                    VStack(spacing: 18) {
+                        words(size: 40)
+                            .foregroundStyle(Palette.fixedInk)
+                            .frame(maxWidth: .infinity)
+                        Line().stroke(Palette.fixedInk.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, dash: [3, 6]))
+                            .frame(height: 1.5)
+                        continueButton
                     }
-                    .buttonStyle(PressStyle(scale: 0.97))
                     .padding(.horizontal, 24)
-                    .padding(.bottom, 20)
+                    .padding(.top, 32)
+                    .padding(.bottom, 12)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { pageHeight = $0 }
+                    // The paper runs to the foot of the screen, under the home bar, like the app's sheets
+                    // (Tom, 11 December 2026): only its top corners are round.
+                    .background {
+                        UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous)
+                            .fill(Palette.fixedPaper)
+                            .shadow(color: .black.opacity(0.12), radius: 18, y: -2)
+                            .ignoresSafeArea(edges: .bottom)
+                    }
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    .transition(.opacity)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                } else if opened {
+                    continueButton
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 20)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .transition(.opacity)
                 }
             }
             .contentShape(Rectangle())
@@ -148,6 +171,36 @@ struct FirstMoment: View {
                 }
             }
         }
+    }
+
+    /// The thing itself is the heading, then whose it is (Tom, 11 December 2026), then when, where shown.
+    private func words(size: CGFloat) -> some View {
+        VStack(spacing: 6) {
+            Text(title).displayFont(size)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.6)
+            Text(name)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+            if layout != .plain, let when {
+                Text(when)
+                    .font(.subheadline)
+                    .opacity(0.7)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    private var continueButton: some View {
+        Button(action: onDone) {
+            Text("Continue")
+                .font(.headline)
+                .foregroundStyle(Palette.fixedPaper)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(Palette.fixedInk, in: Capsule())
+        }
+        .buttonStyle(PressStyle(scale: 0.97))
     }
 
     private func open() {
@@ -294,6 +347,16 @@ private extension Color {
     }
 }
 
+/// A level line across the middle.
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
 /// One loop of a bow, its knot at the right-hand end. Flip it for the other side.
 private struct BowLoop: Shape {
     func path(in rect: CGRect) -> Path {
@@ -410,7 +473,7 @@ struct FirstMockHook: ViewModifier {
             if showing, let child = children.first {
                 // "-debugFirstColour 3" tries another child colour.
                 let index = UserDefaults.standard.string(forKey: "debugFirstColour").flatMap { Int16($0) } ?? child.colourIndex
-                FirstMoment(name: child.displayName, title: UserDefaults.standard.string(forKey: "debugFirstTitle") ?? "First smile", colour: Palette.childColour(index)) {
+                FirstMoment(name: child.displayName, title: UserDefaults.standard.string(forKey: "debugFirstTitle") ?? "First smile", colour: Palette.childColour(index), when: "11 December 2026, at \(child.ageText(at: .now))") {
                     withAnimation(.easeOut(duration: 0.25)) { showing = false }
                 }
                 .transition(.opacity)

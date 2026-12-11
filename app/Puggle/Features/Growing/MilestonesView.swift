@@ -64,6 +64,7 @@ struct MilestonesView: View {
         }) {
             LogSheet(kind: .milestone, children: [child]) { events in
                 pendingTitle = events.first?.detail
+                pendingWhen = events.first?.startedAt.map { when($0) }
             }
         }
         .sheet(item: $editing) { target in
@@ -77,7 +78,7 @@ struct MilestonesView: View {
         // a cover of its own, so the title, the back button and the menu are under it. The sheet has gone by
         // then, so nothing is stacked. The yellow hooray it replaced is kept: "-debugFirst hooray".
         .fullScreenCover(isPresented: Binding(get: { wrapped && celebrating != nil }, set: { if !$0 { celebrating = nil } })) {
-            FirstCover(name: child.displayName, title: celebrating ?? "", colour: Palette.childColour(child.colourIndex)) {
+            FirstCover(name: child.displayName, title: celebrating ?? "", colour: Palette.childColour(child.colourIndex), when: pendingWhen) {
                 var plain = Transaction()
                 plain.disablesAnimations = true
                 withTransaction(plain) { celebrating = nil }
@@ -96,6 +97,8 @@ struct MilestonesView: View {
     }
 
     @State private var pendingTitle: String?
+    /// When the new milestone happened, in words, for the wrapped first.
+    @State private var pendingWhen: String?
 
     /// The wrapped first, unless the yellow hooray is asked for.
     private var wrapped: Bool { UserDefaults.standard.string(forKey: "debugFirst") != "hooray" }
@@ -113,6 +116,7 @@ private struct FirstCover: View {
     let name: String
     let title: String
     let colour: Color
+    var when: String? = nil
     let onDone: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var gone = false
@@ -120,7 +124,7 @@ private struct FirstCover: View {
     @State private var held: String?
 
     var body: some View {
-        FirstMoment(name: name, title: held ?? title, colour: colour) {
+        FirstMoment(name: name, title: held ?? title, colour: colour, when: when) {
             withAnimation(.easeOut(duration: reduceMotion ? 0.1 : 0.25)) { gone = true }
             Task {
                 try? await Task.sleep(for: .seconds(reduceMotion ? 0.1 : 0.25))
