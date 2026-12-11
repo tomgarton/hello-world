@@ -119,7 +119,7 @@ struct FirstMoment: View {
                         continueButton
                     }
                     .padding(.horizontal, 24 + edge)
-                    .padding(.top, 32)
+                    .padding(.top, 26)
                     .padding(.bottom, area.safeAreaInsets.bottom > 0 ? 6 : 18)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { pageHeight = $0 }
                     // The paper keeps a narrow border of the colour all round, and fills what the phone
@@ -180,16 +180,29 @@ struct FirstMoment: View {
         }
     }
 
-    /// The thing itself is the heading, then whose it is (Tom, 11 December 2026), then when, where shown.
+    /// The thing itself is the heading (Tom, 11 December 2026). On the paper, whose it is goes above it with
+    /// their avatar, and when it happened below; elsewhere the name goes below.
     private func words(size: CGFloat) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: layout == .page ? 12 : 6) {
+            if layout == .page {
+                HStack(spacing: 8) {
+                    Circle().fill(colour)
+                        .frame(width: 30, height: 30)
+                        .overlay(Text(String(name.prefix(1))).font(.system(size: 13, weight: .bold, design: .rounded)))
+                    Text(name).font(.headline)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(name)
+            }
             Text(title).displayFont(size)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .minimumScaleFactor(0.6)
-            Text(name)
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
+            if layout != .page {
+                Text(name)
+                    .font(.title3.weight(.semibold))
+                    .multilineTextAlignment(.center)
+            }
             if layout != .plain, let when {
                 Text(when)
                     .font(.subheadline)
