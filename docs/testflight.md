@@ -109,3 +109,7 @@ Uploaded with `zsh tools/testflight.sh` from `35186f89` and accepted for process
 ## Build of 11 December 2026: the wrapped milestone and its sticker
 
 Uploaded with `zsh tools/testflight.sh` from `346cca92`, pushed to GitHub first with Tom's yes, and accepted for processing at 19:15 ACDT. Since the build of 9 December it adds: the return after a long while, a new milestone that arrives wrapped as a present on the child's colour and opens to a paper sheet, the foil sticker inside it (glitter, holo or cosmos by the kind of moment) that answers the phone's tilt and peels under a finger. No change to the data model, so nothing to deploy in CloudKit. The paper confetti is not in this build.
+
+## Second build of 11 December 2026: the paper confetti
+
+Uploaded with `zsh tools/testflight.sh` from `b73367a6`, pushed to GitHub first with Tom's yes, and accepted for processing at 20:53. It is the first build of 11 December with the paper confetti when a present opens: pieces that tumble, flutter, catch the light and cast a shadow. All 209 tests passed before it was built. No change to the data model, so nothing to deploy in CloudKit. Not checked on a phone before it was sent.

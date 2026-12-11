@@ -9,6 +9,7 @@ What's new: a new milestone arrives wrapped, with a shiny sticker inside.
 Please try:
 
 - Adding a milestone from Family, then a child, then Milestones. The screen fills with the child's colour and a present. Tap the present.
+- Watching the confetti when the present opens. The pieces tumble and flutter down like paper, and some catch the light.
 - Tilting the phone with the sticker showing. The light on the foil follows the tilt.
 - Touching and holding the sticker's edge, then dragging in. The edge peels back and follows the finger.
 - Adding different milestones. "First food" gives a glitter sticker, "First steps" a holo one, and "First birthday" a cosmos one.
