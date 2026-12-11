@@ -100,3 +100,78 @@ static float foilFlakes(float2 uv, float cells, float3 halfway, float power, flo
     colour = min(colour, float3(1.0));
     return half4(half3(colour) * color.a, color.a);
 }
+
+// The sticker's edge peeled back (11 December 2026, second go: the potty card's `paperCurl` was too plain
+// next to the reference). The same rolling as `paperCurl`: the sticker rolls round a thin cylinder lying on
+// the page and lies face down beyond it. What is added: soft edges, a back with a sheen along the roll and a
+// little grain, and the peeled part's soft shadow on the sticker and on the page beside it.
+static float peelCover(float2 q, float2 size, SwiftUI::Layer layer) {
+    if (q.x < 0.0 || q.y < 0.0 || q.x > size.x || q.y > size.y) { return 0.0; }
+    return float(layer.sample(q).a);
+}
+
+// How much of the sticker's back is over point p: on the roll, or lying flat beyond it.
+static float peelBack(float2 p, float2 axis, float2 n, float R, float2 size, SwiftUI::Layer layer) {
+    float d = dot(p - axis, n);
+    if (d > R) { return 0.0; }
+    float2 foot = p - n * d;
+    float pi = 3.14159265;
+    float along = d >= 0.0 ? pi * R - asin(clamp(d / R, 0.0, 1.0)) * R : pi * R - d;
+    return peelCover(foot + n * along, size, layer);
+}
+
+[[ stitchable ]] half4 stickerPeel(float2 position, SwiftUI::Layer layer, float2 size, float2 corner, float2 pull, float radius, half4 back) {
+    float len = length(pull);
+    if (len < 0.5) { return layer.sample(position); }
+    float2 n = -pull / len;                       // towards the edge that is lifted
+    float2 axis = corner + pull;                  // a point on the roll's axis
+    float R = min(radius, len * 0.45);            // the roll starts thin
+    float d = dot(position - axis, n);
+    float2 foot = position - n * d;
+    float pi = 3.14159265;
+
+    // What lies on the page here: the sticker, flat or climbing the roll, or nothing.
+    half4 under = half4(0.0);
+    if (d < 0.0) {
+        under = layer.sample(position);
+    } else if (d <= R) {
+        float a = asin(clamp(d / R, 0.0, 1.0));
+        float2 q = foot + n * (a * R);
+        if (q.x >= 0.0 && q.y >= 0.0 && q.x <= size.x && q.y <= size.y) {
+            under = layer.sample(q);
+            under.rgb *= half(1.0 - 0.45 * (a / (pi * 0.5)));
+        }
+    }
+
+    // The peeled part's shadow: its own outline, moved down and right and softened.
+    float2 fall = float2(0.35, 0.7) * R + float2(1.0, 2.0);
+    float soft = 2.0 + R * 0.5;
+    float shade = 0.0;
+    for (int i = 0; i < 12; i++) {
+        float turn = float(i) * 2.39996;
+        float reach = sqrt((float(i) + 0.5) / 12.0) * soft;
+        shade += peelBack(position - fall + float2(cos(turn), sin(turn)) * reach, axis, n, R, size, layer);
+    }
+    shade = shade / 12.0 * 0.42;
+    // Close under the roll it is darkest.
+    if (d < 0.0) { shade = max(shade, 0.3 * exp(d / (R * 0.8)) * float(under.a)); }
+    half4 colour = half4(under.rgb * half(1.0 - shade), under.a + (1.0 - under.a) * half(shade * 0.75));
+
+    // The back of the sticker on top.
+    float cover = peelBack(position, axis, n, R, size, layer);
+    if (cover > 0.004) {
+        float light = 0.98;
+        if (d >= 0.0) {
+            float a = asin(clamp(d / R, 0.0, 1.0));
+            // Round the roll: bright where it faces up, a line of sheen along it, dark where it turns under.
+            light = 0.62 + 0.3 * cos(a) + 0.22 * exp(-pow((a - 0.5) / 0.2, 2.0));
+        } else {
+            // Lying flat: a touch darker next to the roll, where it is still coming down.
+            light = 0.98 - 0.1 * exp(d / (R * 1.2));
+        }
+        float grain = foilHash(floor(position * 2.0)) * 0.03 - 0.015;
+        half3 paper = back.rgb * half(light + grain);
+        colour = half4(mix(colour.rgb, paper, half(cover)), max(colour.a, half(cover)));
+    }
+    return colour;
+}

@@ -95,8 +95,9 @@ struct HoloSticker: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tilt = StickerTilt()
-    /// How far the edge is peeled back, in points, and which edge: a direction out from the middle.
-    @State private var curl: CGFloat = 0
+    /// How far, and which way, the edge has been pulled in, in points; and which edge: a direction out from
+    /// the middle.
+    @State private var pull = CGSize.zero
     @State private var edge = CGPoint(x: 0.72, y: -0.69)
     @State private var held = false
 
@@ -110,30 +111,45 @@ struct HoloSticker: View {
             face(light(at: timeline.date.timeIntervalSinceReferenceDate))
         }
         .frame(width: size, height: size)
-        .modifier(StickerPeel(curl: curl, edge: edge, size: size))
-        .shadow(color: .black.opacity(0.22), radius: size * 0.05, y: size * 0.035)
+        .modifier(StickerPeel(pull: pull, edge: edge, size: size))
+        // Held, it comes up off the page a little.
+        .shadow(color: .black.opacity(held ? 0.2 : 0.22), radius: size * (held ? 0.09 : 0.05), y: size * (held ? 0.07 : 0.035))
+        .scaleEffect(held ? 1.05 : 1)
+        .animation(.spring(response: 0.35, dampingFraction: 0.6), value: held)
         .contentShape(Circle())
         .gesture(DragGesture(minimumDistance: 0)
             .onChanged { touch in
-                guard !held else { return }
-                held = true
-                // The edge nearest the finger lifts.
-                let x = touch.startLocation.x - size / 2, y = touch.startLocation.y - size / 2
-                let length = hypot(x, y)
-                if length > size * 0.1 { edge = CGPoint(x: x / length, y: y / length) }
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { curl = size * 0.36 }
+                if !held {
+                    held = true
+                    // The edge nearest the finger lifts.
+                    let x = touch.startLocation.x - size / 2, y = touch.startLocation.y - size / 2
+                    let length = hypot(x, y)
+                    if length > size * 0.1 { edge = CGPoint(x: x / length, y: y / length) }
+                }
+                // It starts a little way up, and then the edge follows the finger.
+                var x = -edge.x * size * 0.27 + touch.translation.width * 0.6
+                var y = -edge.y * size * 0.27 + touch.translation.height * 0.6
+                // Only inwards, and not past the middle.
+                let inward = -(x * edge.x + y * edge.y)
+                if inward < size * 0.08 {
+                    x -= edge.x * (size * 0.08 - inward)
+                    y -= edge.y * (size * 0.08 - inward)
+                }
+                let length = hypot(x, y), most = size * 0.6
+                if length > most { x *= most / length; y *= most / length }
+                withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.72)) { pull = CGSize(width: x, height: y) }
             }
             .onEnded { _ in
                 held = false
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.62)) { curl = 0 }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { pull = .zero }
             })
         .accessibilityHidden(true)
         .onAppear {
             guard !reduceMotion else { return }
             tilt.start()
             // It lands with a corner up, and the corner is smoothed down.
-            curl = size * 0.3
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.6).delay(0.45)) { curl = 0 }
+            pull = CGSize(width: -edge.x * size * 0.36, height: -edge.y * size * 0.36)
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.8).delay(0.45)) { pull = .zero }
         }
         .onDisappear { tilt.stop() }
     }
@@ -289,30 +305,36 @@ struct HoloSticker: View {
     }
 }
 
-/// The sticker's edge peeled back and rolled over, showing its plain back: `paperCurl` from Design/Paper.metal.
+/// The sticker's edge peeled back and rolled over, showing its plain back: `stickerPeel` in Design/Sticker.metal.
 private struct StickerPeel: ViewModifier, Animatable {
-    var curl: CGFloat
+    /// How far, and which way, the edge has been pulled in.
+    var pull: CGSize
     /// Which edge: a direction out from the middle.
     var edge: CGPoint
     var size: CGFloat
 
-    nonisolated var animatableData: CGFloat {
-        get { curl }
-        set { curl = newValue }
+    nonisolated var animatableData: CGSize.AnimatableData {
+        get { pull.animatableData }
+        set { pull.animatableData = newValue }
     }
 
     func body(content: Content) -> some View {
-        // Room round the sticker, so the rolled edge is not cut off.
-        let room = size * 0.2
+        // Room round the sticker, so the rolled edge and its shadow are not cut off.
+        let room = size * 0.3
         let whole = size + room * 2
-        let corner = CGPoint(x: whole / 2 + edge.x * size * 0.5, y: whole / 2 + edge.y * size * 0.5)
-        let pull = CGPoint(x: -edge.x * curl, y: -edge.y * curl)
+        // The shape stops a little short of its frame.
+        let corner = CGPoint(x: whole / 2 + edge.x * size * 0.47, y: whole / 2 + edge.y * size * 0.47)
+        // A spring can carry the pull past flat and out the other side; the edge only ever comes inwards.
+        let inward = -(pull.width * edge.x + pull.height * edge.y)
         return content
             .padding(room)
-            .layerEffect(ShaderLibrary.paperCurl(.float2(whole, whole), .float2(corner), .float2(pull),
-                                                 .color(Color(hex: 0xE4E1EA))),
+            // One picture, so the edge, the foil and the mark peel together and not each by itself.
+            .compositingGroup()
+            .layerEffect(ShaderLibrary.stickerPeel(.float2(whole, whole), .float2(corner),
+                                                   .float2(pull.width, pull.height), .float(size * 0.055),
+                                                   .color(Color(hex: 0xD3D1DB))),
                          maxSampleOffset: CGSize(width: whole, height: whole),
-                         isEnabled: curl > 0.5)
+                         isEnabled: inward > 0.5)
             .padding(-room)
     }
 }
