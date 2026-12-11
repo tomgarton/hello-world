@@ -120,7 +120,7 @@ static float peelBack(float2 p, float2 axis, float2 n, float R, float2 size, Swi
     return peelCover(foot + n * along, size, layer);
 }
 
-[[ stitchable ]] half4 stickerPeel(float2 position, SwiftUI::Layer layer, float2 size, float2 corner, float2 pull, float radius, half4 back) {
+[[ stitchable ]] half4 stickerPeel(float2 position, SwiftUI::Layer layer, float2 size, float2 corner, float2 pull, float radius, half4 back, float sheen) {
     float len = length(pull);
     if (len < 0.5) { return layer.sample(position); }
     float2 n = -pull / len;                       // towards the edge that is lifted
@@ -147,12 +147,12 @@ static float peelBack(float2 p, float2 axis, float2 n, float R, float2 size, Swi
     float2 fall = float2(0.35, 0.7) * R + float2(1.0, 2.0);
     float soft = 2.0 + R * 0.5;
     float shade = 0.0;
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 28; i++) {
         float turn = float(i) * 2.39996;
-        float reach = sqrt((float(i) + 0.5) / 12.0) * soft;
+        float reach = sqrt((float(i) + 0.5) / 28.0) * soft;
         shade += peelBack(position - fall + float2(cos(turn), sin(turn)) * reach, axis, n, R, size, layer);
     }
-    shade = shade / 12.0 * 0.42;
+    shade = shade / 28.0 * 0.42;
     // Close under the roll it is darkest.
     if (d < 0.0) { shade = max(shade, 0.3 * exp(d / (R * 0.8)) * float(under.a)); }
     half4 colour = half4(under.rgb * half(1.0 - shade), under.a + (1.0 - under.a) * half(shade * 0.75));
@@ -164,12 +164,13 @@ static float peelBack(float2 p, float2 axis, float2 n, float R, float2 size, Swi
         if (d >= 0.0) {
             float a = asin(clamp(d / R, 0.0, 1.0));
             // Round the roll: bright where it faces up, a line of sheen along it, dark where it turns under.
-            light = 0.62 + 0.3 * cos(a) + 0.22 * exp(-pow((a - 0.5) / 0.2, 2.0));
+            light = 0.62 + 0.3 * cos(a) + 0.22 * sheen * exp(-pow((a - 0.5) / 0.2, 2.0));
         } else {
             // Lying flat: a touch darker next to the roll, where it is still coming down.
             light = 0.98 - 0.1 * exp(d / (R * 1.2));
         }
-        float grain = foilHash(floor(position * 2.0)) * 0.03 - 0.015;
+        float rough = 0.03 + 0.05 * (1.0 - sheen);    // paper is rougher than vinyl
+        float grain = (foilHash(floor(position * 2.0)) - 0.5) * rough;
         half3 paper = back.rgb * half(light + grain);
         colour = half4(mix(colour.rgb, paper, half(cover)), max(colour.a, half(cover)));
     }

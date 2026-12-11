@@ -48,6 +48,48 @@ enum StickerFinish: String, CaseIterable {
     static var trial: StickerFinish? { StickerFinish(rawValue: UserDefaults.standard.string(forKey: "debugSticker") ?? "") }
 }
 
+/// What the sticker is made of, after the materials in the peel sticker Tom pointed to (React Bits): it
+/// changes how the edge rolls and what the back looks like. Vinyl unless said: "-debugStickerStock thick|paper".
+enum StickerStock: String, CaseIterable {
+    /// Thin glossy vinyl: a tight roll, a grey back with a line of sheen.
+    case vinyl
+    /// Thick vinyl: a wide, slow roll that lifts further off the page.
+    case thick
+    /// Paper: the tightest roll, a cream back with a grain and no sheen.
+    case paper
+
+    var title: String {
+        switch self {
+        case .vinyl: "Vinyl"
+        case .thick: "Thick vinyl"
+        case .paper: "Paper"
+        }
+    }
+
+    /// The roll's radius, as a share of the sticker's width.
+    var roll: CGFloat {
+        switch self {
+        case .vinyl: 0.055
+        case .thick: 0.1
+        case .paper: 0.035
+        }
+    }
+
+    var back: Color {
+        switch self {
+        case .vinyl, .thick: Color(hex: 0xD3D1DB)
+        case .paper: Color(hex: 0xEFE6D2)
+        }
+    }
+
+    var sheen: CGFloat { self == .paper ? 0 : 1 }
+
+    /// How far it comes up off the page when held.
+    var lift: CGFloat { self == .thick ? 1.08 : 1.05 }
+
+    static var trial: StickerStock { StickerStock(rawValue: UserDefaults.standard.string(forKey: "debugStickerStock") ?? "") ?? .vinyl }
+}
+
 /// Where the light is, from how the phone is held: each way from -1 to 1.
 @MainActor
 final class StickerTilt {
@@ -92,6 +134,7 @@ struct HoloSticker: View {
     /// The picture in the middle: an activity icon's name.
     var emblem: String? = "icon-milestone"
     var size: CGFloat = 170
+    var stock = StickerStock.trial
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tilt = StickerTilt()
@@ -100,6 +143,8 @@ struct HoloSticker: View {
     @State private var pull = CGSize.zero
     @State private var edge = CGPoint(x: 0.72, y: -0.69)
     @State private var held = false
+    /// Where the finger is while it is held, each way from -1 to 1 across the sticker.
+    @State private var finger = CGPoint.zero
 
     /// The first try at the foil, without the shader.
     private static var drawn: Bool { UserDefaults.standard.string(forKey: "debugStickerFoil") == "drawn" }
@@ -111,10 +156,10 @@ struct HoloSticker: View {
             face(light(at: timeline.date.timeIntervalSinceReferenceDate))
         }
         .frame(width: size, height: size)
-        .modifier(StickerPeel(pull: pull, edge: edge, size: size))
+        .modifier(StickerPeel(pull: pull, edge: edge, size: size, stock: stock))
         // Held, it comes up off the page a little.
         .shadow(color: .black.opacity(held ? 0.2 : 0.22), radius: size * (held ? 0.09 : 0.05), y: size * (held ? 0.07 : 0.035))
-        .scaleEffect(held ? 1.05 : 1)
+        .scaleEffect(held ? stock.lift : 1)
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: held)
         .contentShape(Circle())
         .gesture(DragGesture(minimumDistance: 0)
@@ -126,6 +171,7 @@ struct HoloSticker: View {
                     let length = hypot(x, y)
                     if length > size * 0.1 { edge = CGPoint(x: x / length, y: y / length) }
                 }
+                finger = CGPoint(x: (touch.location.x - size / 2) / (size / 2), y: (touch.location.y - size / 2) / (size / 2))
                 // It starts a little way up, and then the edge follows the finger.
                 var x = -edge.x * size * 0.27 + touch.translation.width * 0.6
                 var y = -edge.y * size * 0.27 + touch.translation.height * 0.6
@@ -154,11 +200,22 @@ struct HoloSticker: View {
         .onDisappear { tilt.stop() }
     }
 
-    /// Where the light is. From the tilt on a phone; a slow drift where there is none; fixed with Reduce Motion.
+    /// Where the light is. It follows the tilt on a phone, and a slow drift where there is none (the
+    /// simulator). On top of either, the foil answers the hand: the light goes to the finger while the
+    /// sticker is held, and shifts as the edge is peeled back, since foil that bends catches the light
+    /// differently. Fixed with Reduce Motion, apart from the hand.
     private func light(at time: Double) -> CGPoint {
-        if reduceMotion { return CGPoint(x: 0.3, y: -0.25) }
-        if tilt.live { return CGPoint(x: tilt.x, y: tilt.y) }
-        return CGPoint(x: sin(time * 0.9) * 0.9, y: cos(time * 0.65) * 0.7)
+        var x = 0.3, y = -0.25
+        if !reduceMotion {
+            if tilt.live { x = tilt.x; y = tilt.y } else { x = sin(time * 0.9) * 0.9; y = cos(time * 0.65) * 0.7 }
+        }
+        if held {
+            x = x * 0.35 + finger.x
+            y = y * 0.35 + finger.y
+        }
+        x += pull.width / size * 1.6
+        y += pull.height / size * 1.6
+        return CGPoint(x: max(-1.4, min(1.4, x)), y: max(-1.4, min(1.4, y)))
     }
 
     private func face(_ light: CGPoint) -> some View {
@@ -312,6 +369,7 @@ private struct StickerPeel: ViewModifier, Animatable {
     /// Which edge: a direction out from the middle.
     var edge: CGPoint
     var size: CGFloat
+    var stock = StickerStock.vinyl
 
     nonisolated var animatableData: CGSize.AnimatableData {
         get { pull.animatableData }
@@ -331,8 +389,8 @@ private struct StickerPeel: ViewModifier, Animatable {
             // One picture, so the edge, the foil and the mark peel together and not each by itself.
             .compositingGroup()
             .layerEffect(ShaderLibrary.stickerPeel(.float2(whole, whole), .float2(corner),
-                                                   .float2(pull.width, pull.height), .float(size * 0.055),
-                                                   .color(Color(hex: 0xD3D1DB))),
+                                                   .float2(pull.width, pull.height), .float(size * stock.roll),
+                                                   .color(stock.back), .float(stock.sheen)),
                          maxSampleOffset: CGSize(width: whole, height: whole),
                          isEnabled: inward > 0.5)
             .padding(-room)
