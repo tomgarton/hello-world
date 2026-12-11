@@ -81,8 +81,12 @@ struct FirstMoment: View {
                     .opacity(arrived ? 1 : 0)
                     if opened {
                         VStack(spacing: 6) {
-                            Text("A first").displayFont(48)
-                            Text("\(name): \(title)")
+                            // The thing itself is the heading, then whose it is (Tom, 11 December 2026).
+                            Text(title).displayFont(48)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(3)
+                                .minimumScaleFactor(0.6)
+                            Text(name)
                                 .font(.title3.weight(.semibold))
                                 .multilineTextAlignment(.center)
                         }
@@ -121,7 +125,7 @@ struct FirstMoment: View {
                 })
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(opened ? "A first. \(name): \(title)" : "A first for \(name), wrapped")
+        .accessibilityLabel(opened ? "\(title). \(name)" : "A first for \(name), wrapped")
         .accessibilityHint(opened ? "" : "Opens it")
         .accessibilityAddTraits(opened ? [] : .isButton)
         .accessibilityAction { if opened { onDone() } else { open() } }
@@ -406,7 +410,7 @@ struct FirstMockHook: ViewModifier {
             if showing, let child = children.first {
                 // "-debugFirstColour 3" tries another child colour.
                 let index = UserDefaults.standard.string(forKey: "debugFirstColour").flatMap { Int16($0) } ?? child.colourIndex
-                FirstMoment(name: child.displayName, title: "First smile", colour: Palette.childColour(index)) {
+                FirstMoment(name: child.displayName, title: UserDefaults.standard.string(forKey: "debugFirstTitle") ?? "First smile", colour: Palette.childColour(index)) {
                     withAnimation(.easeOut(duration: 0.25)) { showing = false }
                 }
                 .transition(.opacity)
