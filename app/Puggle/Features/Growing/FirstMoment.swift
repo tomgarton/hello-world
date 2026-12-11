@@ -63,7 +63,11 @@ struct FirstMoment: View {
                     .ignoresSafeArea()
                 VStack(spacing: 14) {
                     ZStack {
-                        if opened {
+                        if opened, let finish = StickerFinish.trial {
+                            // A trial: the app's own die-cut sticker with a foil finish that answers the light.
+                            HoloSticker(finish: finish, size: 176)
+                                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        } else if opened {
                             // What was inside: the milestone's own mark, as a round stamp.
                             ActivityIcon(.milestone, size: 76)
                                 .frame(width: 150, height: 150)
@@ -491,7 +495,9 @@ struct FirstMockHook: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            if showing, let child = children.first {
+            if StickerFinishGallery.showing {
+                StickerFinishGallery(colour: Palette.childColour(UserDefaults.standard.string(forKey: "debugFirstColour").flatMap { Int16($0) } ?? 0))
+            } else if showing, let child = children.first {
                 // "-debugFirstColour 3" tries another child colour.
                 let index = UserDefaults.standard.string(forKey: "debugFirstColour").flatMap { Int16($0) } ?? child.colourIndex
                 FirstMoment(name: child.displayName, title: UserDefaults.standard.string(forKey: "debugFirstTitle") ?? "First smile", colour: Palette.childColour(index), when: "11 December 2026, at \(child.ageText(at: .now))") {

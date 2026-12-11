@@ -1,0 +1,246 @@
+import CoreMotion
+import SwiftUI
+
+/// The finishes a shiny sticker can have, still to choose (Tom, 11 December 2026). The names are the trade's:
+///
+/// - **holo**: the whole face is foil. Its colours slide as it tilts and a band of glare crosses it.
+/// - **reverse**: the foil is the surround; the picture sits on a plain paper plate in the middle.
+/// - **cosmos**: foil with a scatter of soft dots and quatrefoils that light up in turn as it tilts.
+/// - **glitter**: a speckle of tiny flakes that glint one by one; little rainbow, no glare band.
+///
+/// Sparkles are the quatrefoil from Puggle's clip, never a plain star. To see all four: "-debugStickerGallery 1".
+/// To put one on a new milestone: "-debugSticker holo|reverse|cosmos|glitter".
+enum StickerFinish: String, CaseIterable {
+    case holo, reverse, cosmos, glitter
+
+    var title: String {
+        switch self {
+        case .holo: "Holo"
+        case .reverse: "Reverse holo"
+        case .cosmos: "Cosmos"
+        case .glitter: "Glitter"
+        }
+    }
+
+    /// The one asked for at launch, if any.
+    static var trial: StickerFinish? { StickerFinish(rawValue: UserDefaults.standard.string(forKey: "debugSticker") ?? "") }
+}
+
+/// Where the light is, from how the phone is held: each way from -1 to 1.
+@MainActor
+final class StickerTilt {
+    private let motion = CMMotionManager()
+    private var reference: (roll: Double, pitch: Double)?
+    private(set) var x = 0.0
+    private(set) var y = 0.0
+    /// The phone can tell how it is held. The simulator cannot, and the light drifts by itself there.
+    private(set) var live = false
+
+    func start() {
+        guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
+        motion.deviceMotionUpdateInterval = 1 / 30
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+            guard let attitude = data?.attitude else { return }
+            let roll = attitude.roll, pitch = attitude.pitch
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // However it is held when the sticker appears is level.
+                let start = self.reference ?? (roll, pitch)
+                self.reference = start
+                self.x = max(-1, min(1, (roll - start.roll) * 2.2))
+                self.y = max(-1, min(1, (pitch - start.pitch) * 2.2))
+                self.live = true
+            }
+        }
+    }
+
+    func stop() {
+        motion.stopDeviceMotionUpdates()
+        reference = nil
+        live = false
+    }
+}
+
+/// A die-cut sticker with a foil face that answers the light. The same white edge, soft shape and shadow as
+/// `StickerView`; this one moves. Still with Reduce Motion.
+struct HoloSticker: View {
+    var shape = "shape-quatrefoil"
+    var foil: Foil = .rainbow
+    var finish: StickerFinish = .holo
+    /// The picture in the middle: an activity icon's name.
+    var emblem: String? = "icon-milestone"
+    var size: CGFloat = 170
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var tilt = StickerTilt()
+
+    private var mask: some View { Image(shape).resizable().scaledToFit() }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+            face(light(at: timeline.date.timeIntervalSinceReferenceDate))
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.22), radius: size * 0.05, y: size * 0.035)
+        .accessibilityHidden(true)
+        .onAppear { if !reduceMotion { tilt.start() } }
+        .onDisappear { tilt.stop() }
+    }
+
+    /// Where the light is. From the tilt on a phone; a slow drift where there is none; fixed with Reduce Motion.
+    private func light(at time: Double) -> CGPoint {
+        if reduceMotion { return CGPoint(x: 0.3, y: -0.25) }
+        if tilt.live { return CGPoint(x: tilt.x, y: tilt.y) }
+        return CGPoint(x: sin(time * 0.9) * 0.9, y: cos(time * 0.65) * 0.7)
+    }
+
+    private func face(_ light: CGPoint) -> some View {
+        ZStack {
+            // The die-cut edge.
+            mask.foregroundStyle(.white)
+            ZStack {
+                foilBase(light)
+                switch finish {
+                case .holo, .reverse:
+                    pressedPattern
+                    glare(light)
+                case .cosmos:
+                    specks(light, count: 44, glitter: false)
+                    glare(light).opacity(0.5)
+                case .glitter:
+                    specks(light, count: 420, glitter: true)
+                }
+                // The top of the sticker is always a little lit.
+                LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0)], startPoint: .top, endPoint: .center)
+            }
+            .mask(mask)
+            .scaleEffect(0.87)
+            if finish == .reverse {
+                // The picture's own plate: plain paper, not foil.
+                Circle().fill(Palette.fixedPaper)
+                    .overlay(Circle().strokeBorder(Palette.fixedInk.opacity(0.14), lineWidth: 1))
+                    .frame(width: size * 0.4, height: size * 0.4)
+            }
+            if let emblem {
+                let side = size * (finish == .reverse ? 0.3 : 0.38)
+                ActivityIcon(named: emblem, size: side)
+                    .frame(width: side, height: side)
+                    .environment(\.colorScheme, .light)
+            }
+        }
+    }
+
+    /// The colours light splits into on foil: stronger than the pastel foils, and laid over them.
+    private static let spectrum: [Color] = [0xFF8FB1, 0xFFC46B, 0xF6F08A, 0x8DE8B0, 0x7CC8FF, 0xB49CFF, 0xFF8FB1].map { Color(hex: $0) }
+
+    /// The foil: its own pastel colours sliding one way, a rainbow turning under them, and bands of the
+    /// spectrum that run across as the light moves.
+    private func foilBase(_ light: CGPoint) -> some View {
+        let slide = finish == .glitter ? 0.12 : 0.45
+        let colours = foil.colours + [foil.colours[0]]
+        // The bands run corner to corner and travel a full colour or two across the tilt.
+        let run = light.x * 0.9 + light.y * 0.5
+        return ZStack {
+            LinearGradient(colors: colours,
+                           startPoint: UnitPoint(x: light.x * slide, y: light.y * slide),
+                           endPoint: UnitPoint(x: 1 + light.x * slide, y: 1 + light.y * slide))
+            if finish != .glitter {
+                AngularGradient(colors: Self.spectrum,
+                                center: UnitPoint(x: 0.5 + light.x * 0.35, y: 0.5 + light.y * 0.35),
+                                angle: .degrees(light.x * 140 + light.y * 60))
+                    .opacity(finish == .cosmos ? 0.35 : 0.3)
+                LinearGradient(colors: Self.spectrum + Self.spectrum.dropFirst(),
+                               startPoint: UnitPoint(x: -1 + run, y: -0.6 + run * 0.6),
+                               endPoint: UnitPoint(x: 1 + run, y: 0.6 + run * 0.6))
+                    .blendMode(.overlay)
+                    .opacity(0.8)
+            }
+            if finish == .cosmos {
+                // Cosmos foil is deeper, so its lights have something to shine against.
+                Color(hex: 0x4E4A9A).opacity(0.38)
+            }
+        }
+    }
+
+    /// The repeat pressed into printed foil: quatrefoils, as on the potty chart's stickers.
+    private var pressedPattern: some View {
+        VStack(spacing: size * 0.03) {
+            ForEach(0..<6, id: \.self) { row in
+                HStack(spacing: size * 0.03) {
+                    ForEach(0..<6, id: \.self) { _ in
+                        Quatrefoil().fill(.white.opacity(0.22)).frame(width: size * 0.15, height: size * 0.15)
+                    }
+                }
+                .offset(x: row.isMultiple(of: 2) ? 0 : size * 0.09)
+            }
+        }
+        .rotationEffect(.degrees(-20))
+    }
+
+    /// A band of glare that crosses the face as the light moves.
+    private func glare(_ light: CGPoint) -> some View {
+        let at = 0.5 + light.x * 0.48
+        return LinearGradient(stops: [
+            .init(color: .white.opacity(0), location: max(0, at - 0.2)),
+            .init(color: .white.opacity(0.55), location: min(1, max(0, at))),
+            .init(color: .white.opacity(0), location: min(1, at + 0.2)),
+        ], startPoint: UnitPoint(x: 0, y: 0.2 + light.y * 0.2), endPoint: UnitPoint(x: 1, y: 0.8 - light.y * 0.2))
+    }
+
+    /// Lights in the foil that come up one by one as it turns. Each has its own place and its own angle at
+    /// which it catches the light, worked out from its number, so nothing is stored between frames.
+    private func specks(_ light: CGPoint, count: Int, glitter: Bool) -> some View {
+        Canvas { canvas, area in
+            let palette = foil.colours
+            for index in 0..<count {
+                func part(_ salt: Double) -> Double {
+                    let value = sin(Double(index) * 12.9898 + salt * 78.233) * 43758.5453
+                    return value - floor(value)
+                }
+                let x = part(1) * area.width, y = part(2) * area.height
+                // How nearly this one faces the light just now.
+                let facing = 0.5 + 0.5 * cos(part(3) * 2 * .pi + light.x * 4.2 + light.y * 3.1)
+                let glow = pow(facing, glitter ? 9 : 4)
+                if glitter {
+                    let side = 1.2 + part(4) * 2.0
+                    let rect = CGRect(x: x - side / 2, y: y - side / 2, width: side, height: side)
+                    let lit = index.isMultiple(of: 3) ? Color.white : palette[index % palette.count]
+                    // Unlit flakes are still there: a faint grain.
+                    canvas.fill(Path(roundedRect: rect, cornerRadius: side * 0.3), with: .color(.white.opacity(0.16)))
+                    canvas.fill(Path(roundedRect: rect.insetBy(dx: -glow, dy: -glow), cornerRadius: side * 0.3),
+                                with: .color(lit.opacity(glow)))
+                } else {
+                    let big = index.isMultiple(of: 3)
+                    let side = big ? area.width * (0.07 + part(4) * 0.06) : area.width * (0.018 + part(4) * 0.03)
+                    let rect = CGRect(x: x - side / 2, y: y - side / 2, width: side, height: side)
+                    let path = big ? Quatrefoil().path(in: rect) : Path(ellipseIn: rect)
+                    canvas.fill(path, with: .color(.white.opacity(0.12 + 0.88 * glow)))
+                }
+            }
+        }
+    }
+}
+
+/// All four finishes side by side on a child's colour, for choosing: "-debugStickerGallery 1".
+struct StickerFinishGallery: View {
+    var colour = Palette.childColour(0)
+
+    static var showing: Bool { UserDefaults.standard.bool(forKey: "debugStickerGallery") }
+
+    var body: some View {
+        ZStack {
+            colour.ignoresSafeArea()
+            Grid(horizontalSpacing: 22, verticalSpacing: 30) {
+                GridRow { cell(.holo); cell(.reverse) }
+                GridRow { cell(.cosmos); cell(.glitter) }
+            }
+        }
+    }
+
+    private func cell(_ finish: StickerFinish) -> some View {
+        VStack(spacing: 12) {
+            HoloSticker(finish: finish, size: 158)
+            Text(finish.title).font(.headline).foregroundStyle(Palette.fixedInk)
+        }
+    }
+}
