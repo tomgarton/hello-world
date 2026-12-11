@@ -12,7 +12,7 @@ import SwiftUI
 /// To see them: "-debugFirst show" opens the moment over Today for the first child; "-debugFirst wrap" uses
 /// it for a milestone added in a child's milestones, in place of the yellow hooray; "-debugDrift 1" puts the
 /// drifting shapes in the sky on Today and behind the drawings in the first-time cards; "-debugParcel flat"
-/// brings back the first drawing of the parcel; "-debugRibbon ink|child|red|contrast" tries a ribbon colour and
+/// brings back the first drawing of the parcel; "-debugRibbon ink|red|contrast" tries another ribbon colour and
 /// "-debugFirstColour 0...7" a child colour.
 struct FirstMoment: View {
     let name: String
@@ -164,14 +164,14 @@ private struct GiftBox: View {
     /// The first drawing, kept: "-debugParcel flat".
     static var flat: Bool { UserDefaults.standard.string(forKey: "debugParcel") == "flat" }
 
-    /// The ribbon's colour, still to choose: "-debugRibbon ink" (the first, dark brown), "child" (a deep shade
-    /// of the child's own colour), "red", or "contrast" (the colour across the wheel from the child's).
+    /// The ribbon is a deep shade of the child's own colour (Tom, 11 December 2026). The others are kept:
+    /// "-debugRibbon ink" (the first, dark brown), "red", or "contrast" (the colour across the wheel).
     private var ribbon: Color {
         switch UserDefaults.standard.string(forKey: "debugRibbon") {
-        case "child": colour.shifted(hue: 0, saturation: 2.2, add: 0.2, brightness: 0.6)
+        case "ink": Palette.fixedInk
         case "red": Palette.waratahFill
         case "contrast": colour.shifted(hue: 0.5, saturation: 2.2, add: 0.2, brightness: 0.72)
-        default: Palette.fixedInk
+        default: colour.shifted(hue: 0, saturation: 2.2, add: 0.2, brightness: 0.6)
         }
     }
 
