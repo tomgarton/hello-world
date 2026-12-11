@@ -59,8 +59,13 @@ struct FirstMoment: View {
                 DriftField(tint: .white, count: 14)
                     .opacity(covered ? 1 : 0)
                     .ignoresSafeArea()
-                ParticleBurst(kind: .milestone, trigger: opened, from: UnitPoint(x: 0.5, y: 0.42))
-                    .ignoresSafeArea()
+                if PaperConfetti<Bool>.chosen {
+                    PaperConfetti(trigger: opened, from: UnitPoint(x: 0.5, y: 0.42))
+                        .ignoresSafeArea()
+                } else {
+                    ParticleBurst(kind: .milestone, trigger: opened, from: UnitPoint(x: 0.5, y: 0.42))
+                        .ignoresSafeArea()
+                }
                 VStack(spacing: 14) {
                     ZStack {
                         if opened, UserDefaults.standard.string(forKey: "debugSticker") != "paper" {

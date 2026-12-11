@@ -105,3 +105,7 @@ Uploaded with `zsh tools/testflight.sh` from `55c065c5`, pushed to GitHub first 
 ## Milk, first-time cards and the scene on swipe up, sent 9 December 2026
 
 Uploaded with `zsh tools/testflight.sh` from `35186f89` and accepted for processing. It carries the milk bar for a tin with its own headings and a range of feeds, the sheet behind the milk line, the three first-time cards with their movement, and Puggle and her friends staying in place when the app is swiped up. No change to what is stored, so no schema deploy was needed. Not in it: the greeting in place and the wash for a changed scene, which came after.
+
+## Build of 11 December 2026: the wrapped milestone and its sticker
+
+Uploaded with `zsh tools/testflight.sh` from `346cca92`, pushed to GitHub first with Tom's yes, and accepted for processing at 19:15 ACDT. Since the build of 9 December it adds: the return after a long while, a new milestone that arrives wrapped as a present on the child's colour and opens to a paper sheet, the foil sticker inside it (glitter, holo or cosmos by the kind of moment) that answers the phone's tilt and peels under a finger. No change to the data model, so nothing to deploy in CloudKit. The paper confetti is not in this build.
