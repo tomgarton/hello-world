@@ -24,12 +24,13 @@ struct FirstMoment: View {
     var when: String? = nil
     let onDone: () -> Void
 
-    /// How the opened moment is laid out, still to choose: "-debugFirstLayout plain" (as first built: the
-    /// words in the middle, Continue alone at the foot), "lines" (lifted a little, with when it happened
-    /// under the name), or "page" (a sheet of paper comes up from the foot holding the words and Continue,
-    /// and the stamp sits in the colour above it).
+    /// How the opened moment is laid out. "page" is the one in use (Tom, 11 December 2026): a sheet of paper
+    /// comes up from the foot holding the child, the heading, when it happened and Continue, and the stamp
+    /// sits in the colour above it. The others are kept behind "-debugFirstLayout": "plain" (as first built:
+    /// the words in the middle, Continue alone at the foot) and "lines" (lifted a little, with when it
+    /// happened under the name).
     private enum Layout: String { case plain, lines, page }
-    private var layout: Layout { Layout(rawValue: UserDefaults.standard.string(forKey: "debugFirstLayout") ?? "") ?? .plain }
+    private var layout: Layout { Layout(rawValue: UserDefaults.standard.string(forKey: "debugFirstLayout") ?? "") ?? .page }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The colour has covered the screen.
