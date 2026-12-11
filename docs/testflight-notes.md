@@ -2,6 +2,24 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Build of 11 December 2026
+
+What's new: a new milestone arrives wrapped, with a shiny sticker inside.
+
+Please try:
+
+- Adding a milestone from Family, then a child, then Milestones. The screen fills with the child's colour and a present. Tap the present.
+- Tilting the phone with the sticker showing. The light on the foil follows the tilt.
+- Touching and holding the sticker's edge, then dragging in. The edge peels back and follows the finger.
+- Adding different milestones. "First food" gives a glitter sticker, "First steps" a holo one, and "First birthday" a cosmos one.
+- Opening the app after a day or more away.
+
+Good to know:
+
+- A milestone added from the plus on Today or from the book does not show the present yet.
+- The sticker is not kept anywhere after Continue.
+- Night colours and Reduce Motion have not been checked for the sticker.
+
 ## Build of 9 December 2026
 
 What's new: the milk bar reads more tins, a sheet behind the milk line, and cards that show a new thing once.
