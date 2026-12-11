@@ -43,6 +43,8 @@ struct FirstMoment: View {
     @State private var pressed = false
     /// How tall the sheet of paper is, so the stamp can sit in the middle of what is left.
     @State private var pageHeight: CGFloat = 250
+    /// The border of colour left round the paper.
+    private let edge: CGFloat = 8
 
     var body: some View {
         GeometryReader { area in
@@ -116,16 +118,21 @@ struct FirstMoment: View {
                             .frame(height: 1.5)
                         continueButton
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 24 + edge)
                     .padding(.top, 32)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, area.safeAreaInsets.bottom > 0 ? 6 : 18)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { pageHeight = $0 }
-                    // The paper runs to the foot of the screen, under the home bar, like the app's sheets
-                    // (Tom, 11 December 2026): only its top corners are round.
+                    // The paper keeps a narrow border of the colour all round, and fills what the phone
+                    // allows: it runs down past the home bar, and its lower corners follow the screen's
+                    // (Tom, 11 December 2026).
                     .background {
-                        UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous)
+                        let round = area.safeAreaInsets.bottom > 0
+                        UnevenRoundedRectangle(topLeadingRadius: 36, bottomLeadingRadius: round ? 54 : 30,
+                                               bottomTrailingRadius: round ? 54 : 30, topTrailingRadius: 36, style: .continuous)
                             .fill(Palette.fixedPaper)
-                            .shadow(color: .black.opacity(0.12), radius: 18, y: -2)
+                            .shadow(color: .black.opacity(0.12), radius: 18, y: 4)
+                            .padding(.horizontal, edge)
+                            .padding(.bottom, edge)
                             .ignoresSafeArea(edges: .bottom)
                     }
                     .frame(maxHeight: .infinity, alignment: .bottom)
