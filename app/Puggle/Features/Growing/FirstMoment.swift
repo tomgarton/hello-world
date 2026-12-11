@@ -63,12 +63,12 @@ struct FirstMoment: View {
                     .ignoresSafeArea()
                 VStack(spacing: 14) {
                     ZStack {
-                        if opened, let finish = StickerFinish.trial {
-                            // A trial: the app's own die-cut sticker with a foil finish that answers the light.
-                            HoloSticker(finish: finish, size: 176)
+                        if opened, UserDefaults.standard.string(forKey: "debugSticker") != "paper" {
+                            // The app's own die-cut sticker. Its foil goes by the kind of moment.
+                            HoloSticker(finish: StickerFinish.trial ?? .milestone(title), size: 176)
                                 .transition(.scale(scale: 0.4).combined(with: .opacity))
                         } else if opened {
-                            // What was inside: the milestone's own mark, as a round stamp.
+                            // The round paper stamp that came before the sticker, kept: "-debugSticker paper".
                             ActivityIcon(.milestone, size: 76)
                                 .frame(width: 150, height: 150)
                                 .background(Palette.fixedPaper, in: Circle())

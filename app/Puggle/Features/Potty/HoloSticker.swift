@@ -26,6 +26,24 @@ enum StickerFinish: String, CaseIterable {
         }
     }
 
+    /// Which finish a milestone's sticker has: the ladder Tom chose on 11 December 2026. It goes by the kind
+    /// of moment and nothing else, so the same moment always gives the same finish, for every child. Nothing
+    /// is by chance, nothing is counted, and no sticker is ever called rare.
+    ///
+    /// - once-only days (the day they were born, a birthday): **cosmos**
+    /// - small firsts (a food, a tooth, a night slept through): **glitter**
+    /// - every other milestone, and anything a parent types in: **holo**
+    /// - a milestone with the child's own picture on the plate: **reverse** (no milestone has a picture yet)
+    ///
+    /// Everyday stickers on the potty chart stay plain foil (`StickerView`).
+    static func milestone(_ title: String, hasPicture: Bool = false) -> StickerFinish {
+        let words = title.lowercased()
+        if ["born", "birthday", "birth day"].contains(where: words.contains) { return .cosmos }
+        if hasPicture { return .reverse }
+        if ["food", "tooth", "teeth", "slept through", "bath", "haircut"].contains(where: words.contains) { return .glitter }
+        return .holo
+    }
+
     /// The one asked for at launch, if any.
     static var trial: StickerFinish? { StickerFinish(rawValue: UserDefaults.standard.string(forKey: "debugSticker") ?? "") }
 }
