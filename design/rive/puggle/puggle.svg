@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 300" width="240" height="300">
+  <g id="body" transform="translate(120 290)">
+    <g id="tail" transform="translate(42 -51)">
+      <g id="tail-art" transform="translate(-162 -239)">
+        <path d="M152.2 234.9 Q166.8 215.9 186.5 206.5 Q212.5 195.0 219.6 208.2 Q226.6 221.4 202.5 236.5 Q183.7 247.7 159.8 249.1 Z" fill="#8A5A3C" stroke="#5E3A24" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M188.8 215.5 Q196.5 220.5 196.4 229.6 M201.8 209.7 Q209.0 213.8 208.4 222.1" fill="none" stroke="#5E3A24" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+    </g>
+    <g id="leg-left" transform="translate(-20 -44)">
+      <g id="leg-left-art" transform="translate(-100 -246)">
+        <rect x="86" y="244" width="28" height="34" rx="11" fill="#8A5A3C" stroke="#5E3A24" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="foot-left" transform="translate(0 28)">
+        <g id="foot-left-art" transform="translate(-100 -274)">
+          <path d="M91 273 L109 273 Q120 277 119 285 Q119 292 112.5 291 Q109.5 287 106.3 291 Q100 294 93.7 291 Q90.5 287 87.5 291 Q81 292 81 285 Q80 277 91 273 Z" fill="#6E7F8D" stroke="#465668" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="butt" transform="rotate(7 100 274)"/>
+          <path d="M93.7 290 L95.275 283" fill="none" stroke="#465668" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(7 100 274)"/>
+          <path d="M106.3 290 L104.725 283" fill="none" stroke="#465668" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(7 100 274)"/>
+        </g>
+      </g>
+    </g>
+    <g id="leg-right" transform="translate(20 -44)">
+      <g id="leg-right-art" transform="translate(-140 -246)">
+        <rect x="126" y="244" width="28" height="34" rx="11" fill="#8A5A3C" stroke="#5E3A24" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="foot-right" transform="translate(0 28)">
+        <g id="foot-right-art" transform="translate(-140 -274)">
+          <path d="M131 273 L149 273 Q160 277 159 285 Q159 292 152.5 291 Q149.5 287 146.3 291 Q140 294 133.7 291 Q130.5 287 127.5 291 Q121 292 121 285 Q120 277 131 273 Z" fill="#6E7F8D" stroke="#465668" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="butt" transform="rotate(-7 140 274)"/>
+          <path d="M133.7 290 L135.27499999999998 283" fill="none" stroke="#465668" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-7 140 274)"/>
+          <path d="M146.3 290 L144.72500000000002 283" fill="none" stroke="#465668" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-7 140 274)"/>
+        </g>
+      </g>
+    </g>
+    <g id="upper" transform="translate(0 -38)">
+      <g id="dress" transform="translate(0 0)">
+        <g id="dress-art" transform="translate(-120 -252)">
+          <path d="M88 166 Q120 156 152 166 L180 244 Q182 254 170 254 L70 254 Q58 254 60 244 Z" fill="#2A62B8" stroke="#1B4387" stroke-width="7" stroke-linejoin="round" stroke-linecap="butt"/>
+          <path d="M100 210 L140 210 L140 219 C140 240.3 100 240.3 100 219 Z" fill="#8FB4E3" stroke="#1B4387" stroke-width="5" stroke-linejoin="round" stroke-linecap="butt"/>
+        </g>
+      </g>
+      <g id="arm-left" transform="translate(-32 -74)">
+        <g id="arm-left-art" transform="translate(-88 -178)">
+          <path d="M88 178 Q79.9 188.4 70.4 197.4" fill="none" stroke="#1B4387" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
+        </g>
+        <g id="forearm-left" transform="translate(-17.599999999999994 19.400000000000006)">
+          <g id="forearm-left-art" transform="translate(-70.4 -197.4)">
+            <path d="M70.4 197.4 Q63.8 203.8 56.4 209.3" fill="none" stroke="#1B4387" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+          <g id="forearm-left-top" transform="translate(0.0 0.0)">
+            <g id="forearm-left-top-art" transform="translate(-70.4 -197.4)">
+              <path d="M70.4 197.4 Q60.9 206.4 50 214" fill="none" stroke="#2A62B8" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+              <path d="M53.6 198.1 L66.1 216.2" fill="none" stroke="#1B4387" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+              <ellipse cx="50" cy="214" rx="12.5" ry="12.5" fill="#8A5A3C" stroke="#5E3A24" stroke-width="5" stroke-linejoin="round" stroke-linecap="butt"/>
+            </g>
+          </g>
+        </g>
+        <g id="arm-left-top" transform="translate(0 0)">
+          <g id="arm-left-top-art" transform="translate(-88 -178)">
+            <path d="M88 178 Q79.9 188.4 70.4 197.4" fill="none" stroke="#2A62B8" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+        </g>
+      </g>
+      <g id="arm-right" transform="translate(32 -74)">
+        <g id="arm-right-art" transform="translate(-152 -178)">
+          <path d="M152 178 Q160.1 188.4 169.6 197.4" fill="none" stroke="#1B4387" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
+        </g>
+        <g id="forearm-right" transform="translate(17.599999999999994 19.400000000000006)">
+          <g id="forearm-right-art" transform="translate(-169.6 -197.4)">
+            <path d="M169.6 197.4 Q176.2 203.8 183.6 209.3" fill="none" stroke="#1B4387" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+          <g id="forearm-right-top" transform="translate(0.0 0.0)">
+            <g id="forearm-right-top-art" transform="translate(-169.6 -197.4)">
+              <path d="M169.6 197.4 Q179.1 206.4 190 214" fill="none" stroke="#2A62B8" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+              <path d="M173.9 216.2 L186.4 198.1" fill="none" stroke="#1B4387" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+              <ellipse cx="190" cy="214" rx="12.5" ry="12.5" fill="#8A5A3C" stroke="#5E3A24" stroke-width="5" stroke-linejoin="round" stroke-linecap="butt"/>
+            </g>
+          </g>
+        </g>
+        <g id="arm-right-top" transform="translate(0 0)">
+          <g id="arm-right-top-art" transform="translate(-152 -178)">
+            <path d="M152 178 Q160.1 188.4 169.6 197.4" fill="none" stroke="#2A62B8" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+        </g>
+      </g>
+      <g id="head" transform="translate(0 -86)">
+        <g id="head-art" transform="translate(-120 -166)">
+          <ellipse cx="120" cy="108" rx="70" ry="60" fill="#8A5A3C" stroke="#5E3A24" stroke-width="7" stroke-linejoin="round" stroke-linecap="butt"/>
+        </g>
+        <g id="lick" transform="translate(-9 -108)">
+          <g id="lick-art" transform="translate(-111 -58)">
+            <path d="M103 58 Q99 44 107 37 Q118 31 124 39 Q117 40 116 47 Q116 53 120 57 Z" fill="#8A5A3C" stroke="#5E3A24" stroke-width="7" stroke-linejoin="round" stroke-linecap="butt"/>
+            <path d="M104 58 Q111 50 119 57 L121 74 L102 74 Z" fill="#8A5A3C"/>
+          </g>
+        </g>
+        <g id="blush" transform="translate(0 -34)">
+          <g id="blush-art" transform="translate(-120 -132)">
+            <ellipse cx="70" cy="132" rx="12" ry="7.5" fill="#C27C66"/>
+            <ellipse cx="170" cy="132" rx="12" ry="7.5" fill="#C27C66"/>
+          </g>
+        </g>
+        <g id="bill" transform="translate(0 -15)">
+          <g id="bill-art" transform="translate(-120 -151)">
+            <ellipse cx="120" cy="151" rx="47" ry="19" fill="#6E7F8D" stroke="#465668" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt"/>
+            <ellipse cx="114" cy="143" rx="1.8" ry="1.8" fill="#3A2A20"/>
+            <ellipse cx="126" cy="143" rx="1.8" ry="1.8" fill="#3A2A20"/>
+          </g>
+        </g>
+        <g id="eye-left" transform="translate(-32 -49)">
+          <g id="eye-left-art" transform="translate(-88 -117)">
+            <ellipse cx="88" cy="117" rx="6.8" ry="6.8" fill="#3A2A20"/>
+          </g>
+        </g>
+        <g id="eye-right" transform="translate(32 -49)">
+          <g id="eye-right-art" transform="translate(-152 -117)">
+            <ellipse cx="152" cy="117" rx="6.8" ry="6.8" fill="#3A2A20"/>
+          </g>
+        </g>
+        <g id="eyes-happy" transform="translate(0 -49)" opacity="0">
+          <g id="eyes-happy-art" transform="translate(-120 -117)">
+            <path d="M80 120 Q88 111 96 120" fill="none" stroke="#3A2A20" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M144 120 Q152 111 160 120" fill="none" stroke="#3A2A20" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+        </g>
+        <g id="eyes-closed" transform="translate(0 -49)" opacity="0">
+          <g id="eyes-closed-art" transform="translate(-120 -117)">
+            <path d="M80 116 Q88 123 96 116" fill="none" stroke="#3A2A20" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M144 116 Q152 123 160 116" fill="none" stroke="#3A2A20" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+        </g>
+        <g id="brow-left" transform="translate(-32 -65)" opacity="0">
+          <g id="brow-left-art" transform="translate(-88 -101)">
+            <path d="M80 102 Q88 97 96 102" fill="none" stroke="#5E3A24" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+        </g>
+        <g id="brow-right" transform="translate(32 -65)" opacity="0">
+          <g id="brow-right-art" transform="translate(-152 -101)">
+            <path d="M144 102 Q152 97 160 102" fill="none" stroke="#5E3A24" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+        </g>
+        <g id="clip" transform="translate(40 -106)">
+          <g id="clip-art" transform="translate(-160 -60)">
+            <ellipse cx="151.2" cy="56" rx="12.6" ry="12.6" fill="#E5553B" stroke="#B23A26" stroke-width="5" stroke-linejoin="round" stroke-linecap="butt"/>
+            <ellipse cx="168.8" cy="56" rx="12.6" ry="12.6" fill="#E5553B" stroke="#B23A26" stroke-width="5" stroke-linejoin="round" stroke-linecap="butt"/>
+            <ellipse cx="160" cy="47.2" rx="12.6" ry="12.6" fill="#E5553B" stroke="#B23A26" stroke-width="5" stroke-linejoin="round" stroke-linecap="butt"/>
+            <ellipse cx="160" cy="64.8" rx="12.6" ry="12.6" fill="#E5553B" stroke="#B23A26" stroke-width="5" stroke-linejoin="round" stroke-linecap="butt"/>
+            <ellipse cx="151.2" cy="56" rx="10.1" ry="10.1" fill="#E5553B"/>
+            <ellipse cx="168.8" cy="56" rx="10.1" ry="10.1" fill="#E5553B"/>
+            <ellipse cx="160" cy="47.2" rx="10.1" ry="10.1" fill="#E5553B"/>
+            <ellipse cx="160" cy="64.8" rx="10.1" ry="10.1" fill="#E5553B"/>
+            <ellipse cx="160" cy="56" rx="9.9" ry="9.9" fill="#E5553B"/>
+            <ellipse cx="153" cy="44" rx="4.2" ry="2.4" fill="#F58A70" transform="rotate(-35 153 44)"/>
+            <ellipse cx="146.5" cy="53" rx="2.2" ry="3.6" fill="#F58A70" transform="rotate(-10 146.5 53)"/>
+            <ellipse cx="160" cy="56" rx="4.6" ry="4.6" fill="#F4C95D"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

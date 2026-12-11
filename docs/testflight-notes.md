@@ -1,0 +1,139 @@
+# What to test
+
+The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
+
+## Build of 11 December 2026
+
+What's new: a new milestone arrives wrapped, with a shiny sticker inside.
+
+Please try:
+
+- Adding a milestone from Family, then a child, then Milestones. The screen fills with the child's colour and a present. Tap the present.
+- Tilting the phone with the sticker showing. The light on the foil follows the tilt.
+- Touching and holding the sticker's edge, then dragging in. The edge peels back and follows the finger.
+- Adding different milestones. "First food" gives a glitter sticker, "First steps" a holo one, and "First birthday" a cosmos one.
+- Opening the app after a day or more away.
+
+Good to know:
+
+- A milestone added from the plus on Today or from the book does not show the present yet.
+- The sticker is not kept anywhere after Continue.
+- Night colours and Reduce Motion have not been checked for the sticker.
+
+## Build of 9 December 2026
+
+What's new: the milk bar reads more tins, a sheet behind the milk line, and cards that show a new thing once.
+
+Please try:
+
+- The milk bar, if a tin was read and no bar showed before. It now reads a tin that keeps its own headings and gives feeds as a range, such as "3-4". No need to read the tin again.
+- Tapping the milk line. A sheet shows the day's milk and the tin's table.
+- Opening Today. A card about touch and hold shows once. Pull it down, or tap Continue.
+- Starting a feed or a sleep, then going to History. A card about the bar above the menu shows once.
+- Reading a new tin from a bottle feed. Three cards show before the camera.
+- Swiping the app up and coming back. Puggle and her friends stay where they were.
+
+Good to know:
+
+- Only one card shows each time the app is opened.
+- A card cannot be seen again yet once it is closed.
+- After 20 minutes away, Puggle may show for a moment before she makes her entrance.
+
+## Build of 8 December 2026
+
+What's new: a tidier Today, shortcuts on a touch and hold, and a bar for what is running.
+
+Please try:
+
+- Today. Looking after (bath, teeth, nails, visits) now sits in each child's card as a row of chips. Swipe the row sideways.
+- A chip that ends in "due". It has gone a while past its usual gap.
+- Touching and holding Fed, Nappy, Awake or a chip. A short menu saves at once, and Undo shows after.
+- The milk bar under the tiles, for a child with bottles today and a tin's guide read in.
+- Starting a breastfeed or a sleep, then going to History. A bar above the menu shows it. Tap it to open the timer.
+- Scrolling Today while something is running. The bar should fade in once that child's card is off screen.
+
+Good to know:
+
+- The bar above the menu needs iOS 26.
+- These were checked in the evening colours only. Tell Tom how they look by day and at large text sizes.
+
+## Build of 4 December 2026
+
+What's new: a Milestones tab, and a mark made for each child.
+
+Please try:
+
+- Adding a child. Their own mark is drawn, with a sound, then pressed into the cover of their book.
+- The Milestones tab. The book starts closed: tap or drag the cover to open it.
+- Dragging a page to turn it, forwards and back. Drag the first page to the right to close the cover.
+- The menu under the child's name: switch between Passport and Scrapbook, or close the book.
+- Adding a milestone, then finding its stamp in the book.
+
+Good to know:
+
+- The book is a trial. How it looks may change.
+- The scrapbook adds a page by itself on each month birthday. You can remove it.
+- The mark's sound is off in night mode.
+
+## First build for testers outside the family (draft, 23 November 2026)
+
+Three pieces for App Store Connect. The first two go under TestFlight, Test Information. The third is the
+build's "What to Test".
+
+### Beta App Description
+
+Puggle is a baby tracker for the whole family. Log feeds, sleeps, nappies, the potty, meals and medicines for
+every child on one screen, with one hand. Share the day with the people who help, through your own iCloud.
+There's no account to make, and no adverts.
+
+### Beta App Review notes
+
+No sign-in is needed. To see the app with entries in it, tap "Try out a sample family" on the first screen.
+The sample family is made up, and leaving it removes it.
+
+Entries are kept on the phone and in the person's own iCloud, which they can share with people they invite.
+The app has no server.
+
+### What to Test
+
+Thank you for trying Puggle. It keeps track of the day for every child in your family.
+
+Please try:
+
+- Setting up your family, or tap "Try out a sample family" to look around first.
+- Logging a feed, a nappy and a sleep from Today.
+- Starting a sleep, then locking your phone. The time shows on the Lock Screen and in the Dynamic Island.
+- Ending the sleep from the Lock Screen with "Woke up".
+- Adding a medicine with a gap between doses. The next dose shows on the Lock Screen.
+- Looking after: baths, teeth, nails, haircuts and visits.
+- History and Insights after a few days.
+- The Apple Watch app, if you have one.
+- Inviting someone else in the family, if they're testing too.
+
+Good to know:
+
+- Anyone you invite needs to be testing Puggle as well.
+- Puggle gives no medical advice and never suggests a dose.
+- Tap Puggle and the people around her. They answer.
+
+To send feedback, take a screenshot while Puggle is open, then tap Share Beta Feedback. Anything that looks
+wrong, feels slow or is hard to find is useful.
+
+## 0.1.0, first build (November 2026)
+
+Puggle keeps track of feeds, sleep, nappies and the potty for every child in the family.
+
+Please try:
+
+- Going through the first pages and adding a child.
+- Logging a feed, a nappy and a sleep from Today.
+- Starting a sleep, closing the app, and stopping it later.
+- Settings, Appearance and night, Icons: change the icon colour.
+- The app icon on your Home Screen in dark, clear and tinted.
+
+Good to know:
+
+- Entries sync through iCloud. Sharing with another person needs both phones on this build.
+- "Sample family" in Settings shows made-up entries. Yours are safe.
+
+Tell Tom about anything that looks wrong, feels slow or is hard to find.
