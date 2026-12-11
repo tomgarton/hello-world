@@ -10,6 +10,10 @@ import SwiftUI
 ///
 /// Sparkles are the quatrefoil from Puggle's clip, never a plain star. To see all four: "-debugStickerGallery 1".
 /// To put one on a new milestone: "-debugSticker holo|reverse|cosmos|glitter".
+///
+/// The foil is the `stickerFoil` shader (Design/Sticker.metal), after the references Tom sent on 11 December
+/// 2026. The first try, drawn with gradients and no shader, is kept: "-debugStickerFoil drawn".
+/// A corner peels up as the sticker arrives and smooths down, and peels again under a finger.
 enum StickerFinish: String, CaseIterable {
     case holo, reverse, cosmos, glitter
 
@@ -73,6 +77,13 @@ struct HoloSticker: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tilt = StickerTilt()
+    /// How far the edge is peeled back, in points, and which edge: a direction out from the middle.
+    @State private var curl: CGFloat = 0
+    @State private var edge = CGPoint(x: 0.72, y: -0.69)
+    @State private var held = false
+
+    /// The first try at the foil, without the shader.
+    private static var drawn: Bool { UserDefaults.standard.string(forKey: "debugStickerFoil") == "drawn" }
 
     private var mask: some View { Image(shape).resizable().scaledToFit() }
 
@@ -81,9 +92,31 @@ struct HoloSticker: View {
             face(light(at: timeline.date.timeIntervalSinceReferenceDate))
         }
         .frame(width: size, height: size)
+        .modifier(StickerPeel(curl: curl, edge: edge, size: size))
         .shadow(color: .black.opacity(0.22), radius: size * 0.05, y: size * 0.035)
+        .contentShape(Circle())
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { touch in
+                guard !held else { return }
+                held = true
+                // The edge nearest the finger lifts.
+                let x = touch.startLocation.x - size / 2, y = touch.startLocation.y - size / 2
+                let length = hypot(x, y)
+                if length > size * 0.1 { edge = CGPoint(x: x / length, y: y / length) }
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { curl = size * 0.36 }
+            }
+            .onEnded { _ in
+                held = false
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.62)) { curl = 0 }
+            })
         .accessibilityHidden(true)
-        .onAppear { if !reduceMotion { tilt.start() } }
+        .onAppear {
+            guard !reduceMotion else { return }
+            tilt.start()
+            // It lands with a corner up, and the corner is smoothed down.
+            curl = size * 0.3
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.6).delay(0.45)) { curl = 0 }
+        }
         .onDisappear { tilt.stop() }
     }
 
@@ -99,16 +132,21 @@ struct HoloSticker: View {
             // The die-cut edge.
             mask.foregroundStyle(.white)
             ZStack {
-                foilBase(light)
-                switch finish {
-                case .holo, .reverse:
-                    pressedPattern
-                    glare(light)
-                case .cosmos:
-                    specks(light, count: 44, glitter: false)
-                    glare(light).opacity(0.5)
-                case .glitter:
-                    specks(light, count: 420, glitter: true)
+                if Self.drawn {
+                    foilBase(light)
+                    switch finish {
+                    case .holo, .reverse:
+                        pressedPattern
+                        glare(light)
+                    case .cosmos:
+                        specks(light, count: 44, glitter: false)
+                        glare(light).opacity(0.5)
+                    case .glitter:
+                        specks(light, count: 420, glitter: true)
+                    }
+                } else {
+                    film(light)
+                    if finish == .holo || finish == .reverse { pressedPattern.opacity(0.55) }
                 }
                 // The top of the sticker is always a little lit.
                 LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0)], startPoint: .top, endPoint: .center)
@@ -128,6 +166,18 @@ struct HoloSticker: View {
                     .environment(\.colorScheme, .light)
             }
         }
+    }
+
+    /// The foil from the shader: the sticker's own pastel colours go in, and come out as film with bands of
+    /// rainbow and flakes that flash as the light moves.
+    private func film(_ light: CGPoint) -> some View {
+        let code: Float = switch finish {
+        case .holo, .reverse: 0
+        case .cosmos: 1
+        case .glitter: 2
+        }
+        return LinearGradient(colors: foil.colours + [foil.colours[0]], startPoint: .topLeading, endPoint: .bottomTrailing)
+            .colorEffect(ShaderLibrary.stickerFoil(.float2(size, size), .float2(light.x, light.y), .float(code)))
     }
 
     /// The colours light splits into on foil: stronger than the pastel foils, and laid over them.
@@ -218,6 +268,34 @@ struct HoloSticker: View {
                 }
             }
         }
+    }
+}
+
+/// The sticker's edge peeled back and rolled over, showing its plain back: `paperCurl` from Design/Paper.metal.
+private struct StickerPeel: ViewModifier, Animatable {
+    var curl: CGFloat
+    /// Which edge: a direction out from the middle.
+    var edge: CGPoint
+    var size: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { curl }
+        set { curl = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        // Room round the sticker, so the rolled edge is not cut off.
+        let room = size * 0.2
+        let whole = size + room * 2
+        let corner = CGPoint(x: whole / 2 + edge.x * size * 0.5, y: whole / 2 + edge.y * size * 0.5)
+        let pull = CGPoint(x: -edge.x * curl, y: -edge.y * curl)
+        return content
+            .padding(room)
+            .layerEffect(ShaderLibrary.paperCurl(.float2(whole, whole), .float2(corner), .float2(pull),
+                                                 .color(Color(hex: 0xE4E1EA))),
+                         maxSampleOffset: CGSize(width: whole, height: whole),
+                         isEnabled: curl > 0.5)
+            .padding(-room)
     }
 }
 
