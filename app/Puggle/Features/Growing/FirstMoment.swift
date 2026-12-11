@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Mock-ups, not yet chosen (Tom, 9 December 2026), from three things he liked elsewhere:
+/// A first that waits for a tap. Chosen by Tom on 11 December 2026 in place of the yellow hooray, from three
+/// things he liked elsewhere:
 ///
-/// 1. **A first that waits for a tap.** A new milestone arrives wrapped and stays, wobbling a little, until it
+/// 1. **It waits.** A new milestone arrives as a present and stays, leaning a little now and then, until it
 ///    is tapped. Then it opens. Nothing is on a timer: ask, then wait.
-/// 2. **A colour wipe.** The moment grows in as a circle of the child's own colour from where the finger was.
+/// 2. **A colour wipe.** The moment grows in as a circle of the child's own colour.
 /// 3. **Drifting depth.** A few slow, soft shapes behind the thing, the larger ones out of focus.
 ///
 /// No counts, points or praise: it is glad about the thing that happened, and names it.
 ///
-/// To see them: "-debugFirst show" opens the moment over Today for the first child; "-debugFirst wrap" uses
-/// it for a milestone added in a child's milestones, in place of the yellow hooray; "-debugDrift 1" puts the
-/// drifting shapes in the sky on Today and behind the drawings in the first-time cards; "-debugParcel flat"
-/// brings back the first drawing of the parcel; "-debugRibbon ink|red|contrast" tries another ribbon colour and
-/// "-debugFirstColour 0...7" a child colour.
+/// Switches: "-debugFirst show" opens it over Today for the first child; "-debugFirst hooray" brings back the
+/// yellow hooray; "-debugDrift 1" puts the drifting shapes in the sky on Today and behind the drawings in the
+/// first-time cards (still a trial); "-debugParcel flat" brings back the first drawing of the parcel;
+/// "-debugRibbon ink|red|contrast" tries another ribbon colour and "-debugFirstColour 0...7" a child colour.
 struct FirstMoment: View {
     let name: String
     let title: String

@@ -52,7 +52,14 @@ struct MilestonesView: View {
             // The hooray waits for the sheet to go, so the two never overlap.
             if let title = pendingTitle {
                 pendingTitle = nil
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.5)) { celebrating = title }
+                if wrapped {
+                    // No slide up from the foot: the colour grows in by itself.
+                    var plain = Transaction()
+                    plain.disablesAnimations = true
+                    withTransaction(plain) { celebrating = title }
+                } else {
+                    withAnimation(reduceMotion ? nil : .spring(duration: 0.5)) { celebrating = title }
+                }
             }
         }) {
             LogSheet(kind: .milestone, children: [child]) { events in
@@ -66,13 +73,19 @@ struct MilestonesView: View {
                 EntryDetailView(event: target.event)
             }
         }
+        // The first arrives wrapped, in the child's colour, and waits for a tap (Tom, 11 December 2026). It has
+        // a cover of its own, so the title, the back button and the menu are under it. The sheet has gone by
+        // then, so nothing is stacked. The yellow hooray it replaced is kept: "-debugFirst hooray".
+        .fullScreenCover(isPresented: Binding(get: { wrapped && celebrating != nil }, set: { if !$0 { celebrating = nil } })) {
+            FirstCover(name: child.displayName, title: celebrating ?? "", colour: Palette.childColour(child.colourIndex)) {
+                var plain = Transaction()
+                plain.disablesAnimations = true
+                withTransaction(plain) { celebrating = nil }
+            }
+        }
         .overlay {
-            if let title = celebrating, UserDefaults.standard.string(forKey: "debugFirst") == "wrap" {
-                // A trial: the first arrives wrapped, in the child's colour, and waits for a tap.
-                FirstMoment(name: child.displayName, title: title, colour: Palette.childColour(child.colourIndex)) {
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { celebrating = nil }
-                }
-                .transition(.opacity)
+            if wrapped {
+                // The wrapped first covers the whole screen from its own cover, below.
             } else if let title = celebrating {
                 Hooray(name: child.displayName, title: title) {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { celebrating = nil }
@@ -84,6 +97,9 @@ struct MilestonesView: View {
 
     @State private var pendingTitle: String?
 
+    /// The wrapped first, unless the yellow hooray is asked for.
+    private var wrapped: Bool { UserDefaults.standard.string(forKey: "debugFirst") != "hooray" }
+
     /// "12 August 2026, at 3 months".
     private func when(_ date: Date) -> String {
         let day = date.formatted(.dateTime.day().month(.wide).year())
@@ -92,7 +108,33 @@ struct MilestonesView: View {
     }
 }
 
-/// The one big reaction in the app. Tap anywhere, or wait, and it goes.
+/// The wrapped first on a clear cover of its own. It fades by itself before the cover goes.
+private struct FirstCover: View {
+    let name: String
+    let title: String
+    let colour: Color
+    let onDone: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var gone = false
+    /// Held, so the words stay while it fades.
+    @State private var held: String?
+
+    var body: some View {
+        FirstMoment(name: name, title: held ?? title, colour: colour) {
+            withAnimation(.easeOut(duration: reduceMotion ? 0.1 : 0.25)) { gone = true }
+            Task {
+                try? await Task.sleep(for: .seconds(reduceMotion ? 0.1 : 0.25))
+                onDone()
+            }
+        }
+        .opacity(gone ? 0 : 1)
+        .presentationBackground(.clear)
+        .onAppear { held = title }
+    }
+}
+
+/// The yellow hooray, kept behind "-debugFirst hooray": the wrapped first took its place on 11 December 2026.
+/// Tap anywhere, or wait, and it goes.
 private struct Hooray: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let name: String
