@@ -5,6 +5,12 @@ import SwiftUI
 /// everything stays free. The sizes are consumable purchases made in App Store Connect under the ids below.
 /// Until those exist and load, the row in Settings does not show, so a build can carry this safely.
 /// "-debugTips 1" shows the page with made-up prices and a pretend purchase, for looking at.
+///
+/// A tip also opens extra app icons, as a thank-you (Tom, 20 December 2026: "if someone tips, then they should
+/// get access to some other app icon options"). Any tip opens them all but cosmos, which the largest opens.
+/// Which sizes someone has given comes from Apple's purchase history (Info.plist's
+/// SKIncludeConsumableInAppPurchaseHistory, iOS 18 and later) and from a note on the phone, which is all iOS 17 has.
+/// "-debugTipped small,huge" pretends those sizes were given.
 @MainActor
 final class TipJar: ObservableObject {
     static let shared = TipJar()
@@ -17,7 +23,7 @@ final class TipJar: ObservableObject {
     }
 
     /// Smallest first. The names are what the tip might buy the person who makes the app.
-    static let ids = ["small", "medium", "large", "huge"].map { "com.tomgarton.puggle.tip.\($0)" }
+    nonisolated static let ids = ["small", "medium", "large", "huge"].map { "com.tomgarton.puggle.tip.\($0)" }
     private static let names = ["A coffee", "A slice of cake", "A takeaway dinner", "A babysitter"]
 
     @Published private(set) var sizes: [Size] = []
@@ -26,6 +32,8 @@ final class TipJar: ObservableObject {
     /// Counts tips given in this visit: each sets off the thank-you.
     @Published private(set) var thanks = 0
     @Published var problem: String?
+    /// The ids of the sizes this person has given, as far as the phone and Apple's history know.
+    @Published private(set) var given: Set<String> = []
 
     static var pretend: Bool { UserDefaults.standard.string(forKey: "debugTips") == "1" }
 
@@ -37,15 +45,36 @@ final class TipJar: ObservableObject {
     private var updates: Task<Void, Never>?
 
     private init() {
+        given = Set(UserDefaults.standard.stringArray(forKey: "tipSizesGiven") ?? [])
+        if let pretended = UserDefaults.standard.string(forKey: "debugTipped") {
+            given = Set(pretended.split(separator: ",").map { "com.tomgarton.puggle.tip.\($0)" })
+        }
         // A tip approved later (Ask to Buy, a bank's check) still arrives, and is finished here.
         updates = Task { [weak self] in
             for await result in Transaction.updates {
                 if case .verified(let transaction) = result, TipJar.ids.contains(transaction.productID) {
                     await transaction.finish()
-                    self?.thank()
+                    self?.thank(transaction.productID)
                 }
             }
         }
+        Task { [weak self] in await self?.readHistory() }
+    }
+
+    /// Tips Apple remembers for this Apple Account: a new phone or a reinstall gets its icons back.
+    /// Before iOS 18 Apple's history leaves finished tips out, and this finds nothing.
+    private func readHistory() async {
+        guard !TipJar.pretend else { return }
+        var found: Set<String> = []
+        for await result in Transaction.all {
+            if case .verified(let transaction) = result, TipJar.ids.contains(transaction.productID),
+               transaction.revocationDate == nil {
+                found.insert(transaction.productID)
+            }
+        }
+        guard !found.isSubset(of: given) else { return }
+        given.formUnion(found)
+        UserDefaults.standard.set(Array(given), forKey: "tipSizesGiven")
     }
 
     func load() async {
@@ -68,14 +97,14 @@ final class TipJar: ObservableObject {
         guard let product = size.product else {
             // The pretend purchase.
             try? await Task.sleep(for: .seconds(0.5))
-            thank()
+            thank(size.id)
             return
         }
         do {
             switch try await product.purchase() {
             case .success(.verified(let transaction)):
                 await transaction.finish()
-                thank()
+                thank(size.id)
             case .success(.unverified):
                 problem = "The App Store couldn't confirm that. Nothing was charged by the app."
             case .pending, .userCancelled:
@@ -88,8 +117,10 @@ final class TipJar: ObservableObject {
         }
     }
 
-    private func thank() {
+    private func thank(_ id: String) {
+        given.insert(id)
         if !TipJar.pretend {
+            UserDefaults.standard.set(Array(given), forKey: "tipSizesGiven")
             UserDefaults.standard.set(UserDefaults.standard.integer(forKey: "tipsGiven") + 1, forKey: "tipsGiven")
         }
         Haptics.tap()
@@ -103,7 +134,8 @@ struct TipJarRow: View {
     @ObservedObject private var jar = TipJar.shared
 
     var body: some View {
-        if jar.available {
+        // Someone who has tipped keeps the row without the App Store: their icons are chosen on its page.
+        if jar.available || !jar.given.isEmpty {
             NavigationLink { TipJarView() } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Tip jar").foregroundStyle(Palette.ink)
@@ -128,7 +160,7 @@ struct TipJarView: View {
                         .multilineTextAlignment(.center)
                     Text(jar.thanks > 0
                          ? "Your tip goes towards keeping the app on the App Store and making it better."
-                         : "There are no ads, and nothing is locked. If the app has helped, a tip goes towards keeping it on the App Store and making it better.")
+                         : "There are no ads, and everything the app does is free. If the app has helped, a tip goes towards keeping it on the App Store and making it better.")
                         .font(.body).foregroundStyle(Palette.muted)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -147,14 +179,17 @@ struct TipJarView: View {
                 }
                 .background(Palette.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
 
-                Text("A tip is paid once through your Apple Account. It isn't a subscription, and it doesn't unlock anything.")
+                Text("A tip is paid once through your Apple Account. It isn't a subscription. As a thank-you, any tip opens extra app icons, and the largest opens one more.")
                     .font(.footnote).foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
+
+                AppIconChooser(given: jar.given)
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 30)
+            // Room for the last row of icons to clear the sample family's banner.
+            .padding(.bottom, 130)
         }
         .background(Palette.sand)
         .overlay {
