@@ -33,6 +33,7 @@ struct FirstMoment: View {
     private var layout: Layout { Layout(rawValue: UserDefaults.standard.string(forKey: "debugFirstLayout") ?? "") ?? .page }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.puggleNight) private var night
     /// The colour has covered the screen.
     @State private var covered = false
     /// The parcel has arrived and is waiting.
@@ -110,6 +111,8 @@ struct FirstMoment: View {
                     } else {
                         Text("Tap to open")
                             .font(.headline)
+                            // On the night look's dark ground, dark ink did not show (found 20 December 2026).
+                            .foregroundStyle(night ? Palette.fixedPaper : Palette.fixedInk)
                             .opacity(arrived ? 0.8 : 0)
                     }
                 }
@@ -198,7 +201,9 @@ struct FirstMoment: View {
                 HStack(spacing: 8) {
                     Circle().fill(colour)
                         .frame(width: 30, height: 30)
-                        .overlay(Text(String(name.prefix(1))).font(.system(size: 13, weight: .bold, design: .rounded)))
+                        .overlay(Text(String(name.prefix(1))).font(.system(size: 13, weight: .bold, design: .rounded))
+                            // The child's colour is dark at night, so the letter is light there.
+                            .foregroundStyle(night ? Palette.fixedPaper : Palette.fixedInk))
                     Text(name).font(.headline)
                 }
                 .accessibilityElement(children: .ignore)

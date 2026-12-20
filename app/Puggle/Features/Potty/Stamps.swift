@@ -493,6 +493,7 @@ struct StickerView: View {
                 .frame(width: size * 0.46, height: size * 0.46)
                 // The pictures are drawn for light paper, whatever the phone is set to.
                 .environment(\.colorScheme, .light)
+                .environment(\.puggleNight, false)
             }
         }
         .frame(width: size, height: size)
