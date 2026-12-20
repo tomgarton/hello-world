@@ -252,12 +252,14 @@ private struct GiftBox: View {
     static var flat: Bool { UserDefaults.standard.string(forKey: "debugParcel") == "flat" }
 
     /// The ribbon is a deep shade of the child's own colour (Tom, 11 December 2026). The others are kept:
-    /// "-debugRibbon ink" (the first, dark brown), "red", or "contrast" (the colour across the wheel).
+    /// "-debugRibbon ink" (the first, dark brown), "red", "contrast" (the colour across the wheel), or "warm".
     private var ribbon: Color {
         switch UserDefaults.standard.string(forKey: "debugRibbon") {
         case "ink": Palette.fixedInk
         case "red": Palette.waratahFill
         case "contrast": colour.shifted(hue: 0.5, saturation: 2.2, add: 0.2, brightness: 0.72)
+        // A try for the Sun ground, whose deep shade comes out olive: warmer and lighter, toward amber.
+        case "warm": colour.shifted(hue: -0.04, saturation: 2.6, add: 0.2, brightness: 0.8)
         default: colour.shifted(hue: 0, saturation: 2.2, add: 0.2, brightness: 0.6)
         }
     }
