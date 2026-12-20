@@ -153,6 +153,11 @@ struct HoloSticker: View {
     @State private var held = false
     /// Where the finger is while it is held, each way from -1 to 1 across the sticker.
     @State private var finger = CGPoint.zero
+    /// Picked up by its middle (Tom, 20 December 2026): how far it has been carried, and how far it swings
+    /// behind the finger, in degrees. A touch near the edge peels instead.
+    @State private var carried = CGSize.zero
+    @State private var swing = 0.0
+    @State private var carrying = false
 
     /// The first try at the foil, without the shader.
     private static var drawn: Bool { UserDefaults.standard.string(forKey: "debugStickerFoil") == "drawn" }
@@ -168,18 +173,29 @@ struct HoloSticker: View {
         // Held, it comes up off the page a little.
         .shadow(color: .black.opacity(held ? 0.2 : 0.22), radius: size * (held ? 0.09 : 0.05), y: size * (held ? 0.07 : 0.035))
         .scaleEffect(held ? stock.lift : 1)
+        // It hangs from the finger, so it swings from above its middle.
+        .rotationEffect(.degrees(swing), anchor: UnitPoint(x: 0.5, y: 0.2))
+        .offset(carried)
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: held)
         .contentShape(Circle())
         .gesture(DragGesture(minimumDistance: 0)
             .onChanged { touch in
                 if !held {
                     held = true
-                    // The edge nearest the finger lifts.
+                    // The edge nearest the finger lifts. A touch in the middle picks the whole sticker up.
                     let x = touch.startLocation.x - size / 2, y = touch.startLocation.y - size / 2
                     let length = hypot(x, y)
+                    carrying = length < size * 0.24
                     if length > size * 0.1 { edge = CGPoint(x: x / length, y: y / length) }
                 }
                 finger = CGPoint(x: (touch.location.x - size / 2) / (size / 2), y: (touch.location.y - size / 2) / (size / 2))
+                if carrying {
+                    carried = touch.translation
+                    // It trails behind the finger: moved right, its foot swings left.
+                    let lean = max(-22, min(22, Double(touch.velocity.width) / 55))
+                    withAnimation(.interactiveSpring(response: 0.3, dampingFraction: 0.6)) { swing = lean }
+                    return
+                }
                 // It starts a little way up, and then the edge follows the finger.
                 var x = -edge.x * size * 0.27 + touch.translation.width * 0.6
                 var y = -edge.y * size * 0.27 + touch.translation.height * 0.6
@@ -193,9 +209,29 @@ struct HoloSticker: View {
                 if length > most { x *= most / length; y *= most / length }
                 withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.72)) { pull = CGSize(width: x, height: y) }
             }
-            .onEnded { _ in
+            .onEnded { touch in
                 held = false
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { pull = .zero }
+                guard carrying else { return }
+                carrying = false
+                if reduceMotion {
+                    withAnimation(.easeOut(duration: 0.2)) { carried = .zero; swing = 0 }
+                    return
+                }
+                // Thrown, it carries on the way it was going for a moment, then springs back to its place.
+                var onX = (touch.predictedEndTranslation.width - touch.translation.width) * 0.45
+                var onY = (touch.predictedEndTranslation.height - touch.translation.height) * 0.45
+                let far = hypot(onX, onY), most = size * 0.7
+                if far > most { onX *= most / far; onY *= most / far }
+                let flung = far > size * 0.12
+                if flung {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        carried = CGSize(width: touch.translation.width + onX, height: touch.translation.height + onY)
+                        swing = max(-28, min(28, Double(onX) / 6))
+                    }
+                }
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.55).delay(flung ? 0.2 : 0)) { carried = .zero }
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.32).delay(flung ? 0.2 : 0)) { swing = 0 }
             })
         .accessibilityHidden(true)
         .onAppear {
@@ -223,6 +259,9 @@ struct HoloSticker: View {
         }
         x += pull.width / size * 1.6
         y += pull.height / size * 1.6
+        // Carried about, it passes under the light.
+        x -= carried.width / size * 0.9
+        y -= carried.height / size * 0.9
         return CGPoint(x: max(-1.4, min(1.4, x)), y: max(-1.4, min(1.4, y)))
     }
 
