@@ -33,8 +33,8 @@ Then, inside each product:
 
 1. **Availability:** all countries where the app is sold.
 2. **Price:** choose a base country and a price. Apple works out the other countries. The prices above are placeholders, not a decision. The app shows whatever price you set here.
-3. **App Store localization** (English): the display name from the table, and a description. Suggested description for all four: "A one-off tip. It doesn't unlock anything." Both fields have short length limits.
-4. **Review information:** a screenshot of the tip jar page (`docs/previews/tips/price-pills-chosen.jpg` shows the page, though with the sample family's banner; a cleaner one can be made), and a note. Suggested note: "An optional tip found in Settings > Tip jar. It is paid once and unlocks no content or features."
+3. **App Store localization** (English): the display name from the table, and a description. Suggested description for all four: "A one-off tip. Opens extra app icons as a thank-you." Both fields have short length limits.
+4. **Review information:** a screenshot of the tip jar page (`docs/previews/tips/price-pills-chosen.jpg` shows the page, though with the sample family's banner; a cleaner one can be made), and a note. Suggested note: "An optional tip found in Settings > Tip jar. It is paid once. As a thank-you, any tip opens extra app icons on the same page, and the largest tip opens one more. No feature of the app depends on it."
 
 The display name and description appear on Apple's purchase sheet and in purchase history. The names in the app's own list come from the app.
 
@@ -56,5 +56,5 @@ Separate from the above, and worth doing: enrolling at developer.apple.com/app-s
 
 ## Not needed
 
-- A Restore Purchases button. Tips are consumable and unlock nothing, so there is nothing to restore.
+- A Restore Purchases button, as far as I know. The app reads tips back from Apple's purchase history by itself (iOS 18 and later), so the icons return on a new phone without one. If App Review asks for a button, it is a small addition.
 - Any change to the app. The ids above are already in `app/Puggle/Features/Family/TipJar.swift`.
