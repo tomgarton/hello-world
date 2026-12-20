@@ -9,12 +9,27 @@ import SwiftUI
 /// are the app's colours, and one shape in five is Puggle's quatrefoil.
 ///
 /// The flat confetti is kept: "-debugHooray flat".
+///
+/// The few sparkles round Puggle when an entry is saved are the same paper, small (20 December 2026):
+/// `.sparkle` throws a handful of little quatrefoils all round, light enough to hang for a moment.
 struct PaperConfetti<Trigger: Equatable>: View {
+    enum Style {
+        /// A milestone: a great many pieces thrown up in a fan, falling the length of the screen.
+        case burst
+        /// A save: a few small quatrefoils popping outward, gone in about a second.
+        case sparkle
+    }
+
     /// A new value throws a burst.
     let trigger: Trigger
     /// Where in the view the burst begins.
     var from: UnitPoint = .center
     var count = 130
+    var style = Style.burst
+    /// A child asleep, or the night look: fewer and fainter.
+    var quiet = false
+    /// Seconds to wait before the pieces appear, to land on the beat of something else.
+    var delay: Double = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var air = ConfettiAir()
@@ -26,13 +41,15 @@ struct PaperConfetti<Trigger: Equatable>: View {
                 let sheets = air.sheets(at: context.date, in: area.size)
                 Canvas { canvas, _ in
                     // The shadows first, all together and softened.
-                    canvas.drawLayer { under in
+                    canvas.opacity = quiet ? 0.6 : 1
+                    // A save's sparkles are in the air over the scene, with no page behind to take a shadow.
+                    if style == .burst { canvas.drawLayer { under in
                         under.addFilter(.blur(radius: 4))
                         under.opacity = 0.16
                         for sheet in sheets {
                             under.fill(sheet.outline(sheet.shadow), with: .color(.black))
                         }
-                    }
+                    } }
                     for sheet in sheets {
                         let path = sheet.outline(sheet.place)
                         canvas.fill(path, with: .color(sheet.colour))
@@ -51,7 +68,7 @@ struct PaperConfetti<Trigger: Equatable>: View {
         // The clock stops once the last piece has gone.
         .task(id: began) {
             guard began != nil else { return }
-            try? await Task.sleep(for: .seconds(ConfettiAir.longest + 0.5))
+            try? await Task.sleep(for: .seconds((style == .sparkle ? 1.4 : ConfettiAir.longest) + 0.5))
             if !Task.isCancelled { began = nil; air.clear() }
         }
     }
@@ -59,6 +76,15 @@ struct PaperConfetti<Trigger: Equatable>: View {
     private func throwBurst(in size: CGSize) {
         guard !reduceMotion else { return }
         let origin = CGPoint(x: size.width * from.x, y: size.height * from.y)
+        if style == .sparkle {
+            Task {
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+                air.throwPieces(quiet ? 5 : 9, from: origin, angle: -.pi / 2, spread: 2 * .pi, strength: 300,
+                                kind: .sparkle)
+                began = .now
+            }
+            return
+        }
         let strength = min(2600, 900 + size.height * 2.05)
         // Most of it up in a wide fan, and a ring all round so nothing looks aimed.
         air.throwPieces(count, from: origin, angle: -.pi / 2, spread: 1.9, strength: strength * 0.46)
@@ -69,7 +95,7 @@ struct PaperConfetti<Trigger: Equatable>: View {
 
 extension PaperConfetti where Trigger == Bool {
     /// A milestone gets the paper confetti unless "-debugHooray" asks for one of the older bursts.
-    static var chosen: Bool { UserDefaults.standard.string(forKey: "debugHooray") == nil }
+    static var chosen: Bool { ConfettiAir.chosen }
 }
 
 /// One piece as it is drawn this frame.
@@ -109,9 +135,11 @@ final class ConfettiAir {
         var width: Double
         var height: Double
         var shape: ConfettiSheet.Shape
-        var colour: Int
+        var colour: Color
         var foil: Bool
         var drag: Double
+        /// A save's sparkle: it pops out, slows and hangs, and keeps its own colour.
+        var sparkle = false
         var age = 0.0
         var life: Double
     }
@@ -123,6 +151,10 @@ final class ConfettiAir {
     private static let colours: [Color] = [
         Palette.fixedPaper, Palette.gum, Palette.harbour, Palette.waratahFill, Color(hex: 0xF2A7A0), Palette.wattle,
     ]
+    /// The save sparkle's own three, as before it was paper.
+    private static let sparkleColours: [Color] = [Palette.wattle, Palette.fixedPaper, Color(hex: 0xF2A7A0)]
+    /// Paper unless "-debugHooray" asks for one of the older bursts.
+    static var chosen: Bool { UserDefaults.standard.string(forKey: "debugHooray") == nil }
     private static let light = simd_normalize(SIMD3<Double>(-0.38, -0.62, 0.68))
     /// How far behind the pieces the page is, for the shadows.
     private static let page = -140.0
@@ -134,7 +166,27 @@ final class ConfettiAir {
     }
 
     /// Angles in radians; straight up is minus a quarter turn. Strength is points a second.
-    func throwPieces(_ count: Int, from origin: CGPoint, angle: Double, spread: Double, strength: Double) {
+    func throwPieces(_ count: Int, from origin: CGPoint, angle: Double, spread: Double, strength: Double,
+                     kind: PaperConfetti<Bool>.Style = .burst) {
+        if kind == .sparkle {
+            for index in 0..<count {
+                // Spread evenly round the circle, each nudged a little, so none leaves a gap.
+                let way = (Double(index) + .random(in: -0.3...0.3)) / Double(count) * 2 * .pi
+                let pace = strength * Double.random(in: 0.8...1.2)
+                let axis = simd_normalize(SIMD3<Double>(.random(in: -1...1), .random(in: -1...1), .random(in: -1...1)) + 0.001)
+                let side = Double.random(in: 14...23)
+                pieces.append(Piece(
+                    place: SIMD3(origin.x, origin.y, .random(in: -20...20)),
+                    speed: SIMD3(cos(way) * pace, sin(way) * pace, .random(in: -30...30)),
+                    // Mostly facing the eye to begin with, so it reads as a sparkle before it turns.
+                    turn: simd_quatd(angle: .random(in: -0.5...0.5), axis: axis),
+                    spin: SIMD3(.random(in: -5...5), .random(in: -5...5), .random(in: -3...3)),
+                    width: side, height: side, shape: .quatrefoil,
+                    colour: Self.sparkleColours[index % 3], foil: index % 3 == 1,
+                    drag: 1, sparkle: true, life: .random(in: 0.85...1.1)))
+            }
+            return
+        }
         let shapes: [ConfettiSheet.Shape] = [.rect, .rect, .square, .circle, .strip, .quatrefoil]
         for _ in 0..<count {
             let way = angle + Double.random(in: -0.5...0.5) * spread
@@ -155,7 +207,7 @@ final class ConfettiAir {
                 turn: simd_quatd(angle: .random(in: 0...(2 * .pi)), axis: axis),
                 spin: SIMD3(.random(in: -13...13), .random(in: -13...13), .random(in: -6...6)),
                 width: width, height: height, shape: shape,
-                colour: Int.random(in: 0..<Self.colours.count), foil: Double.random(in: 0...1) < 0.22,
+                colour: Self.colours.randomElement() ?? Palette.fixedPaper, foil: Double.random(in: 0...1) < 0.22,
                 drag: .random(in: 0.85...1.15), life: .random(in: 6...Self.longest)))
         }
     }
@@ -181,7 +233,8 @@ final class ConfettiAir {
         let middle = SIMD2<Double>(size.width / 2, size.height / 2)
         return pieces.sorted { $0.place.z < $1.place.z }.map { piece in
             // It shrinks away over its last moments.
-            let left = min(1, max(0, (piece.life - piece.age) / 0.8))
+            var left = min(1, max(0, (piece.life - piece.age) / min(0.8, piece.life * 0.45)))
+            if piece.sparkle { left = (0.55 + 0.45 * left) * min(1, piece.age / 0.1) * min(1, (piece.life - piece.age) / 0.2) }
             let across = piece.turn.act(SIMD3(piece.width * left, 0, 0))
             let down = piece.turn.act(SIMD3(0, piece.height * left, 0))
             var normal = piece.turn.act(SIMD3(0, 0, 1))
@@ -206,9 +259,10 @@ final class ConfettiAir {
                 lit = 0.6 + 0.55 * pow(glint, 3) + 0.9 * pow(glint, 18)
             }
             if back { lit *= piece.foil ? 0.86 : 0.93 }
+            if piece.sparkle { lit = 0.94 + 0.2 * facing + (piece.foil ? 0.5 * pow(facing, 8) : 0) }
             let shade = lit < 1 ? 1 - lit : -min(0.6, (lit - 1) * 0.9)
             return ConfettiSheet(shape: piece.shape, place: transform(at: piece.place), shadow: transform(at: shadowAt),
-                                 colour: Self.colours[piece.colour], shade: shade)
+                                 colour: piece.colour, shade: shade)
         }
     }
 
@@ -220,6 +274,16 @@ final class ConfettiAir {
             var piece = pieces[index]
             piece.age += dt
             let normal = piece.turn.act(SIMD3(0, 0, 1))
+            if piece.sparkle {
+                // Slowed evenly by the air, with hardly any weight: out, then a moment's hang.
+                piece.speed *= exp(-4.2 * dt)
+                piece.speed.y += 70 * dt
+                piece.place += piece.speed * dt
+                let half = piece.spin * (0.5 * dt)
+                piece.turn = simd_normalize(piece.turn + simd_quatd(ix: half.x, iy: half.y, iz: half.z, r: 0) * piece.turn)
+                pieces[index] = piece
+                continue
+            }
             let v = piece.speed
             let into = simd_dot(v, normal)
             let along = v - into * normal

@@ -163,8 +163,15 @@ private struct Hooray: View {
                     .accessibilityHidden(true)
             }
             // Confetti goes up from behind her as she lets go, and falls past the words.
-            ParticleBurst(kind: .milestone, trigger: burst, from: UnitPoint(x: 0.5, y: 0.52))
-                .ignoresSafeArea()
+            // Paper since 20 December 2026, as the wrapped first has.
+            Group {
+                if ConfettiAir.chosen {
+                    PaperConfetti(trigger: burst, from: UnitPoint(x: 0.5, y: 0.52))
+                } else {
+                    ParticleBurst(kind: .milestone, trigger: burst, from: UnitPoint(x: 0.5, y: 0.52))
+                }
+            }
+            .ignoresSafeArea()
             VStack(spacing: 10) {
                 PuggleStanding(height: 170)
                     .scaleEffect(burst ? 1 : (wound ? 0.72 : 0.85), anchor: .bottom)

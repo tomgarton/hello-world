@@ -1054,9 +1054,16 @@ private struct CarriedPuggle: View {
             // A few sparkles round her head as she answers a save. Fewer and fainter at night or with a child
             // asleep. Outside the button, so the quilt's mask never clips them.
             .overlay(alignment: .top) {
-                ParticleBurst(kind: .sparkle, trigger: sparkles, quiet: quiet || shadowNight, delay: 0.12)
-                    .frame(width: 260, height: 220)
-                    .offset(y: -70 + drop)
+                // Paper since 20 December 2026; the flat sparkles are kept behind "-debugHooray flat".
+                Group {
+                    if ConfettiAir.chosen {
+                        PaperConfetti(trigger: sparkles, style: .sparkle, quiet: quiet || shadowNight, delay: 0.12)
+                    } else {
+                        ParticleBurst(kind: .sparkle, trigger: sparkles, quiet: quiet || shadowNight, delay: 0.12)
+                    }
+                }
+                .frame(width: 260, height: 220)
+                .offset(y: -70 + drop)
             }
         }
         .offset(x: x)
