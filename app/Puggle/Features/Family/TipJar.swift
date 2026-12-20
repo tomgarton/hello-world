@@ -233,6 +233,8 @@ private struct TipRow: View {
         }
     }
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
         let side = 14 + CGFloat(index) * 5
         HStack(spacing: 14) {
@@ -241,20 +243,34 @@ private struct TipRow: View {
                 .frame(width: side, height: side)
                 .frame(width: 30)
                 .accessibilityHidden(true)
-            Text(size.name).foregroundStyle(Palette.ink)
-            Spacer(minLength: 8)
-            Button { Task { await jar.tip(size) } } label: {
-                Group {
-                    if jar.paying == size.id { ProgressView().tint(solid ? Palette.paper : Palette.ink) } else { Text(size.price) }
+            if textSize.isAccessibilitySize {
+                // At the largest text the name and the price each need the row's width.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(size.name).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
+                    price
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(solid ? Palette.paper : Palette.ink)
-                .padding(.horizontal, 16).frame(minWidth: 84, minHeight: 40)
-                .background { pill }
+                .padding(.vertical, 12)
+                Spacer(minLength: 0)
+            } else {
+                Text(size.name).foregroundStyle(Palette.ink)
+                Spacer(minLength: 8)
+                price
             }
-            .buttonStyle(.plain)
-            .disabled(jar.paying != nil)
-            .accessibilityLabel("Tip \(size.price), \(size.name.lowercased())")
         }
+    }
+
+    private var price: some View {
+        Button { Task { await jar.tip(size) } } label: {
+            Group {
+                if jar.paying == size.id { ProgressView().tint(solid ? Palette.paper : Palette.ink) } else { Text(size.price) }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(solid ? Palette.paper : Palette.ink)
+            .padding(.horizontal, 16).frame(minWidth: 84, minHeight: 40)
+            .background { pill }
+        }
+        .buttonStyle(.plain)
+        .disabled(jar.paying != nil)
+        .accessibilityLabel("Tip \(size.price), \(size.name.lowercased())")
     }
 }

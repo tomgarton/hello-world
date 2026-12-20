@@ -26,6 +26,12 @@ struct InsightsView: View {
                     if let child {
                         ChildInsights(child: child, period: $period, others: children.filter { $0 != child })
                             .id(child.objectID)
+                        // The App Store's launch checklist asks for this where the numbers are, not only in Help
+                        // (20 December 2026). Growth has its own line.
+                        Text("These are counts of what was logged. The app doesn't give medical advice. For what they mean for your child, ask your GP or child health nurse.")
+                            .font(.footnote).foregroundStyle(Palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 4).padding(.top, 4)
                     } else {
                         Text("Insights appear once a child has been added.")
                             .foregroundStyle(Palette.muted)
