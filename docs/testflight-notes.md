@@ -2,6 +2,19 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Fourth build of 20 December 2026
+
+What's new: nothing you can see yet. This build carries a tip jar that stays hidden until its tips exist on the App Store.
+
+Please try:
+
+- Using the app as usual. Nothing should look or behave differently from the last build.
+- Opening Family, Settings and looking under Help. There should be no "Tip jar" row yet.
+
+Good to know:
+
+- None of this has been tried on an iPhone before this build, only in the simulator.
+
 ## Third build of 20 December 2026
 
 What's new: the present reads properly at night, and the Milestones tab can add a milestone.
