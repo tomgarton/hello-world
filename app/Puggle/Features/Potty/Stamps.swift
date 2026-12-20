@@ -400,23 +400,50 @@ struct StickerStyle {
     var colour: Color?
     /// The picture in the middle, if any.
     var emblem: String?
+    /// The foil's finish, as on a new milestone's sticker (20 December 2026): holo, cosmos or glitter, from
+    /// the same shader. Without one the foil is the plain gradient that came first.
+    var finish: StickerFinish?
+
+    /// Kept stickers take the new foils unless the plain ones are asked for: "-debugStickerBook plain".
+    static var shiny: Bool { UserDefaults.standard.string(forKey: "debugStickerBook") != "plain" }
 
     // Round shapes only: Puggle's face spilled over the wide, flat scallop.
     private static let shapes = ["shape-quatrefoil", "shape-blossom", "shape-soft-hexagon", "shape-pebble", "shape-soft-square"]
 
     /// The shiny sticker for a finished card. Each card's is a different shape and foil, with Puggle on it.
     static func card(_ index: Int) -> StickerStyle {
-        StickerStyle(shape: shapes[index % shapes.count], foil: Foil.allCases[index % Foil.allCases.count], emblem: "PuggleFace")
+        StickerStyle(shape: shapes[index % shapes.count], foil: Foil.allCases[index % Foil.allCases.count], emblem: "PuggleFace", finish: .holo)
     }
 }
 
 /// A sticker: die-cut white edge, foil or colour inside, sitting on the paper.
 /// The foil carries a faint quatrefoil repeat, the way printed foil has a pattern in it.
+///
+/// A sticker with a finish has the film from the `stickerFoil` shader, lit from one fixed place: kept
+/// stickers sit still on the page, many at a time, and only the large one in a new milestone moves.
 struct StickerView: View {
     var style = StickerStyle()
     var size: CGFloat = 62
+    /// The first gradient foil whatever the style says: for a picture made off screen, where a shader
+    /// does not draw (the sticker to turn over has its own shimmer).
+    var plain = false
 
     private var mask: some View { Image(style.shape).resizable().scaledToFit() }
+
+    /// The repeat pattern, pressed into the foil.
+    private var pressed: some View {
+        VStack(spacing: size * 0.03) {
+            ForEach(0..<5, id: \.self) { row in
+                HStack(spacing: size * 0.03) {
+                    ForEach(0..<5, id: \.self) { _ in
+                        Quatrefoil().fill(.white.opacity(0.38)).frame(width: size * 0.17, height: size * 0.17)
+                    }
+                }
+                .offset(x: row.isMultiple(of: 2) ? 0 : size * 0.1)
+            }
+        }
+        .rotationEffect(.degrees(-20))
+    }
 
     var body: some View {
         ZStack {
@@ -424,20 +451,19 @@ struct StickerView: View {
             ZStack {
                 if let colour = style.colour {
                     colour
+                } else if let finish = style.finish, !plain, StickerStyle.shiny {
+                    let colours = (style.foil ?? .rainbow).colours
+                    let code: Float = switch finish {
+                    case .holo, .reverse: 0
+                    case .cosmos: 1
+                    case .glitter: 2
+                    }
+                    LinearGradient(colors: colours + [colours[0]], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .colorEffect(ShaderLibrary.stickerFoil(.float2(size, size), .float2(0.3, -0.25), .float(code)))
+                    if finish == .holo || finish == .reverse { pressed.opacity(0.55) }
                 } else {
                     LinearGradient(colors: (style.foil ?? .rainbow).colours, startPoint: .topLeading, endPoint: .bottomTrailing)
-                    // The repeat pattern, pressed into the foil.
-                    VStack(spacing: size * 0.03) {
-                        ForEach(0..<5, id: \.self) { row in
-                            HStack(spacing: size * 0.03) {
-                                ForEach(0..<5, id: \.self) { _ in
-                                    Quatrefoil().fill(.white.opacity(0.38)).frame(width: size * 0.17, height: size * 0.17)
-                                }
-                            }
-                            .offset(x: row.isMultiple(of: 2) ? 0 : size * 0.1)
-                        }
-                    }
-                    .rotationEffect(.degrees(-20))
+                    pressed
                 }
                 LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top, endPoint: .center)
             }

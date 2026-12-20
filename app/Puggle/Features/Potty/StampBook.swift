@@ -54,7 +54,7 @@ extension FamilyStore {
             days[day] = entry
         }
         let dryDays = days.filter { $0.value.success }.keys.sorted()
-        let sea = StickerStyle(shape: "shape-soft-square", foil: .sea, emblem: "sun")
+        let sea = StickerStyle(shape: "shape-soft-square", foil: .sea, emblem: "sun", finish: .holo)
         if !dryDays.isEmpty { add("dry-1", "First potty day", sea, "A day with a wee or a poo on the potty.", on: dryDays[0]) }
         for count in [3, 7, 14, 30] where dryDays.count >= count {
             add("dry-\(count)", "\(count) potty days", sea, "\(count) days on the potty, in total.", on: dryDays[count - 1])
@@ -67,7 +67,7 @@ extension FamilyStore {
             let name = (event.detail ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if !name.isEmpty, seen.insert(name).inserted, let at = event.startedAt { firstTried.append(at) }
         }
-        let gold = StickerStyle(shape: "shape-soft-hexagon", foil: .gold, emblem: "icon-solids")
+        let gold = StickerStyle(shape: "shape-soft-hexagon", foil: .gold, emblem: "icon-solids", finish: .glitter)
         if !firstTried.isEmpty { add("food-1", "First food", gold, "A first taste of something new.", on: firstTried[0]) }
         for count in [5, 10, 20, 50] where firstTried.count >= count {
             add("food-\(count)", "\(count) new foods", gold, "\(count) different foods tried.", on: firstTried[count - 1])
@@ -79,7 +79,8 @@ extension FamilyStore {
             let title = (event.detail ?? "Milestone").lowercased()
             if earned.contains(where: { $0.title.lowercased() == title }) { continue }
             add(event.objectID.uriRepresentation().absoluteString, event.detail ?? "Milestone",
-                StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone"), "", on: event.startedAt)
+                StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone",
+                             finish: .milestone(event.detail ?? "")), "", on: event.startedAt)
         }
         return earned
     }

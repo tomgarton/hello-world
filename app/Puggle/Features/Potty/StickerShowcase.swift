@@ -143,7 +143,7 @@ private enum StickerModel {
 
     static func make(_ sticker: EarnedSticker) -> SCNNode {
         let side = textureSize
-        let front = image(StickerView(style: sticker.style, size: side).shadow(radius: 0).compositingGroup())
+        let front = image(StickerView(style: sticker.style, size: side, plain: true).shadow(radius: 0).compositingGroup())
         let back = image(StickerBack(sticker: sticker, size: side))
         let silhouette = image(Image(sticker.style.shape).resizable().scaledToFit().foregroundStyle(.white).frame(width: side, height: side))
 
