@@ -1391,9 +1391,9 @@ struct PassportBookTrial: View {
     /// that landed then left the book open under a shut cover that took no touches (review, 4 December 2026).
     @State private var opening = false
 
-    /// A trial, to choose from (20 December 2026): a way to add a milestone from this page, which has none.
-    /// "-debugBookAdd plus" is a round plus beside the child's name, "-debugBookAdd menu" a line in the menu.
-    private let addTrial = UserDefaults.standard.string(forKey: "debugBookAdd")
+    /// A way to add a milestone from this page, which had none. Tom chose the round plus beside the child's
+    /// name (20 December 2026). Kept: "-debugBookAdd menu", a line in the menu, and "-debugBookAdd none".
+    private let addTrial = UserDefaults.standard.string(forKey: "debugBookAdd") ?? "plus"
     @State private var adding: Child?
     @State private var waitingPresents: [FirstPresent] = []
     @State private var presents: [FirstPresent] = []
