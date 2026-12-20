@@ -181,9 +181,9 @@ private struct TipRow: View {
     let size: TipJar.Size
     @ObservedObject var jar: TipJar
 
-    /// How loud the price is. "-debugTipPill ink|soft|outline|colour": four dark pills in a column read as
+    /// How loud the price is. Soft grey chosen; "-debugTipPill ink|soft|outline|colour" keeps the others: four dark pills in a column read as
     /// four main buttons (Tom, 20 December 2026: "I don't think these all need to be primary buttons").
-    private let look = UserDefaults.standard.string(forKey: "debugTipPill") ?? "ink"
+    private let look = UserDefaults.standard.string(forKey: "debugTipPill") ?? "soft"
     private var solid: Bool { look == "ink" }
 
     @ViewBuilder private var pill: some View {
@@ -191,7 +191,8 @@ private struct TipRow: View {
         case "soft": Capsule().fill(Palette.ink.opacity(0.08))
         case "outline": Capsule().strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1.5)
         case "colour": Capsule().fill(Palette.childColour(Int16(index + 1)).opacity(0.28))
-        default: Capsule().fill(Palette.ink)
+        case "ink": Capsule().fill(Palette.ink)
+        default: Capsule().fill(Palette.ink.opacity(0.08))
         }
     }
 
