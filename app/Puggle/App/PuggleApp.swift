@@ -332,6 +332,31 @@ struct RootView: View {
         } else if let scene = UserDefaults.standard.string(forKey: "debugGallery").flatMap(Int.init) {
             // For checking the scenes: launch with "-debugGallery 0" (to 3).
             SceneGalleryView(kind: SceneKind(rawValue: scene) ?? .hills)
+        } else if UserDefaults.standard.string(forKey: "debugStickerBook") == "potty" {
+            // For choosing the potty week's finish: the same sticker in holo and in cosmos, large and at
+            // the size it has on a child's page. "-debugStickerBook potty".
+            VStack(spacing: 28) {
+                HStack(spacing: 24) {
+                    ForEach([StickerFinish.holo, .cosmos], id: \.self) { finish in
+                        VStack(spacing: 10) {
+                            StickerView(style: StickerStyle(shape: "shape-soft-square", foil: .sea, emblem: "sun", finish: finish), size: 160)
+                            Text(finish.title).font(.headline)
+                        }
+                    }
+                }
+                HStack(spacing: 14) {
+                    ForEach([(1, StickerFinish.holo), (3, .holo), (7, .cosmos), (14, .holo), (30, .holo)], id: \.0) { count, finish in
+                        VStack(spacing: 6) {
+                            StickerView(style: StickerStyle(shape: "shape-soft-square", foil: .sea, emblem: "sun", finish: finish), size: 62)
+                            Text("\(count)").font(.footnote.weight(.semibold))
+                        }
+                    }
+                }
+                Text("Below: the five potty-day stickers with 7 in cosmos").font(.footnote).foregroundStyle(Palette.muted)
+            }
+            .foregroundStyle(Palette.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.sand)
         } else if UserDefaults.standard.string(forKey: "debugStickerBook") == "grid" {
             // For checking kept stickers with their foils, one of each kind: "-debugStickerBook grid".
             ScrollView {
