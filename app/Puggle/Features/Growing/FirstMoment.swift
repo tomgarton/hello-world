@@ -260,7 +260,12 @@ private struct GiftBox: View {
         case "contrast": colour.shifted(hue: 0.5, saturation: 2.2, add: 0.2, brightness: 0.72)
         // A try for the Sun ground, whose deep shade comes out olive: warmer and lighter, toward amber.
         case "warm": colour.shifted(hue: -0.04, saturation: 2.6, add: 0.2, brightness: 0.8)
-        default: colour.shifted(hue: 0, saturation: 2.2, add: 0.2, brightness: 0.6)
+        // On a yellow ground (Sun) the deep shade comes out olive, so there it is taken warmer and lighter,
+        // toward amber (Tom, 20 December 2026). The olive is kept: "-debugRibbon child".
+        case "child": colour.shifted(hue: 0, saturation: 2.2, add: 0.2, brightness: 0.6)
+        default:
+            colour.isYellow ? colour.shifted(hue: -0.04, saturation: 2.6, add: 0.2, brightness: 0.8)
+                            : colour.shifted(hue: 0, saturation: 2.2, add: 0.2, brightness: 0.6)
         }
     }
 
@@ -280,18 +285,33 @@ private struct GiftBox: View {
                        startPoint: .leading, endPoint: .trailing)
     }
 
+    /// The loops as first drawn, with a dark patch for the far side and no hole: "-debugBow solid".
+    private static var solidLoops: Bool { UserDefaults.standard.string(forKey: "debugBow") == "solid" }
+
     private func loop(flipped: Bool) -> some View {
         ZStack(alignment: .topLeading) {
             BowLoop().fill(ribbon).frame(width: 50, height: 36)
-            // The far side of the loop, seen through it.
-            BowLoop().fill(ribbon).overlay(BowLoop().fill(.black.opacity(0.38)))
-                .frame(width: 26, height: 18).offset(x: 11, y: 9)
+            if Self.solidLoops {
+                // The far side of the loop, seen through it.
+                BowLoop().fill(ribbon).overlay(BowLoop().fill(.black.opacity(0.38)))
+                    .frame(width: 26, height: 18).offset(x: 11, y: 9)
+            } else {
+                // A loop is a band of ribbon curled round, so the eye goes through it (Tom, 20 December
+                // 2026): the inside of the band shows, darker, along the top, where it curls away, and
+                // under that is a hole to whatever is behind.
+                BowLoop().fill(ribbon).overlay(BowLoop().fill(.black.opacity(0.42)))
+                    .frame(width: 30, height: 21).offset(x: 9.5, y: 7)
+                BowLoop().fill(.black)
+                    .frame(width: 25, height: 14.5).offset(x: 12.5, y: 12.5)
+                    .blendMode(.destinationOut)
+            }
             // Light along the top of the loop.
             BowLoop().trim(from: 0.14, to: 0.36)
                 .stroke(.white.opacity(0.34), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .frame(width: 40, height: 27).offset(x: 6, y: 4.5)
         }
         .frame(width: 50, height: 36)
+        .compositingGroup()
         .scaleEffect(x: flipped ? -1 : 1)
     }
 
@@ -371,6 +391,13 @@ private struct GiftBox: View {
 
 private extension Color {
     /// The same colour moved round the wheel and made deeper, for a ribbon against a soft field.
+    /// A yellow: of the eight child colours, only Sun.
+    var isYellow: Bool {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return h > 0.12 && h < 0.19
+    }
+
     func shifted(hue turn: Double, saturation times: Double, add: Double, brightness: Double) -> Color {
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(self).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
