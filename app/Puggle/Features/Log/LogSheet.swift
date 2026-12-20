@@ -90,6 +90,14 @@ struct LogSheet: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var isEditing: Bool { editing != nil }
+    /// Set while "Back to sleep?" is asked from Start sleep now: the night sleep that could carry on.
+    @State private var backToSleep: Event?
+    /// The one child chosen, when they are awake and a sleep can start from this sheet.
+    private var canStartSleepFor: Child? {
+        guard kind == .sleep, !isEditing, store.canLog, chosenChildren.count == 1, let child = chosenChildren.first,
+              store.activeSleep(for: child) == nil else { return nil }
+        return child
+    }
 
     /// "Ollie's nappy" when the sheet is for one child, "Looking after Ollie" for care; otherwise the activity.
     private var title: String {
@@ -737,6 +745,39 @@ struct LogSheet: View {
             }
         case .sleep:
             VStack(spacing: 16) {
+                // A nap happening now can start from here. The sheet opens from the Live Activity, a widget
+                // and the Lock Screen, and it had no way to start one (Tom, 20 December 2026).
+                if let child = canStartSleepFor {
+                    Button {
+                        if let last = store.recentNightSleep(for: child) {
+                            backToSleep = last
+                        } else {
+                            store.startSleep(for: child)
+                            Haptics.success()
+                            dismiss()
+                        }
+                    } label: {
+                        Label("Start sleep now", systemImage: "moon")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityLabel("Start \(child.displayName)'s sleep now")
+                    .confirmationDialog("Back to sleep?",
+                                        isPresented: Binding(get: { backToSleep != nil }, set: { if !$0 { backToSleep = nil } }),
+                                        titleVisibility: .visible, presenting: backToSleep) { sleep in
+                        Button("Carry on the same sleep") { store.resumeSleep(sleep); Haptics.success(); dismiss() }
+                        Button("Start a new sleep") { store.startSleep(for: child); Haptics.success(); dismiss() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { sleep in
+                        let woke = (sleep.endedAt ?? .now).formatted(date: .omitted, time: .shortened)
+                        Text("\(child.displayName) woke at \(woke). Carry on to keep the night as one sleep.")
+                    }
+                    Text("Or add a sleep that has ended:")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 timeRow("Fell asleep", $time)
                 if isEditing, editing?.endedAt == nil {
                     Toggle("Still asleep", isOn: $stillAsleep)
@@ -747,7 +788,7 @@ struct LogSheet: View {
                 if !stillAsleep {
                     timeRow("Woke up", $endTime)
                 }
-                if !isEditing {
+                if !isEditing, canStartSleepFor == nil {
                     Text("For a nap happening now, use Start sleep on Today.")
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)

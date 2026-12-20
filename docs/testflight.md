@@ -113,3 +113,7 @@ Uploaded with `zsh tools/testflight.sh` from `346cca92`, pushed to GitHub first 
 ## Second build of 11 December 2026: the paper confetti
 
 Uploaded with `zsh tools/testflight.sh` from `b73367a6`, pushed to GitHub first with Tom's yes, and accepted for processing at 20:53. It is the first build of 11 December with the paper confetti when a present opens: pieces that tumble, flutter, catch the light and cast a shadow. All 209 tests passed before it was built. No change to the data model, so nothing to deploy in CloudKit. Not checked on a phone before it was sent.
+
+## Build of 20 December 2026: paper sparkles and kept stickers' foils
+
+Uploaded with `zsh tools/testflight.sh` from `6410edc5`, pushed to GitHub first with Tom's yes, and accepted for processing at 16:27. Since the second build of 11 December it adds: the save sparkle on Today as small paper quatrefoils, the paper confetti on the kept yellow hooray, the new foils on kept stickers in the book and on the potty chart, and a kept milestone sticker that matches the one in the present. All 209 tests passed before it was built. No change to the data model, so nothing to deploy in CloudKit. Not in it: Start sleep now on the sleep sheet, and the present for a milestone added from Today's plus, which came after.

@@ -68,6 +68,9 @@ struct TodayView: View {
 
     @State private var wantsPastSleep: Child?
     @State private var pastSleepFor: Child?
+    /// New milestones to show wrapped: held while the log sheet goes, then shown one at a time.
+    @State private var waitingPresents: [FirstPresent] = []
+    @State private var presents: [FirstPresent] = []
     @State private var choosingTiles = false
     @AppStorage(Setting.tilesCustom) private var tilesCustom = false
     @AppStorage(Setting.tilesMain) private var tilesMain = ""
@@ -214,6 +217,13 @@ struct TodayView: View {
             loggingAll = false
             careKey = nil
             offerSticker()
+            // A new milestone arrives wrapped, once the sheet has gone, so the two never overlap.
+            if !waitingPresents.isEmpty {
+                var plain = Transaction()
+                plain.disablesAnimations = true
+                withTransaction(plain) { presents = waitingPresents }
+                waitingPresents = []
+            }
         }) { [careKey, loggingChild, loggingAll] kind in
             // careKey is captured here so the body reads it and the sheet opens on the item tapped.
             // The child too: opened from a child's plus, the sheet came up for everyone, so twins had nobody
@@ -227,8 +237,12 @@ struct TodayView: View {
                 if kind == .care, stickersOn, events.count == 1, let event = events.first, event.detail == CareItem.brushing.key {
                     pendingSticker = event
                 }
+                // A milestone from the plus gets the same present as one from the Milestones page (Tom,
+                // 20 December 2026). Saved for two children, each has their own, one after the other.
+                if kind == .milestone { waitingPresents = FirstPresent.all(for: events) }
             }
         }
+        .modifier(FirstPresents(presents: $presents))
         .sheet(isPresented: $showingCare) { CareSettingsView(children: Array(children)) }
         .sheet(isPresented: $feedTimer, onDismiss: {
             if pastFeed {

@@ -111,8 +111,58 @@ struct MilestonesView: View {
     }
 }
 
+/// A new milestone waiting to be shown wrapped, from somewhere other than the Milestones page.
+struct FirstPresent: Identifiable {
+    let id = UUID()
+    let name: String
+    let title: String
+    let colour: Color
+    let when: String?
+
+    init(_ event: Event, child: Child) {
+        name = child.displayName
+        title = event.detail ?? "Milestone"
+        colour = Palette.childColour(child.colourIndex)
+        when = event.startedAt.map { date in
+            let day = date.formatted(.dateTime.day().month(.wide).year())
+            let age = child.ageText(at: date)
+            return age.isEmpty ? day : "\(day), at \(age)"
+        }
+    }
+
+    /// The wrapped first, unless the yellow hooray is asked for ("-debugFirst hooray"), which only the
+    /// Milestones page shows.
+    static var wrapped: Bool { UserDefaults.standard.string(forKey: "debugFirst") != "hooray" }
+
+    /// One for each new milestone that has a child.
+    static func all(for events: [Event]) -> [FirstPresent] {
+        guard wrapped else { return [] }
+        return events.flatMap { event in
+            (event.children ?? []).sorted { $0.displayName < $1.displayName }.map { FirstPresent(event, child: $0) }
+        }
+    }
+}
+
+/// Shows the presents waiting, one at a time, each on a clear cover of its own.
+struct FirstPresents: ViewModifier {
+    @Binding var presents: [FirstPresent]
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(isPresented: Binding(get: { !presents.isEmpty }, set: { if !$0 { presents = [] } })) {
+            if let present = presents.first {
+                FirstCover(name: present.name, title: present.title, colour: present.colour, when: present.when) {
+                    var plain = Transaction()
+                    plain.disablesAnimations = true
+                    withTransaction(plain) { if !presents.isEmpty { presents.removeFirst() } }
+                }
+                .id(present.id)
+            }
+        }
+    }
+}
+
 /// The wrapped first on a clear cover of its own. It fades by itself before the cover goes.
-private struct FirstCover: View {
+struct FirstCover: View {
     let name: String
     let title: String
     let colour: Color
