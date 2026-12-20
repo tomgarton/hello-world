@@ -1,8 +1,8 @@
 # App Review notes
 
-A draft for the "Notes" box under App Review Information in App Store Connect, written 20 December 2026. The box takes about 4,000 characters; the text between the lines below is about 2,300. Tom to read, change and paste. The contact name, phone and email fields beside it are Tom's to fill in.
+A draft for the "Notes" box under App Review Information in App Store Connect, written 20 December 2026. The box takes about 4,000 characters; the text between the lines below is about 3,000. Tom to read, change and paste. The contact name, phone and email fields beside it are Tom's to fill in.
 
-Every statement was checked against the code on 20 December 2026, except the one marked in "Before pasting". Sharing offers invited people only (`.allowPrivate` in `PeopleViews.swift`), and the project has no packages.
+Every statement was checked against the code on 20 December 2026, and the medicine and camera lines again on 21 December. Sharing offers invited people only (`.allowPrivate` in `PeopleViews.swift`), and the project has no packages.
 
 ---
 
@@ -24,10 +24,12 @@ WHERE ENTRIES ARE KEPT
 HEALTH (GUIDELINE 5.1.3)
 - The app does not use HealthKit, the Clinical Health Records API, Motion and Fitness, or any research framework. It reads nothing from, and writes nothing to, the Health app or any other health app.
 - It gives no medical advice and never suggests a dose. A parent can note a medicine they gave, a temperature or a weight, as they would in a paper diary. The app shows those notes back and says to ask a GP or child health nurse about what they mean (in Help, on Growth, and at the foot of Insights).
-- For a medicine, the person can enter the gap between doses from their own box. If they go to save a dose sooner than the gap they entered, the app asks "Too soon?" before saving. The gap is theirs, not the app's.
+- For a medicine, the person can enter two numbers from their own box or prescription: the smallest gap between doses and the most doses in 24 hours. They can type them, or take a photo of the box, in which case the app fills in what it read for them to check and change. Both are optional and start empty; the app holds no list of medicines and no figures of its own.
+- If they go to save a dose that goes past either number, the app asks "Too soon?" before saving, and they can still save. From the same two numbers it shows when the next dose would fit ("Next from 19:45").
+- They can also keep a typed-up copy of the table of ages and doses on their box, which they check row by row against their photo. The app shows that table back and never picks a row or a dose from it.
 
 PERMISSIONS
-- Camera: to take a photo for a person in the family, or to read the directions on a medicine box. The text is read on the phone and the photo of the box is not kept.
+- Camera: to take a photo for a person in the family, or to read the directions on a medicine box. The same reader works for a formula tin. The text is read on the phone. The person chooses whether the photo is kept beside the typed-up table, in their own iCloud with the rest of their entries.
 - Location: only if the person turns on Weather, to show the weather in the picture at the top of Today. Reduced accuracy; not saved or shared.
 - Face ID: only if the person turns on the app's lock.
 - Photos (add only): to save a child's drawing from the play pad.
@@ -39,6 +41,7 @@ Under Family > Settings > Help there is an optional tip jar with four one-off ti
 
 ## Before pasting
 
-- **The medicine gap.** The line saying the gap between doses is entered by the person is from reading `LogSheet.swift` and `MedicineLabel.swift` briefly, not from a full walk through the medicine screens. If the app ever fills the gap in from the box's label, say so: "read from the label of their own box, which they can change".
+- **The medicine lines.** Checked on 21 December 2026 against the code and the medicine sheet in the simulator: both numbers start empty, and a photo of the box can fill them in.
+- **The photo of the box.** The app keeps it unless "Keep this photo" is turned off. The camera permission wording in `Info.plist` and line 51 of `docs/privacy-policy.md` both say it is not kept. Until those agree with the app, a reviewer could see the difference.
 - **The tip jar.** Leave that section out if this version is submitted before the four tips exist in App Store Connect.
 - **5.1.3.** Apple has not said whether its line about storing "personal health information in iCloud" covers an app like this (see the spec's entry of 20 December 2026). These notes state the facts plainly; they are not a guarantee. An App Review consultation through Meet with Apple is the only way to get an answer from Apple itself.
