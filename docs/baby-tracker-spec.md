@@ -3378,3 +3378,5 @@ To settle: which place, which sheet, which child the first sheet opens on, and w
 Tom then chose all twelve plain icons as well (number 1 is the icon everyone has). The set is the default, eleven plain extras and four foil ones.
 
 Tom chose "Cosmos for largest": any tip opens every icon except cosmos, which only the largest tip (A babysitter) opens.
+
+Tom chose "Apple's history" for remembering a tip. Checked against Apple's documentation on 20 December 2026: the Info.plist key `SKIncludeConsumableInAppPurchaseHistory` (Boolean, false by default, iOS 18 and later) makes `Transaction.all` and `Transaction.latest(for:)` include finished consumables. Apple warns against delivering content twice from that history; opening icons is the same however many times it is read. The app supports iOS 17, where a note on the phone is the fallback. Not built yet.
