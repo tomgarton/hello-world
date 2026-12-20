@@ -347,7 +347,7 @@ struct RootView: View {
                                   style: StickerStyle(shape: "shape-pebble", foil: nil, colour: Color(hex: 0xCFE5D2), emblem: "icon-potty"), child: "Bea", earnedOn: .now),
                 ] + ["First steps", "First tooth", "First birthday"].map { title in
                     EarnedSticker(id: title, title: title,
-                                  style: StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone", finish: .milestone(title)),
+                                  style: .milestone(title),
                                   child: "Bea", earnedOn: .now)
                 })
                 .padding(16)

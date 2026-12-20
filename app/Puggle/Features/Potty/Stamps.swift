@@ -407,6 +407,16 @@ struct StickerStyle {
     /// Kept stickers take the new foils unless the plain ones are asked for: "-debugStickerBook plain".
     static var shiny: Bool { UserDefaults.standard.string(forKey: "debugStickerBook") != "plain" }
 
+    /// A milestone's kept sticker: the one that was in the present, so the same quatrefoil, rainbow foil and
+    /// finish (Tom, 20 December 2026). The blossom in sunset colours that came first is kept:
+    /// "-debugStickerBook blossom".
+    static func milestone(_ title: String) -> StickerStyle {
+        if UserDefaults.standard.string(forKey: "debugStickerBook") == "blossom" {
+            return StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone", finish: .milestone(title))
+        }
+        return StickerStyle(shape: "shape-quatrefoil", foil: .rainbow, emblem: "icon-milestone", finish: .milestone(title))
+    }
+
     // Round shapes only: Puggle's face spilled over the wide, flat scallop.
     private static let shapes = ["shape-quatrefoil", "shape-blossom", "shape-soft-hexagon", "shape-pebble", "shape-soft-square"]
 

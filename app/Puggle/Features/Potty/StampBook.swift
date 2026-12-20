@@ -79,8 +79,7 @@ extension FamilyStore {
             let title = (event.detail ?? "Milestone").lowercased()
             if earned.contains(where: { $0.title.lowercased() == title }) { continue }
             add(event.objectID.uriRepresentation().absoluteString, event.detail ?? "Milestone",
-                StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone",
-                             finish: .milestone(event.detail ?? "")), "", on: event.startedAt)
+                .milestone(event.detail ?? ""), "", on: event.startedAt)
         }
         return earned
     }
