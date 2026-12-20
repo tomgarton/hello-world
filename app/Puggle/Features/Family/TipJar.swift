@@ -158,7 +158,10 @@ struct TipJarView: View {
         }
         .background(Palette.sand)
         .overlay {
-            PaperConfetti(trigger: jar.thanks, from: UnitPoint(x: 0.5, y: 0.18), count: 70)
+            // Over the whole screen: held inside the page, the pieces were cut off in a line under the title
+            // (Tom, 20 December 2026: "The confetti has a hard line at the top").
+            PaperConfetti(trigger: jar.thanks, from: UnitPoint(x: 0.5, y: 0.26), count: 70)
+                .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
         .navigationTitle("Tip jar")
