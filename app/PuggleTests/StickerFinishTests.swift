@@ -17,4 +17,11 @@ final class StickerFinishTests: XCTestCase {
         XCTAssertEqual(StickerFinish.milestone("First steps", hasPicture: true), .reverse)
         XCTAssertEqual(StickerFinish.milestone("First birthday", hasPicture: true), .cosmos)
     }
+
+    func testCosmosIsThickAndTheRestAreVinyl() {
+        XCTAssertEqual(StickerStock.stock(for: .cosmos), .thick)
+        for finish in [StickerFinish.holo, .reverse, .glitter] {
+            XCTAssertEqual(StickerStock.stock(for: finish), .vinyl)
+        }
+    }
 }

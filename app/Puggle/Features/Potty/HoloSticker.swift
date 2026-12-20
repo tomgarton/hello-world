@@ -87,7 +87,12 @@ enum StickerStock: String, CaseIterable {
     /// How far it comes up off the page when held.
     var lift: CGFloat { self == .thick ? 1.08 : 1.05 }
 
-    static var trial: StickerStock { StickerStock(rawValue: UserDefaults.standard.string(forKey: "debugStickerStock") ?? "") ?? .vinyl }
+    /// The one asked for at launch, if any: "-debugStickerStock vinyl|thick|paper".
+    static var trial: StickerStock? { StickerStock(rawValue: UserDefaults.standard.string(forKey: "debugStickerStock") ?? "") }
+
+    /// Which material a finish is printed on (Tom, 20 December 2026): cosmos, for the once-only days, is
+    /// thick vinyl, so it peels slower and lifts further; the rest are thin vinyl. Paper is not used yet.
+    static func stock(for finish: StickerFinish) -> StickerStock { finish == .cosmos ? .thick : .vinyl }
 }
 
 /// Where the light is, from how the phone is held: each way from -1 to 1.
@@ -134,7 +139,9 @@ struct HoloSticker: View {
     /// The picture in the middle: an activity icon's name.
     var emblem: String? = "icon-milestone"
     var size: CGFloat = 170
-    var stock = StickerStock.trial
+    /// Left out, it goes by the finish.
+    var material: StickerStock?
+    private var stock: StickerStock { material ?? StickerStock.trial ?? .stock(for: finish) }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tilt = StickerTilt()
