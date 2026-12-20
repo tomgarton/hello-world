@@ -2,6 +2,19 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Third build of 20 December 2026
+
+What's new: the present reads properly at night, and the Milestones tab can add a milestone.
+
+Please try:
+
+- Opening the Milestones tab and tapping the plus beside the child's name. It adds a milestone for the child whose book is showing, and the present arrives once the sheet has closed.
+- Adding a milestone after 9 at night, or while a child is asleep, when the app has its night colours. "Tap to open" and the letter beside the child's name can be read now, and the sticker keeps its bright picture.
+
+Good to know:
+
+- None of this has been tried on an iPhone before this build, only in the simulator.
+
 ## Second build of 20 December 2026
 
 What's new: a sleep can start from the Lock Screen's sheet, a milestone from Today arrives wrapped, and the sticker can be picked up.
