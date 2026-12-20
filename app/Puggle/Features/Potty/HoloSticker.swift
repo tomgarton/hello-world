@@ -31,6 +31,7 @@ enum StickerFinish: String, CaseIterable {
     /// is by chance, nothing is counted, and no sticker is ever called rare.
     ///
     /// - once-only days (the day they were born, a birthday): **cosmos**
+    ///   Tom, 20 December 2026: cosmos is for "an extra special (almost one of a kind) sticker", so never a count.
     /// - small firsts (a food, a tooth, a night slept through): **glitter**
     /// - every other milestone, and anything a parent types in: **holo**
     /// - a milestone with the child's own picture on the plate: **reverse** (no milestone has a picture yet)
