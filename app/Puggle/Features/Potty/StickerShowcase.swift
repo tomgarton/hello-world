@@ -46,7 +46,7 @@ private struct StickerBack: View {
 
     var body: some View {
         ZStack {
-            shape.foregroundStyle(Color(hex: 0xF4EFE4))
+            Image(StickerStyle.edge(of: sticker.style.shape)).resizable().scaledToFit().foregroundStyle(Color(hex: 0xF4EFE4))
             shape.foregroundStyle(Color(hex: 0xE9E2D3)).scaleEffect(0.86)
             // A fine pressed line just inside the edge.
             shape.foregroundStyle(Color(hex: 0xDCD3C2)).scaleEffect(0.8)
@@ -145,7 +145,7 @@ private enum StickerModel {
         let side = textureSize
         let front = image(StickerView(style: sticker.style, size: side, plain: true).shadow(radius: 0).compositingGroup())
         let back = image(StickerBack(sticker: sticker, size: side))
-        let silhouette = image(Image(sticker.style.shape).resizable().scaledToFit().foregroundStyle(.white).frame(width: side, height: side))
+        let silhouette = image(Image(StickerStyle.edge(of: sticker.style.shape)).resizable().scaledToFit().foregroundStyle(.white).frame(width: side, height: side))
 
         let root = SCNNode()
         let half = thickness / 2

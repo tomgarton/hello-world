@@ -267,8 +267,8 @@ struct HoloSticker: View {
 
     private func face(_ light: CGPoint) -> some View {
         ZStack {
-            // The die-cut edge.
-            mask.foregroundStyle(.white)
+            // The die-cut edge, the same width all the way round.
+            Image(StickerStyle.edge(of: shape)).resizable().scaledToFit().foregroundStyle(.white)
             ZStack {
                 if Self.drawn {
                     foilBase(light)
@@ -290,7 +290,7 @@ struct HoloSticker: View {
                 LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0)], startPoint: .top, endPoint: .center)
             }
             .mask(mask)
-            .scaleEffect(0.87)
+            .scaleEffect(0.86)
             if finish == .reverse {
                 // The picture's own plate: plain paper, not foil.
                 Circle().fill(Palette.fixedPaper)

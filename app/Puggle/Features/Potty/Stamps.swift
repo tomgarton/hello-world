@@ -417,6 +417,9 @@ struct StickerStyle {
         return StickerStyle(shape: "shape-quatrefoil", foil: .rainbow, emblem: "icon-milestone", finish: .milestone(title))
     }
 
+    /// The picture of a shape's white edge: "shape-blossom" has "edge-blossom".
+    static func edge(of shape: String) -> String { "edge-" + shape.dropFirst("shape-".count) }
+
     // Round shapes only: Puggle's face spilled over the wide, flat scallop.
     private static let shapes = ["shape-quatrefoil", "shape-blossom", "shape-soft-hexagon", "shape-pebble", "shape-soft-square"]
 
@@ -439,6 +442,8 @@ struct StickerView: View {
     var plain = false
 
     private var mask: some View { Image(style.shape).resizable().scaledToFit() }
+    /// The white edge: the face grown by the same width all the way round (`tools/make_sticker_edges.py`).
+    private var edge: some View { Image(StickerStyle.edge(of: style.shape)).resizable().scaledToFit() }
 
     /// The repeat pattern, pressed into the foil.
     private var pressed: some View {
@@ -457,7 +462,7 @@ struct StickerView: View {
 
     var body: some View {
         ZStack {
-            mask.foregroundStyle(.white)
+            edge.foregroundStyle(.white)
             ZStack {
                 if let colour = style.colour {
                     colour
