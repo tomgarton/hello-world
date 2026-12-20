@@ -107,3 +107,49 @@ struct AppIconChooser: View {
         }
     }
 }
+
+/// The row in Settings, under Look and feel (Tom, 20 December 2026: "Add a row in Settings for the app icons").
+/// Like the tip jar's row it waits for the tips to exist: until then there is nothing to open the icons with.
+struct AppIconRow: View {
+    @ObservedObject private var jar = TipJar.shared
+    @State private var current = UIApplication.shared.alternateIconName
+
+    var body: some View {
+        if jar.available || !jar.given.isEmpty {
+            NavigationLink { AppIconView() } label: {
+                LabeledContent("App icon", value: AppIconChoice.allCases.first { $0.alternateName == current }?.label ?? "Wattle")
+            }
+            .onAppear { current = UIApplication.shared.alternateIconName }
+        }
+    }
+}
+
+/// The icons on a page of their own, with the way to the tip jar for someone who has not tipped.
+struct AppIconView: View {
+    @ObservedObject private var jar = TipJar.shared
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                AppIconChooser(given: jar.given)
+                if !AppIconChoice.cosmos.isOpen(given: jar.given), jar.available {
+                    NavigationLink { TipJarView(icons: false) } label: {
+                        Text("Open the tip jar")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Palette.ink)
+                            .padding(.horizontal, 20).frame(minHeight: 44)
+                            .background(Palette.ink.opacity(0.08), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 130)
+        }
+        .background(Palette.sand)
+        .navigationTitle("App icon")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await jar.load() }
+    }
+}

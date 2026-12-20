@@ -178,6 +178,7 @@ struct SettingsView: View {
             NavigationLink { AppearanceSettingsView() } label: {
                 LabeledContent("Appearance and night", value: appearance == "light" ? "Light" : appearance == "dark" ? "Dark" : "Same as iPhone")
             }
+            AppIconRow()
             NavigationLink("Units and words") { UnitsSettingsView() }
             Toggle(isOn: $hapticsOn) { named("Touch feedback", "A small tap when something is saved.") }
         } header: {

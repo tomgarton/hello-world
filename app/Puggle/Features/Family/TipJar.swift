@@ -150,6 +150,8 @@ struct TipJarRow: View {
 
 struct TipJarView: View {
     @ObservedObject private var jar = TipJar.shared
+    /// Whether the icons show under the prices. Not when the page was reached from the icons' own page.
+    var icons = true
 
     var body: some View {
         ScrollView {
@@ -185,7 +187,7 @@ struct TipJarView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
 
-                AppIconChooser(given: jar.given)
+                if icons { AppIconChooser(given: jar.given) }
             }
             .padding(.horizontal, 16)
             // Room for the last row of icons to clear the sample family's banner.

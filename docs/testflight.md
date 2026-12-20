@@ -125,3 +125,7 @@ Uploaded with `zsh tools/testflight.sh` from `d1abd957`, pushed to GitHub first 
 ## Third build of 20 December 2026: the present at night, a plus on the Milestones tab
 
 Uploaded with `zsh tools/testflight.sh` from `cb3dad48`, pushed to GitHub first with Tom's yes, and accepted for processing at 18:24. Since the second build of 20 December it fixes three faults in the present in the night look ("Tap to open" and the child's letter could not be read, and the sticker's picture went dull), and adds a round plus beside the child's name on the Milestones tab, which adds a milestone and brings the present. All 210 tests passed before it was built. No change to the data model, so nothing to deploy in CloudKit. None of it was tried on a phone before it was sent.
+
+## Fourth build of 20 December 2026: the tip jar and its icons, hidden for now
+
+Uploaded with `zsh tools/testflight.sh` from `62128319` (GitHub had everything but the testers' note, pushed with Tom's yes at `97d417d1`), and accepted for processing at 22:45. Since the third build of 20 December it carries the tip jar under Help, soft grey price pills, fifteen extra app icons a tip opens (cosmos for the largest), and tips read from Apple's purchase history. None of it shows until the four tip products exist in App Store Connect, so testers should see no change. All 214 tests passed before it was built. No change to the data model, so nothing to deploy in CloudKit. None of it was tried on a phone before it was sent.
