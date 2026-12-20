@@ -2,6 +2,22 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Build of 20 December 2026
+
+What's new: paper sparkles when an entry is saved, and shinier stickers in the book.
+
+Please try:
+
+- Saving any entry on Today. A few small paper sparkles pop out round Puggle's head and turn as they go.
+- Opening Family, then a child, then Stickers. Foil stickers now have a holo, glitter or cosmos finish.
+- Adding a milestone, tapping the present, then finding its sticker under Stickers. The kept one matches the one in the present.
+- Filling a stamp card on the potty chart. The shiny sticker on the end has the holo finish.
+
+Good to know:
+
+- Kept stickers sit still. Only the large one in the present moves when the phone tilts.
+- Night colours and Reduce Motion have not been checked for the sparkles or the stickers.
+
 ## Build of 11 December 2026
 
 What's new: a new milestone arrives wrapped, with a shiny sticker inside.
