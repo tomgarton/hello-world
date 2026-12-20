@@ -71,7 +71,9 @@ struct FirstMoment: View {
                     ZStack {
                         if opened, UserDefaults.standard.string(forKey: "debugSticker") != "paper" {
                             // The app's own die-cut sticker. Its foil goes by the kind of moment.
-                            HoloSticker(finish: StickerFinish.trial ?? .milestone(title), size: 236)
+                            let style = StickerStyle.milestone(title)
+                            HoloSticker(shape: style.shape, foil: style.foil ?? .rainbow,
+                                        finish: StickerFinish.trial ?? .milestone(title), emblem: style.emblem, size: 236)
                                 .transition(.scale(scale: 0.4).combined(with: .opacity))
                         } else if opened {
                             // The round paper stamp that came before the sticker, kept: "-debugSticker paper".

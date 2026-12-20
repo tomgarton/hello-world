@@ -379,6 +379,8 @@ struct StampMark: View {
 /// How a sticker's surface catches the light.
 enum Foil: CaseIterable {
     case rainbow, sea, sunset, pearl, gold
+    /// Dusk colours, for the day they were born and a night slept through.
+    case night
 
     var colours: [Color] {
         switch self {
@@ -387,6 +389,7 @@ enum Foil: CaseIterable {
         case .sunset: [0xFFD3A5, 0xFD9BB0, 0xF7B2E0, 0xFFE29A].map { Color(hex: $0) }
         case .pearl: [0xFFFFFF, 0xF3E3EE, 0xE2EEF9, 0xFBF3E0].map { Color(hex: $0) }
         case .gold: [0xFBE59A, 0xF4BE2C, 0xFFF1C2, 0xE9A917].map { Color(hex: $0) }
+        case .night: [0x9AA0E6, 0xC3ABEE, 0x9BD6F5, 0xF7BFE2].map { Color(hex: $0) }
         }
     }
 }
@@ -407,25 +410,76 @@ struct StickerStyle {
     /// Kept stickers take the new foils unless the plain ones are asked for: "-debugStickerBook plain".
     static var shiny: Bool { UserDefaults.standard.string(forKey: "debugStickerBook") != "plain" }
 
-    /// A milestone's kept sticker: the one that was in the present, so the same quatrefoil, rainbow foil and
-    /// finish (Tom, 20 December 2026). The blossom in sunset colours that came first is kept:
-    /// "-debugStickerBook blossom".
+    /// A milestone's kept sticker, and the one in its present: each kind of moment has its own shape and
+    /// picture (Tom, 21 December 2026: one quatrefoil with a sparkle for everything felt generic). It goes by
+    /// the words of the title and nothing else, like the finish, so the same moment always gives the same
+    /// sticker. Anything a parent types that matches nothing keeps the quatrefoil and the sparkle.
+    /// The stickers that came first are kept: "-debugStickerBook quatrefoil", and "-debugStickerBook blossom".
     static func milestone(_ title: String) -> StickerStyle {
-        if UserDefaults.standard.string(forKey: "debugStickerBook") == "blossom" {
-            return StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone", finish: .milestone(title))
+        let finish = StickerFinish.milestone(title)
+        switch UserDefaults.standard.string(forKey: "debugStickerBook") {
+        case "blossom": return StickerStyle(shape: "shape-blossom", foil: .sunset, emblem: "icon-milestone", finish: finish)
+        case "quatrefoil": return StickerStyle(shape: "shape-quatrefoil", foil: .rainbow, emblem: "icon-milestone", finish: finish)
+        default: break
         }
-        return StickerStyle(shape: "shape-quatrefoil", foil: .rainbow, emblem: "icon-milestone", finish: .milestone(title))
+        let words = title.lowercased()
+        func has(_ any: String...) -> Bool { any.contains(where: words.contains) }
+        func made(_ shape: String, _ foil: Foil, _ emblem: String) -> StickerStyle {
+            StickerStyle(shape: "shape-" + shape, foil: foil, emblem: emblem, finish: finish)
+        }
+        // A birthday before the day they were born: "birthday" has "birth" in it.
+        if has("birthday", "birth day") { return made("rosette", .sunset, "sticker-cake") }
+        if has("born", "birth") { return made("egg", .night, "sticker-hatched") }
+        if has("smile", "laugh", "giggle") { return made("heart", .sunset, "sticker-eyes") }
+        if has("tooth", "teeth") { return made("tooth", .pearl, "sticker-shine") }
+        if has("step", "walk", "stood", "stand") { return made("bootie", .sea, "sticker-steps") }
+        if has("word", "talk", "said") { return made("bubble", .rainbow, "sticker-word") }
+        if has("bath", "swim") { return made("drop", .sea, "sticker-duck") }
+        if has("slept", "sleep", "night") { return made("cloud", .night, "icon-sleep") }
+        if has("roll", "sat ", "sit", "crawl", "tummy") || words.hasSuffix("sat") { return made("arch", .rainbow, "icon-tummy-time") }
+        if has("food", "solid") { return made("apple", .gold, "icon-solids") }
+        if has("haircut", "hair cut") { return made("ticket", .pearl, "icon-scissors") }
+        return made("quatrefoil", .rainbow, "icon-milestone")
     }
+
+    /// A day on the potty: the sun, cut as the sun.
+    static let pottyDay = StickerStyle(shape: "shape-sun", foil: .gold, emblem: "sticker-sunface", finish: .holo)
+    /// A new food: the bowl, on an apple.
+    static let newFood = StickerStyle(shape: "shape-apple", foil: .gold, emblem: "icon-solids", finish: .glitter)
 
     /// The picture of a shape's white edge: "shape-blossom" has "edge-blossom".
     static func edge(of shape: String) -> String { "edge-" + shape.dropFirst("shape-".count) }
 
-    // Round shapes only: Puggle's face spilled over the wide, flat scallop.
-    private static let shapes = ["shape-quatrefoil", "shape-blossom", "shape-soft-hexagon", "shape-pebble", "shape-soft-square"]
+    /// The foils a finished card's sticker goes through, in the order they always had.
+    private static let cardFoils: [Foil] = [.rainbow, .sea, .sunset, .pearl, .gold]
 
-    /// The shiny sticker for a finished card. Each card's is a different shape and foil, with Puggle on it.
+    /// The shiny sticker for a finished card: a flower with Puggle on it, each card's in a different foil.
     static func card(_ index: Int) -> StickerStyle {
-        StickerStyle(shape: shapes[index % shapes.count], foil: Foil.allCases[index % Foil.allCases.count], emblem: "PuggleFace", finish: .holo)
+        StickerStyle(shape: "shape-flower", foil: cardFoils[index % cardFoils.count], emblem: "PuggleFace", finish: .holo)
+    }
+}
+
+/// The picture in the middle of a sticker: the sun, an activity icon, or one of the stickers' own pictures
+/// (`tools/make_sticker_art.py`). A sticker is printed, so its picture keeps its day colours whatever the
+/// phone is set to.
+struct StickerEmblem: View {
+    let name: String
+    let side: CGFloat
+
+    var body: some View {
+        Group {
+            if name == "sun" {
+                SunEmblem()
+            } else if name.hasPrefix("icon-") {
+                // An activity icon, so it takes the icon colour chosen in Settings.
+                ActivityIcon(named: name, size: side)
+            } else {
+                Image(name).resizable().scaledToFit()
+            }
+        }
+        .frame(width: side, height: side)
+        .environment(\.colorScheme, .light)
+        .environment(\.puggleNight, false)
     }
 }
 
@@ -484,22 +538,7 @@ struct StickerView: View {
             }
             .mask(mask)
             .scaleEffect(0.86)
-            if let emblem = style.emblem {
-                Group {
-                    if emblem == "sun" {
-                        SunEmblem()
-                    } else if emblem.hasPrefix("icon-") {
-                        // An activity icon, so it takes the icon colour chosen in Settings.
-                        ActivityIcon(named: emblem, size: size * 0.46)
-                    } else {
-                        Image(emblem).resizable().scaledToFit()
-                    }
-                }
-                .frame(width: size * 0.46, height: size * 0.46)
-                // The pictures are drawn for light paper, whatever the phone is set to.
-                .environment(\.colorScheme, .light)
-                .environment(\.puggleNight, false)
-            }
+            if let emblem = style.emblem { StickerEmblem(name: emblem, side: size * 0.46) }
         }
         .frame(width: size, height: size)
         .shadow(color: .black.opacity(0.28), radius: 2.5, y: 2)

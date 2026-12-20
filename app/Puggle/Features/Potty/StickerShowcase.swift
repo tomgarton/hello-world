@@ -8,7 +8,7 @@ extension StickerStyle {
     var holo: Float {
         switch foil {
         case .rainbow?, .pearl?: 1
-        case .sea?, .sunset?: 0.75
+        case .sea?, .sunset?, .night?: 0.75
         case .gold?: 0.45
         case nil: 0
         }
@@ -18,7 +18,7 @@ extension StickerStyle {
     var glitter: Float {
         switch foil {
         case .gold?, .sunset?: 1
-        case .rainbow?, .sea?, .pearl?: 0.45
+        case .rainbow?, .sea?, .pearl?, .night?: 0.45
         case nil: 0
         }
     }

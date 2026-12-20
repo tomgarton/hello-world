@@ -299,11 +299,7 @@ struct HoloSticker: View {
             }
             if let emblem {
                 let side = size * (finish == .reverse ? 0.3 : 0.38)
-                ActivityIcon(named: emblem, size: side)
-                    .frame(width: side, height: side)
-                    // The sticker is printed: its picture keeps its day colours at night too.
-                    .environment(\.colorScheme, .light)
-                    .environment(\.puggleNight, false)
+                StickerEmblem(name: emblem, side: side)
             }
         }
     }

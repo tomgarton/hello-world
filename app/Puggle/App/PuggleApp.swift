@@ -364,13 +364,10 @@ struct RootView: View {
                     EarnedSticker(id: "card-1", title: "First card", style: .card(0), child: "Bea", earnedOn: .now),
                     EarnedSticker(id: "card-5", title: "5 cards", style: .card(5), child: "Bea", earnedOn: .now),
                     EarnedSticker(id: "card-10", title: "10 cards", style: .card(10), child: "Bea", earnedOn: .now),
-                    EarnedSticker(id: "dry-1", title: "First potty day",
-                                  style: StickerStyle(shape: "shape-soft-square", foil: .sea, emblem: "sun", finish: .holo), child: "Bea", earnedOn: .now),
-                    EarnedSticker(id: "food-1", title: "First food",
-                                  style: StickerStyle(shape: "shape-soft-hexagon", foil: .gold, emblem: "icon-solids", finish: .glitter), child: "Ollie", earnedOn: .now),
-                    EarnedSticker(id: "wee", title: "First wee on the potty",
-                                  style: StickerStyle(shape: "shape-pebble", foil: nil, colour: Color(hex: 0xCFE5D2), emblem: "icon-potty"), child: "Bea", earnedOn: .now),
-                ] + ["First steps", "First tooth", "First birthday"].map { title in
+                    EarnedSticker(id: "dry-1", title: "First potty day", style: .pottyDay, child: "Bea", earnedOn: .now),
+                    EarnedSticker(id: "food-1", title: "First food", style: .newFood, child: "Ollie", earnedOn: .now),
+                ] + ["The day Bea was born", "First birthday", "First smile", "First tooth", "First steps", "First word",
+                     "First bath", "Slept through the night", "Rolled over", "First haircut", "First wave"].map { title in
                     EarnedSticker(id: title, title: title,
                                   style: .milestone(title),
                                   child: "Bea", earnedOn: .now)
