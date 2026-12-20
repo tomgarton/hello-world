@@ -2,6 +2,23 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Fifth build of 20 December 2026
+
+What's new: a change under the surface to how the app keeps its work in order, and one new line at the foot of Insights.
+
+Please try the parts that talk to iCloud, the Watch and the Lock Screen, and say if the app ever closes by itself:
+
+- Logging on one phone and seeing it arrive on another.
+- Starting and stopping a sleep, and watching the timer on the Lock Screen.
+- Logging from the Watch, if you have one.
+- Tapping a reminder when it arrives.
+- Scrolling to the foot of Insights. A line there says the app doesn't give medical advice.
+
+Good to know:
+
+- None of this has been tried on an iPhone before this build, only in the simulator.
+- If the app closes by itself, a note of what you had just tapped is the most useful thing to send.
+
 ## Fourth build of 20 December 2026
 
 What's new: nothing you can see yet. This build carries a tip jar that stays hidden until its tips exist on the App Store.
