@@ -18,7 +18,7 @@ final class TipJar: ObservableObject {
 
     /// Smallest first. The names are what the tip might buy the person who makes the app.
     static let ids = ["small", "medium", "large", "huge"].map { "com.tomgarton.puggle.tip.\($0)" }
-    private static let names = ["A coffee", "A slice of cake", "A bunch of flowers", "A dinner out"]
+    private static let names = ["A coffee", "A slice of cake", "A takeaway dinner", "A babysitter for the evening"]
 
     @Published private(set) var sizes: [Size] = []
     /// The size being paid for, while the App Store's sheet is up.
