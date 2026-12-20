@@ -67,6 +67,26 @@ enum Intro: String, Identifiable {
     }
 }
 
+extension Intro {
+    /// What Help calls it (20 December 2026).
+    var helpTitle: String {
+        switch self {
+        case .hold: "Show touch and hold"
+        case .running: "Show the bar above the menu"
+        case .tin: "Show reading a tin"
+        }
+    }
+
+    /// The same cards for Help, where the last button leads nowhere but back: it says Close.
+    var pagesAgain: [IntroPage] {
+        var all = pages
+        if let last = all.last {
+            all[all.count - 1] = IntroPage(id: last.id, picture: last.picture, title: last.title, words: last.words, button: "Close")
+        }
+        return all
+    }
+}
+
 struct IntroCard: View {
     let pages: [IntroPage]
     @State var page: Int = 0

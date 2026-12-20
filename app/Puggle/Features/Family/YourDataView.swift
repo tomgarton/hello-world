@@ -103,8 +103,45 @@ enum Support {
 
 /// Short answers by topic, a search, and a way to get in touch. With the
 /// splash and the icon, the only place the app's name appears.
+/// A first-time card shown again from Help: the page dims and the card rises from the foot, as it did the
+/// first time, then both go before the cover does.
+private struct TipCover: View {
+    let intro: Intro
+    let onDone: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var up = false
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            if up {
+                Color.black.opacity(0.35).ignoresSafeArea()
+                    .onTapGesture { close() }
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                IntroCard(pages: intro.pagesAgain) { close() }
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .presentationBackground(.clear)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.86), value: up)
+        .onAppear { up = true }
+    }
+
+    private func close() {
+        up = false
+        Task {
+            try? await Task.sleep(for: .seconds(0.3))
+            onDone()
+        }
+    }
+}
+
 struct HelpView: View {
     @State private var search = ""
+    /// A first-time card being looked at again.
+    @State private var tip: Intro?
     @State private var composing = false
 
     private var version: String {
@@ -217,6 +254,24 @@ struct HelpView: View {
                     .foregroundStyle(Palette.muted)
                     .listRowBackground(Palette.paper)
             }
+            // The cards that showed once, to see again (Tom, 20 December 2026).
+            if search.trimmingCharacters(in: .whitespaces).isEmpty {
+                Section {
+                    ForEach([Intro.hold, .running, .tin]) { intro in
+                        Button(intro.helpTitle) {
+                            var plain = Transaction()
+                            plain.disablesAnimations = true
+                            withTransaction(plain) { tip = intro }
+                        }
+                            .foregroundStyle(Palette.ink)
+                    }
+                } header: {
+                    Label("Tips", systemImage: "lightbulb")
+                } footer: {
+                    Text("Each of these showed once, the first time it mattered.")
+                }
+                .listRowBackground(Palette.paper)
+            }
             ForEach(matches) { topic in
                 Section {
                     ForEach(topic.answers, id: \.0) { question, answer in
@@ -265,6 +320,14 @@ struct HelpView: View {
         .scrollContentBackground(.hidden)
         .background(Palette.sand)
         .searchable(text: $search, prompt: "Search help")
+        // On a cover of its own, so it is over the search field and the menu at the foot of the page.
+        .fullScreenCover(item: $tip) { intro in
+            TipCover(intro: intro) {
+                var plain = Transaction()
+                plain.disablesAnimations = true
+                withTransaction(plain) { tip = nil }
+            }
+        }
         .navigationTitle("Help and about")
         .navigationBarTitleDisplayMode(.inline)
     }
