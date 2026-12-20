@@ -17,7 +17,6 @@ Please try:
 
 Good to know:
 
-- A milestone added from the Milestones tab at the foot does not show the present yet.
 - None of this has been tried on an iPhone before this build, only in the simulator.
 
 ## Build of 20 December 2026
