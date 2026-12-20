@@ -245,6 +245,9 @@ struct SettingsView: View {
     private var helpSection: some View {
         Section {
             NavigationLink("Help and about") { HelpView() }
+                .task { await TipJar.shared.load() }
+            // Shows only once the tip sizes have loaded from the App Store.
+            TipJarRow()
             Button { if sample.isOn { sample.leave() } else { sample.start() } } label: {
                 sample.isOn
                     ? named("Leave the sample family", "Your own family comes back.")

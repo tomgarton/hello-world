@@ -301,7 +301,7 @@ struct RootView: View {
         } else if let screen = UserDefaults.standard.string(forKey: "debugSettings") {
             // For checking Settings: "-debugSettings main", "weather" or "you".
             if screen == "you" { YouView() } else if screen == "family" { FamilyView() } else if screen == "addchild" { AddChildView() }
-            else { NavigationStack { if screen == "weather" { WeatherSettingsView() } else if screen == "feedback" { FeedbackView() } else { SettingsView() } } }
+            else { NavigationStack { if screen == "weather" { WeatherSettingsView() } else if screen == "feedback" { FeedbackView() } else if screen == "tips" { TipJarView() } else { SettingsView() } } }
         } else if UserDefaults.standard.string(forKey: "debugSync") != nil {
             // For checking the sync screen part-way through a send: "-debugSync 0.4" (or 1 for up to date).
             NavigationStack { SyncView() }
