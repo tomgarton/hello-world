@@ -1391,6 +1391,13 @@ struct PassportBookTrial: View {
     /// that landed then left the book open under a shut cover that took no touches (review, 4 December 2026).
     @State private var opening = false
 
+    /// A trial, to choose from (20 December 2026): a way to add a milestone from this page, which has none.
+    /// "-debugBookAdd plus" is a round plus beside the child's name, "-debugBookAdd menu" a line in the menu.
+    private let addTrial = UserDefaults.standard.string(forKey: "debugBookAdd")
+    @State private var adding: Child?
+    @State private var waitingPresents: [FirstPresent] = []
+    @State private var presents: [FirstPresent] = []
+
     private func openCover() {
         guard !opening, !opened else { return }
         opening = true
@@ -1488,8 +1495,20 @@ struct PassportBookTrial: View {
             }
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
+                if let child, addTrial == "plus", store.canLog {
+                    Button { adding = child } label: {
+                        Image(systemName: "plus").font(.body.weight(.semibold))
+                            .foregroundStyle(Palette.paper)
+                            .frame(width: 44, height: 44)
+                            .background(Palette.ink, in: Circle())
+                    }
+                    .accessibilityLabel("Add a milestone for \(child.displayName)")
+                }
                 if let child {
                     Menu {
+                        if addTrial == "menu", store.canLog {
+                            Button { adding = child } label: { Label("Add a milestone", systemImage: "plus") }
+                        }
                         if children.count > 1 {
                             Section("Whose book") {
                                 ForEach(children, id: \.objectID) { other in
@@ -1535,6 +1554,19 @@ struct PassportBookTrial: View {
             // it the only way to another child's book or back to the passport (review, 4 December 2026).
             .zIndex(3)
         }
+        .sheet(item: $adding, onDismiss: {
+            // The present waits for the sheet to go, so the two never overlap.
+            guard !waitingPresents.isEmpty else { return }
+            var plain = Transaction()
+            plain.disablesAnimations = true
+            withTransaction(plain) { presents = waitingPresents }
+            waitingPresents = []
+        }) { child in
+            LogSheet(kind: .milestone, children: [child]) { events in
+                if FirstPresent.wrapped { waitingPresents = FirstPresent.all(for: events) }
+            }
+        }
+        .modifier(FirstPresents(presents: $presents))
     }
 }
 
