@@ -121,3 +121,7 @@ Uploaded with `zsh tools/testflight.sh` from `6410edc5`, pushed to GitHub first 
 ## Second build of 20 December 2026: Start sleep now, the present from Today, the sticker in the hand
 
 Uploaded with `zsh tools/testflight.sh` from `d1abd957`, pushed to GitHub first with Tom's yes, and accepted for processing at 17:27. Since the first build of 20 December it adds: Start sleep now on the sleep sheet that opens from the Live Activity, a widget and the Lock Screen; the present for a milestone added from Today's plus; a sticker that can be picked up, swung and thrown; thick vinyl for cosmos; an amber ribbon on the Sun ground and a bow whose loops are open; and Tips in Help, which shows the first-time cards again. All 210 tests passed before it was built. No change to the data model, so nothing to deploy in CloudKit. None of it was tried on a phone before it was sent.
+
+## Third build of 20 December 2026: the present at night, a plus on the Milestones tab
+
+Uploaded with `zsh tools/testflight.sh` from `cb3dad48`, pushed to GitHub first with Tom's yes, and accepted for processing at 18:24. Since the second build of 20 December it fixes three faults in the present in the night look ("Tap to open" and the child's letter could not be read, and the sticker's picture went dull), and adds a round plus beside the child's name on the Milestones tab, which adds a milestone and brings the present. All 210 tests passed before it was built. No change to the data model, so nothing to deploy in CloudKit. None of it was tried on a phone before it was sent.
