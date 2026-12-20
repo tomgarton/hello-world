@@ -2,6 +2,24 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Second build of 20 December 2026
+
+What's new: a sleep can start from the Lock Screen's sheet, a milestone from Today arrives wrapped, and the sticker can be picked up.
+
+Please try:
+
+- Tapping Awake on the Live Activity or a widget. The sheet now begins with Start sleep now.
+- Adding a milestone from the plus on Today. The present arrives once the sheet has closed.
+- Touching the middle of the sticker in the present and moving it about, then letting go while it is moving. It swings, then springs back. A touch near the edge still peels.
+- Adding "First birthday". Its sticker peels more slowly and lifts further.
+- Looking at the bow on the present. The loops are open, and for a child whose colour is yellow the ribbon is amber.
+- Opening Family, Settings, Help and about. Tips at the top shows the first-time cards again.
+
+Good to know:
+
+- A milestone added from the Milestones tab at the foot does not show the present yet.
+- None of this has been tried on an iPhone before this build, only in the simulator.
+
 ## Build of 20 December 2026
 
 What's new: paper sparkles when an entry is saved, and shinier stickers in the book.
