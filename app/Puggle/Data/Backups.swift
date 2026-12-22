@@ -9,6 +9,8 @@ struct FamilySnapshot: Codable {
     var takenAt: Date
     var reason: String
     var familyName: String?
+    /// Which family this is a copy of. Missing from backups made before 22 December 2026.
+    var familyID: UUID?
     var children: [ChildCopy]
     var events: [EventCopy]
     var guides: [GuideCopy]
@@ -87,6 +89,15 @@ enum BackupReason: String {
     case beforeImport = "Before an import"
     case beforeBringingIn = "Before bringing children into a family"
     case beforeRefiling = "Before repairing iCloud sync"
+}
+
+/// Whose copy a backup is, next to the family on screen.
+enum BackupOrigin {
+    /// This family, or there is nothing here yet for it to be put over.
+    case this
+    case another
+    /// Made before backups said which family they were of.
+    case unknown
 }
 
 /// Where the copies are kept: a folder on this iPhone, which the phone's own iCloud backup includes.
@@ -174,7 +185,7 @@ extension FamilyStore {
         let events = (family.events ?? []).filter { !$0.isDeleted }
         guard !children.isEmpty || !events.isEmpty else { return nil }
         return FamilySnapshot(
-            takenAt: date, reason: reason.rawValue, familyName: family.name,
+            takenAt: date, reason: reason.rawValue, familyName: family.name, familyID: family.id,
             children: children.compactMap { child in
                 guard let id = child.id else { return nil }
                 return .init(id: id, name: child.name, birthDate: child.birthDate, colourIndex: child.colourIndex,
@@ -222,6 +233,24 @@ extension FamilyStore {
     }
 
     // MARK: Going back
+
+    /// Whether a copy is of the family on screen.
+    func origin(of copy: FamilySnapshot) -> BackupOrigin {
+        let family = existingFamily()
+        // A family of one's own with nothing in it, as after "Delete everything": nothing can be written over.
+        if holdsFamily, (family?.children ?? []).allSatisfy(\.isDeleted), (family?.events ?? []).allSatisfy(\.isDeleted) {
+            return .this
+        }
+        guard let from = copy.familyID, let here = family?.id else { return .unknown }
+        return from == here ? .this : .another
+    }
+
+    /// Someone else's family, joined on this phone, is never made to match a copy of a different one: it would
+    /// go for everyone in it. One's own family may be, after being asked, since "Delete everything" and
+    /// starting again makes a new family that an older copy does not name.
+    func canGoBackExactly(to copy: FamilySnapshot) -> Bool {
+        isParent && (holdsFamily || origin(of: copy) != .another)
+    }
 
     struct Restored: Equatable {
         var children = 0, entries = 0, rules = 0
@@ -311,10 +340,12 @@ extension FamilyStore {
 
     /// Makes the family exactly what the copy holds. Anything logged since goes.
     /// A copy of how things are now is taken first, so this can itself be taken back.
+    /// `knowing` is whose copy the parent was told it is. If that is not so, nothing happens.
     @discardableResult
-    func restoreExactly(from copy: FamilySnapshot) -> Bool {
-        guard isParent else { return false }
-        backUp(.beforeRestore)
+    func restoreExactly(from copy: FamilySnapshot, knowing: BackupOrigin = .this) -> Bool {
+        guard canGoBackExactly(to: copy), origin(of: copy) == knowing else { return false }
+        // Without the copy of how things are now, there is no way back from this: stop if it can't be kept.
+        guard backUp(.beforeRestore) != nil || snapshot(reason: .beforeRestore) == nil else { return false }
         let family = currentFamily()
         lastSaved = nil
         justDeleted = nil

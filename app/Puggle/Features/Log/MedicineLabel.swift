@@ -39,6 +39,19 @@ import UIKit
     private static var gapsKey: String { inSample ? "sampleMedicineGaps" : "medicineGaps" }
     private static var limitsKey: String { inSample ? "sampleMedicineLimits" : "medicineLimits" }
 
+    /// The rules this phone holds for the real family, whatever is on screen, by medicine. Sharing with the
+    /// family reads these and never `names`, `gap` or `limit`: those answer for the sample family while it is
+    /// open, and a rule made up there was sent to the real one (22 December 2026).
+    static var familysOwn: [String: (gap: Double?, limit: Int?)] {
+        let gaps = UserDefaults.standard.dictionary(forKey: "medicineGaps") as? [String: Double] ?? [:]
+        let limits = UserDefaults.standard.dictionary(forKey: "medicineLimits") as? [String: Int] ?? [:]
+        var rules: [String: (gap: Double?, limit: Int?)] = [:]
+        for key in Set(gaps.keys).union(limits.keys) {
+            rules[key] = (gaps[key].flatMap { $0 > 0 ? $0 : nil }, limits[key].flatMap { $0 > 0 ? $0 : nil })
+        }
+        return rules
+    }
+
     static func key(_ name: String) -> String { name.trimmingCharacters(in: .whitespaces).lowercased() }
 
     static func gap(for name: String) -> Double? {
@@ -324,8 +337,8 @@ extension FamilyStore {
             extras.forEach(context.delete)
             persistence.save()
         }
-        for key in MedicineRules.names where newest[key] == nil {
-            shareRule(name: key, gap: MedicineRules.gap(for: key), limit: MedicineRules.limit(for: key))
+        for (key, rule) in MedicineRules.familysOwn where newest[key] == nil {
+            shareRule(name: key, gap: rule.gap, limit: rule.limit)
         }
     }
 }

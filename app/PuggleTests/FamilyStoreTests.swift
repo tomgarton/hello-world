@@ -485,6 +485,100 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual(before.entries, 2)
     }
 
+    /// A backup of one's own family never replaces a family joined since, however it is asked for.
+    func testABackupOfAnotherFamilyCannotReplaceAJoinedOne() throws {
+        store.isSample = false
+        store.backups = shelf()
+        defer { store.isSample = true }
+        store.logEach(.bottle, for: [ollie], amountML: 120)
+        let mine = try XCTUnwrap(store.backups.load(try XCTUnwrap(store.backUp(.manual))))
+        let (family, bea) = joinedFamily()
+        store.roleOverride = .parent
+        store.refreshRole()
+        defer { store.roleOverride = nil }
+        store.logEach(.nappy, for: [bea], detail: "Wet")
+        XCTAssertEqual(store.origin(of: mine), .another)
+        XCTAssertFalse(store.canGoBackExactly(to: mine))
+        for told in [BackupOrigin.this, .another, .unknown] { XCTAssertFalse(store.restoreExactly(from: mine, knowing: told)) }
+        XCTAssertEqual((family.children ?? []).map(\.displayName), ["Bea"])
+        XCTAssertEqual(family.events?.count, 1)
+
+        // One from before backups said whose they were is asked about, and does nothing until it has been.
+        var old = mine
+        old.familyID = nil
+        XCTAssertEqual(store.origin(of: old), .unknown)
+        XCTAssertFalse(store.restoreExactly(from: old))
+        XCTAssertEqual(family.events?.count, 1)
+
+        // The joined family's own backup still works.
+        let theirs = try XCTUnwrap(store.snapshot(reason: .manual))
+        store.logEach(.nappy, for: [bea], detail: "Dirty")
+        XCTAssertTrue(store.restoreExactly(from: theirs))
+        XCTAssertEqual(store.currentFamily().events?.count, 1)
+        XCTAssertEqual((store.currentFamily().children ?? []).map(\.displayName), ["Bea"])
+    }
+
+    /// Deleting everything makes a new family, and the backup made just before must still go back.
+    func testAfterDeletingEverythingTheBackupStillGoesBack() throws {
+        store.backups = shelf()
+        store.logEach(.bottle, for: [ollie], amountML: 120)
+        let before = try XCTUnwrap(store.snapshot(reason: .beforeDeleteEverything))
+        store.context.delete(store.currentFamily())
+        for child in [ollie!] { store.context.delete(child) }
+        store.persistence.save()
+        XCTAssertEqual(store.origin(of: before), .this, "Nothing here to write over")
+        // Started again with someone new: asked first, then done.
+        store.addChild(name: "Bea", birthDate: ago(minutes: 1_300_000), colourIndex: 1)
+        XCTAssertEqual(store.origin(of: before), .another)
+        XCTAssertFalse(store.restoreExactly(from: before))
+        XCTAssertTrue(store.restoreExactly(from: before, knowing: .another))
+        XCTAssertEqual((store.currentFamily().children ?? []).map(\.displayName), ["Ollie"])
+    }
+
+    /// Going back stops if how things are now can't be kept first.
+    func testGoingBackStopsWhenNoCopyCanBeKept() throws {
+        store.logEach(.bottle, for: [ollie], amountML: 120)
+        let copy = try XCTUnwrap(store.snapshot(reason: .manual))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("not-a-folder-\(UUID().uuidString)")
+        try Data("x".utf8).write(to: file)
+        store.backups = BackupShelf(directory: file)
+        store.logEach(.nappy, for: [ollie], detail: "Wet")
+        XCTAssertFalse(store.restoreExactly(from: copy))
+        XCTAssertEqual(store.currentFamily().events?.count, 2)
+    }
+
+    /// Backups made before they named their family still open.
+    func testABackupWithoutAFamilyStillOpens() throws {
+        let copy = try XCTUnwrap(store.snapshot(reason: .manual))
+        let encoder = JSONEncoder()
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(copy)) as? [String: Any])
+        XCTAssertNotNil(fields.removeValue(forKey: "familyID"))
+        let old = try JSONDecoder().decode(FamilySnapshot.self, from: JSONSerialization.data(withJSONObject: fields))
+        XCTAssertNil(old.familyID)
+        XCTAssertEqual(old.children.count, 1)
+    }
+
+    /// A rule made up in the sample family stays there; one set for the real family is still sent.
+    func testASampleRuleNeverReachesTheRealFamily() {
+        let made = "Made up \(UUID().uuidString.prefix(6))", real = "Real \(UUID().uuidString.prefix(6))"
+        let was = MedicineRules.inSample
+        store.isSample = false
+        MedicineRules.inSample = true
+        defer {
+            MedicineRules.adopt(gap: nil, limit: nil, forKey: MedicineRules.key(real))
+            MedicineRules.inSample = was
+            store.isSample = true
+        }
+        MedicineRules.adopt(gap: 6, limit: 3, forKey: MedicineRules.key(real)) // the real family's own copy
+        MedicineRules.set(gap: 4, limit: 4, for: made)
+        store.syncMedicineRules() // the real store, while the sample is on screen
+        let guides = store.currentFamily().guides ?? []
+        XCTAssertFalse(guides.contains { $0.key == MedicineRules.key(made) })
+        let sent = guides.first { $0.key == MedicineRules.key(real) }
+        XCTAssertEqual(sent?.gapHours, 6)
+        XCTAssertEqual(sent?.doseLimit, 3)
+    }
+
     func testAHelperCannotGoBackToABackup() throws {
         store.backups = shelf()
         store.logEach(.bottle, for: [ollie], amountML: 120)

@@ -302,6 +302,9 @@ struct RootView: View {
             // For checking Settings: "-debugSettings main", "weather" or "you".
             if screen == "you" { YouView() } else if screen == "family" { FamilyView() } else if screen == "addchild" { AddChildView() }
             else { NavigationStack { if screen == "weather" { WeatherSettingsView() } else if screen == "feedback" { FeedbackView() } else if screen == "tips" { TipJarView() } else if screen == "icons" { AppIconView() } else { SettingsView() } } }
+        } else if let whose = UserDefaults.standard.string(forKey: "debugBackup"), let made = sample.store {
+            // For checking what a backup says, with the sample family: "-debugBackup mine", "another" or "old".
+            NavigationStack { BackupsView() }.onAppear { made.fillBackupsForChecking(whose) }
         } else if UserDefaults.standard.string(forKey: "debugSync") != nil {
             // For checking the sync screen part-way through a send: "-debugSync 0.4" (or 1 for up to date).
             NavigationStack { SyncView() }
