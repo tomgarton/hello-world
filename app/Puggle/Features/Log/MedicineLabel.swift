@@ -131,6 +131,25 @@ import UIKit
     }
 }
 
+/// A dose's time, with its day whenever that is not today. "Last at 22:50" was said of a dose given three days
+/// before, and read as last night (22 December 2026).
+enum DoseTime {
+    static func words(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        switch days {
+        case 0: return time
+        case -1: return "\(time) yesterday"
+        case 1: return "\(time) tomorrow"
+        // A weekday's name is only sure inside a week.
+        case -6...6: return "\(time) on \(date.formatted(.dateTime.weekday(.wide)))"
+        default:
+            let sameYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
+            return "\(time) on \(sameYear ? date.formatted(.dateTime.day().month(.wide)) : date.formatted(.dateTime.day().month(.wide).year()))"
+        }
+    }
+}
+
 extension FamilyStore {
     /// Doses of a medicine, by name, for a child, oldest first.
     func doses(of name: String, for child: Child) -> [Event] {
@@ -153,7 +172,7 @@ extension FamilyStore {
             if before.count >= limit {
                 // When the next fits is only sure when nothing is logged later already.
                 let next = after.isEmpty ? before.sorted().suffix(limit).first.map { max($0.addingTimeInterval(day), (before.max() ?? $0).addingTimeInterval((gap ?? 0) * 3600)) } : nil
-                let fits = next.map { " The next fits from \($0.formatted(date: .omitted, time: .shortened))." } ?? ""
+                let fits = next.map { " The next fits from \(DoseTime.words($0))." } ?? ""
                 return "\(child.displayName) has had \(before.count) doses of \(name) in the last 24 hours. The most you set is \(limit).\(fits)"
             }
             if after.count >= limit {
@@ -177,7 +196,7 @@ extension FamilyStore {
         if at <= time {
             return "\(child.displayName) had \(name) \(Elapsed.short(from: at, to: time)) ago. The gap you set is \(hours) hours."
         }
-        return "\(child.displayName) has \(name) logged at \(at.formatted(date: .omitted, time: .shortened)), \(Elapsed.short(from: time, to: at)) after this time. The gap you set is \(hours) hours."
+        return "\(child.displayName) has \(name) logged at \(DoseTime.words(at)), \(Elapsed.short(from: time, to: at)) after this time. The gap you set is \(hours) hours."
     }
 
     /// The earliest the next dose fits inside what the parent set: after the
@@ -201,13 +220,13 @@ extension FamilyStore {
     func doseSummary(of name: String, for child: Child, now: Date = .now) -> String? {
         let given = doses(of: name, for: child).compactMap(\.startedAt).filter { $0 <= now }
         guard let last = given.last else { return nil }
-        var parts = ["Last at \(last.formatted(date: .omitted, time: .shortened))"]
+        var parts = ["Last at \(DoseTime.words(last, now: now))"]
         if let limit = MedicineRules.limit(for: name) {
             let recent = given.filter { $0 > now.addingTimeInterval(-24 * 3600) }.count
             parts.append("\(recent) of \(limit) in 24 hours")
         }
         if let next = nextDose(of: name, for: child, now: now), next > now {
-            parts.append("Next from \(next.formatted(date: .omitted, time: .shortened))")
+            parts.append("Next from \(DoseTime.words(next, now: now))")
         }
         return parts.joined(separator: " · ")
     }
@@ -216,7 +235,7 @@ extension FamilyStore {
     /// but not yet, as "Calpol · from 19:45".
     func nextDoseLine(for child: Child, now: Date = .now) -> String? {
         guard let soonest = nextDoseDue(for: child, now: now) else { return nil }
-        return "\(soonest.name) · From \(soonest.at.formatted(date: .omitted, time: .shortened))"
+        return "\(soonest.name) · From \(DoseTime.words(soonest.at, now: now))"
     }
 
     /// The medicine given in the last day whose next dose is soonest but not yet, and when it fits.

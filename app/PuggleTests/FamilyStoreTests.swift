@@ -594,6 +594,25 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertNotNil(warning(at: -1, gap: 4), "Nor too close before another")
     }
 
+    /// A dose's time says its day unless that is today, however few hours away it is.
+    func testADoseTimeSaysItsDayUnlessToday() throws {
+        let calendar = Calendar.current
+        func at(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)))
+        }
+        func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+        let now = try at(2026, 12, 22, 0, 30)
+        let today = try at(2026, 12, 22, 23), lastNight = try at(2026, 12, 21, 23, 50), next = try at(2026, 12, 23, 0, 10)
+        XCTAssertEqual(DoseTime.words(today, now: now), clock(today))
+        XCTAssertEqual(DoseTime.words(lastNight, now: now), clock(lastNight) + " yesterday")
+        XCTAssertEqual(DoseTime.words(next, now: now), clock(next) + " tomorrow")
+        let saturday = try at(2026, 12, 19, 22, 50), week = try at(2026, 12, 15, 22, 50), before = try at(2025, 12, 22, 9)
+        XCTAssertEqual(DoseTime.words(saturday, now: now), clock(saturday) + " on " + saturday.formatted(.dateTime.weekday(.wide)))
+        XCTAssertFalse(DoseTime.words(week, now: now).contains(week.formatted(.dateTime.weekday(.wide))), "A week ago is a date, not today's weekday")
+        XCTAssertTrue(DoseTime.words(week, now: now).contains("15"))
+        XCTAssertTrue(DoseTime.words(before, now: now).contains("2025"))
+    }
+
     /// This device's rules, put back after a test that changes families.
     private func keepingRules(_ body: () throws -> Void) rethrows {
         let keys = ["medicineGaps", "medicineLimits", "medicineRulesFamily", "medicineRulesAside"]
