@@ -67,8 +67,9 @@ struct LogSheet: View {
     @State private var confirmedTwice = false
     /// A sleep whose times look wrong: "Woke up" before "Fell asleep", or on top of another sleep.
     @State private var backwards = false
-    /// The times a new entry opened with, to tell whether one has been moved.
-    @State private var openedWith: (time: Date, end: Date)?
+    /// What the sheet opened with, to tell whether anything has been changed.
+    @State private var openedWith: Filled?
+    @State private var confirmingClose = false
     /// A first dated before the child's birthday.
     @State private var beforeBirth: String?
     @State private var confirmedBeforeBirth = false
@@ -166,7 +167,7 @@ struct LogSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { close() } }
                 // With Save pinned above the keyboard, the way to put the keyboard down sits beside Save: here it
                 // floated over the end of the button (28 November 2026).
                 if !needsSaveButton {
@@ -216,6 +217,12 @@ struct LogSheet: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+            .alert("Close without saving?", isPresented: $confirmingClose) {
+                Button("Don't save", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text(isEditing ? "Your changes aren't saved yet." : "What you've entered isn't saved yet.")
+            }
             .alert("Too soon?", isPresented: Binding(get: { tooSoon != nil }, set: { if !$0 { tooSoon = nil } })) {
                 Button("Save anyway") {
                     confirmedTooSoon = true
@@ -263,8 +270,8 @@ struct LogSheet: View {
         // The title bar, and the Save button pinned below when there is one.
         .fittedSheet(chrome: 64 + (needsSaveButton ? 70 : 0))
         .onAppear(perform: load)
-        // Once something is entered, a tap above the sheet or a pull down no longer throws it away; Cancel does.
-        .interactiveDismissDisabled(begun)
+        // Once something is entered or changed, no way of closing the sheet throws it away unasked.
+        .askBeforeClosing(begun) { close() }
         .onChange(of: selected) { _, _ in rememberLastBottle() }
     }
 
@@ -327,15 +334,49 @@ struct LogSheet: View {
             care = careKey ?? CareItem.bath.key
             chooseDefaultChild()
             rememberLastBottle()
-            openedWith = (time, endTime)
+        }
+        openedWith = filled
+    }
+
+    /// Everything a person can put into the sheet, to compare how it is with how it opened.
+    struct Filled {
+        /// The child is left out for a new entry: picking one is only the start.
+        var children: Set<NSManagedObjectIDWrapper>?
+        var times: [Date]
+        var numbers: [Double?]
+        var ownAmounts: [NSManagedObjectIDWrapper: Double]
+        /// The milk is second, for `rememberLastBottle`.
+        var words: [String]
+        var switches: [Bool]
+
+        func differs(from other: Filled) -> Bool {
+            // The clock's wheel drops the seconds, which is not a change.
+            let moved = zip(times, other.times).contains {
+                ($0.timeIntervalSinceReferenceDate / 60).rounded(.down) != ($1.timeIntervalSinceReferenceDate / 60).rounded(.down)
+            }
+            func trimmed(_ words: [String]) -> [String] { words.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } }
+            return moved || children != other.children || numbers != other.numbers || ownAmounts != other.ownAmounts
+                || trimmed(words) != trimmed(other.words) || switches != other.switches
         }
     }
 
-    /// A new entry with something typed or a time moved (review, 4 December 2026: a stray tap closed a half-filled sheet).
-    private var begun: Bool {
-        guard !isEditing, let openedWith else { return false }
-        let typed = [note, food, medicine, doseText, vaccine, milestone].contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        return typed || abs(time.timeIntervalSince(openedWith.time)) > 30 || abs(endTime.timeIntervalSince(openedWith.end)) > 30
+    private var filled: Filled {
+        Filled(children: isEditing ? selected : nil,
+               times: [time, stillAsleep ? .distantPast : endTime, bookedVisit ? visitTime : .distantPast],
+               numbers: [amount, minutes, temperature, grams],
+               ownAmounts: amounts,
+               words: [note, milk, side, food, choice ?? "", nappyChoice ?? "", medicine, doseText, gapText, limitText,
+                       place, vaccine, milestone, care, extra],
+               switches: [stillAsleep, bookedVisit])
+    }
+
+    /// Whether anything has been entered or changed since the sheet opened. It counted only typed words and the
+    /// times of a new entry, so an amount, a temperature, a weight or any edit went without a word
+    /// (22 December 2026).
+    private var begun: Bool { openedWith.map(filled.differs) ?? false }
+
+    private func close() {
+        if begun { confirmingClose = true } else { dismiss() }
     }
 
     /// Open on the child last logged for this activity. For children born on the
@@ -365,6 +406,9 @@ struct LogSheet: View {
               let last = store.latest(.bottle, for: child) else { return }
         if last.amountML > 0 { amount = last.amountML }
         if let what = last.detail, !what.isEmpty { milk = what }
+        // The app filled these in, not the person.
+        openedWith?.numbers[0] = amount
+        openedWith?.words[1] = milk
     }
 
     // MARK: Children

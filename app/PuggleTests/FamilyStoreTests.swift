@@ -613,6 +613,27 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertTrue(DoseTime.words(before, now: now).contains("2025"))
     }
 
+    /// A log sheet asks before closing only when something in it has changed.
+    func testALogSheetKnowsWhenSomethingHasChanged() {
+        let opened = LogSheet.Filled(children: nil, times: [noon], numbers: [150, nil], ownAmounts: [:],
+                                     words: ["", "Formula"], switches: [false])
+        XCTAssertFalse(opened.differs(from: opened))
+        func changed(_ change: (inout LogSheet.Filled) -> Void) -> Bool {
+            var now = opened
+            change(&now)
+            return now.differs(from: opened)
+        }
+        XCTAssertTrue(changed { $0.numbers[0] = 160 })
+        XCTAssertTrue(changed { $0.numbers[1] = 38.2 })
+        XCTAssertTrue(changed { $0.words[0] = "Sleepy" })
+        XCTAssertFalse(changed { $0.words[0] = "  " }, "Only a space")
+        XCTAssertFalse(changed { $0.times[0] = noon.addingTimeInterval(-20) }, "Only its seconds")
+        XCTAssertTrue(changed { $0.times[0] = noon.addingTimeInterval(-60) })
+        XCTAssertTrue(changed { $0.switches[0] = true })
+        XCTAssertTrue(changed { $0.ownAmounts = [NSManagedObjectIDWrapper(ollie): 90] })
+        XCTAssertTrue(changed { $0.children = [NSManagedObjectIDWrapper(ollie)] })
+    }
+
     /// This device's rules, put back after a test that changes families.
     private func keepingRules(_ body: () throws -> Void) rethrows {
         let keys = ["medicineGaps", "medicineLimits", "medicineRulesFamily", "medicineRulesAside"]
