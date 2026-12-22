@@ -81,6 +81,9 @@ struct PagedChild: View {
     /// Whether this is the child showing. Swiping away puts their pages back to Now, so swiping to a child
     /// always arrives on the page with their name.
     var selected = true
+    /// The page showing for whichever child, kept when swiping across unless that is switched off (`Across`).
+    @Binding var leaf: Int
+    @AppStorage(Across.key) private var keeps = true
     @State private var page = Pages.first
     @State private var toTop = 0
     /// The day it is, so the pages are drawn again when it changes: at midnight with the app open, or on
@@ -143,8 +146,10 @@ struct PagedChild: View {
         // Swiping to another child puts these pages back to Now. Swiping back up to Now from the page under it
         // arrives at Now's top: `ChildPage` goes back there once it is out of sight (`showing`).
         .onChange(of: selected) { _, showing in
-            if !showing { page = 0; toTop += 1 }
+            if showing { leaf = page } else { toTop += 1; if !keeps { page = 0 } }
         }
+        .onChange(of: page) { _, now in if selected { leaf = now } }
+        .onChange(of: leaf, initial: true) { _, now in if keeps, !selected { page = now } }
         .task {
             // For checking without a swipe: "-previewTurn 1" with "-previewScroll 1" turns from the foot of
             // Now to Sleep today and back, as a swipe down and up would.

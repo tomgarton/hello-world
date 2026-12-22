@@ -73,6 +73,7 @@ targets:
       - path: Shared/WidgetSnapshot.swift
       - path: Shared/Terms.swift
       - path: Shared/WatchLink.swift
+      - path: Shared/WatchStop.swift
       - path: Puggle/Resources/AppIcon.icon
       # The same few settings kept on the device as the widgets, so the same privacy manifest.
       - path: PuggleWidgets/PrivacyInfo.xcprivacy

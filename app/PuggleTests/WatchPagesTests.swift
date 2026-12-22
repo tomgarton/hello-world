@@ -205,4 +205,17 @@ final class OpenedLinkTests: XCTestCase {
         links.open(PuggleLink.log("fed", child: "abc"))
         XCTAssertEqual(links.pending?.fact, "fed")
     }
+
+    func testSwipingToAnotherChildFindsTheSamePage() {
+        // Ollie, on milk and in nappies; Bea, past milk, training on the potty and asleep.
+        let ollie: [Stop] = [.next, .sleep, .feed, .bottle, .nappy], bea: [Stop] = [.next, .asleep, .meal, .potty]
+        XCTAssertEqual(Stop.next.nearest(in: bea), .next)
+        XCTAssertEqual(Stop.sleep.nearest(in: bea), .asleep)
+        XCTAssertEqual(Stop.bottle.nearest(in: bea), .meal)
+        XCTAssertEqual(Stop.nappy.nearest(in: bea), .potty)
+        XCTAssertEqual(Stop.potty.nearest(in: ollie), .nappy)
+        XCTAssertEqual(Stop.meal.nearest(in: ollie), .bottle)
+        for stop in ollie { XCTAssertEqual(stop.nearest(in: ollie), stop, "Their own page where they have it") }
+        XCTAssertNil(Stop.nappy.nearest(in: [.sleep]))
+    }
 }

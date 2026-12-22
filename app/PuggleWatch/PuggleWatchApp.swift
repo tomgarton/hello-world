@@ -65,6 +65,10 @@ struct RootView: View {
         let index = UserDefaults.standard.integer(forKey: "previewChild")
         return children.indices.contains(index) ? children[index].id : (children.first?.id ?? "")
     }()
+    /// The page last turned to in the scroll of actions, and in the earlier pages, for all the children.
+    @State private var place: Stop?
+    @State private var leaf = Pages.first
+    @State private var overview = UserDefaults.standard.bool(forKey: "previewToday")
 
     var body: some View {
         Group {
@@ -75,15 +79,16 @@ struct RootView: View {
                     // Each child a scroll of actions, turned with the crown; side by side as before.
                     TabView(selection: $page) {
                         ForEach(children) { child in
-                            ScrollChild(child: child, selected: page == child.id).tag(child.id)
+                            ScrollChild(child: child, selected: page == child.id, place: $place) { overview = true }.tag(child.id)
                         }
                     }
                     .tabViewStyle(.page)
+                    .sheet(isPresented: $overview) { OverviewSheet(children: children, page: $page, from: place) }
                 } else if Pages.on {
                     // The paged trial: each child has pages of their own, turned with the crown.
                     TabView(selection: $page) {
                         ForEach(children) { child in
-                            PagedChild(child: child, selected: page == child.id).tag(child.id)
+                            PagedChild(child: child, selected: page == child.id, leaf: $leaf).tag(child.id)
                         }
                     }
                     .tabViewStyle(.page)

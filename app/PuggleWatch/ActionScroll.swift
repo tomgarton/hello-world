@@ -1,35 +1,7 @@
 import SwiftUI
 import WatchKit
 
-/// Each child as a scroll of actions, one to a screen, after Workout's list of exercises (Tom, 7 December 2026,
-/// tried first as a web prototype). The crown turns between them; each shows its own fact ("Awake 1h 11m") and
-/// has its buttons on the page, so a feed, a nappy or a bottle is one tap with no sheet. A sleep or feed that
-/// is running is the first stop, and the rest are a turn away. The chart in the corner opens today's list and
-/// the pages that were here before (Sleep today, Next, Last 14 days); the clock sets an earlier time.
-///
-/// The pages it replaces are kept (`PagedChild`): "Use the earlier layout" at the foot of the chart's sheet
-/// goes back to them, and "-actionScroll 0" launches on them.
-enum Stop: String, Hashable {
-    case feeding, asleep, sleep, feed, bottle, meal, nappy, potty
-    /// What is due next, one turn above the first action (`NextTrial`).
-    case next
-
-    /// A running feed, then a running sleep, then what can be started or logged, Start sleep always first.
-    static func all(for child: WidgetSnapshot.Child) -> [Stop] {
-        var stops: [Stop] = []
-        if child.feedingSince != nil { stops.append(.feeding) }
-        if child.asleepSince != nil { stops.append(.asleep) } else { stops.append(.sleep) }
-        if child.breastfeeds == true, child.feedingSince == nil { stops.append(.feed) }
-        // As on the pages: a meal for a child past milk, a bottle for one on it; the potty while training.
-        if child.usesMilk == false {
-            if child.usesSolids != false { stops.append(.meal) }
-        } else if child.usesBottle ?? true {
-            stops.append(.bottle)
-        }
-        if child.pottyTraining == true { stops.append(.potty) } else if child.usesNappies { stops.append(.nappy) }
-        return stops
-    }
-
+extension Stop {
     /// The stops with the Next screen among them: above everything, as chosen, or (an option kept) first of
     /// what can be started, after anything running.
     static func shown(for child: WidgetSnapshot.Child) -> [Stop] {
@@ -42,57 +14,54 @@ enum Stop: String, Hashable {
         return stops
     }
 
+    /// The page it is on: Start sleep turns into Asleep in its place.
+    var slot: Stop { self == .asleep ? .sleep : self }
+
     /// Where the app opens: the first stop, but under the Next screen when that sits one turn above.
     static func home(for child: WidgetSnapshot.Child) -> Stop {
         (NextTrial.option == "a" ? all(for: child) : shown(for: child)).first ?? .sleep
     }
-
-    /// Where a stop goes when its state changes: Start sleep becomes Asleep, and back.
-    var twin: Stop? {
-        switch self {
-        case .sleep: .asleep
-        case .asleep: .sleep
-        case .feed: .feeding
-        case .feeding: .feed
-        default: nil
-        }
-    }
-
-    /// The kind of today's marks its list shows.
-    var mark: String? {
-        switch self {
-        case .feed, .feeding, .bottle: "feed"
-        case .meal: "meal"
-        case .nappy: "nappy"
-        case .potty: "potty"
-        default: nil
-        }
-    }
 }
 
+/// Each child as a scroll of actions, one to a screen, after Workout's list of exercises (Tom, 7 December 2026,
+/// tried first as a web prototype). The crown turns between them; each shows its own fact ("Awake 1h 11m") and
+/// has its buttons on the page, so a feed, a nappy or a bottle is one tap with no sheet. A sleep or feed that
+/// is running is the first stop, and the rest are a turn away. The chart in the corner opens today's list and
+/// the pages that were here before (Sleep today, Next, Last 14 days); the clock sets an earlier time.
+///
+/// The pages it replaces are kept (`PagedChild`): "Use the earlier layout" at the foot of the chart's sheet
+/// goes back to them, and "-actionScroll 0" launches on them.
 struct ScrollChild: View {
     let child: WidgetSnapshot.Child
     /// Whether this is the child showing: double tap is theirs only, and swiping away puts them back to the top.
     var selected = true
+    /// The page last turned to, for whichever child. The others wait on theirs that goes with it, so swiping
+    /// across stays on the same page (Tom, 22 December 2026).
+    @Binding var place: Stop?
+    /// Opens the overview, which `RootView` holds so that it can be swiped between children too.
+    var openOverview: () -> Void = {}
+    @AppStorage(Across.key) private var keeps = true
     @EnvironmentObject private var model: WatchModel
     @State private var stop: Stop
     /// An earlier time, set with the clock. It is for the action showing, so it goes when that is turned from.
     @State private var at: Date?
     @State private var choosingWhen = false
-    @State private var showingToday = UserDefaults.standard.bool(forKey: "previewToday")
     @State private var choosingBottle = false
     /// The bottle's amount in millilitres, starting at the last one.
     @State private var bottle: Int
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(child: WidgetSnapshot.Child, selected: Bool = true) {
+    init(child: WidgetSnapshot.Child, selected: Bool = true, place: Binding<Stop?>, openOverview: @escaping () -> Void = {}) {
         self.child = child
         self.selected = selected
+        _place = place
+        self.openOverview = openOverview
         let stops = Stop.shown(for: child)
         // For checking: "-previewStop nappy" opens on that stop.
         let asked = UserDefaults.standard.string(forKey: "previewStop").flatMap(Stop.init(rawValue:))
-        _stop = State(initialValue: asked.flatMap { stops.contains($0) ? $0 : nil } ?? Stop.home(for: child))
+        let kept = Across.keeps ? place.wrappedValue?.nearest(in: stops) : nil
+        _stop = State(initialValue: kept ?? asked.flatMap { stops.contains($0) ? $0 : nil } ?? Stop.home(for: child))
         _bottle = State(initialValue: child.lastBottleML ?? 120)
     }
 
@@ -104,18 +73,18 @@ struct ScrollChild: View {
     var body: some View {
         let stops = Stop.shown(for: child)
         NavigationStack {
-            TabView(selection: $stop) {
-                ForEach(stops, id: \.self) { one in
+            TabView(selection: turned) {
+                ForEach(stops, id: \.slot) { one in
                     page(one)
                         .containerBackground(for: .tabView) { ground(one) }
-                        .tag(one)
+                        .tag(one.slot)
                 }
             }
             .tabViewStyle(.verticalPage)
             .toolbar {
                 // With a button in each top corner the Watch puts the time in the middle, as in Workout.
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { Haptic.tap(); showingToday = true } label: {
+                    Button { Haptic.tap(); openOverview() } label: {
                         Image(systemName: "chart.bar.fill").foregroundStyle(.white)
                             // The trial's option C: a dot when something is due soon.
                             .overlay(alignment: .topTrailing) {
@@ -143,12 +112,30 @@ struct ScrollChild: View {
             }
         }
         // No tint here: it would fill the corner buttons with the child's pale colour, under white icons.
-        .onChange(of: stop) { at = nil }
-        .onChange(of: selected) { _, showing in
-            if !showing { at = nil; stop = Stop.home(for: child) }
+        .onChange(of: stop) { old, now in
+            at = nil
+            // The page they were on has gone (Start sleep, once tapped), and the pages settled on whichever was
+            // nearest. That is no turn of the crown: on to what it became.
+            if !stops.contains(old), let twin = old.twin, stops.contains(twin), now != twin {
+                stop = twin
+            } else if selected {
+                place = now
+            }
         }
+        .onChange(of: selected) { _, showing in
+            if showing {
+                if !keeps { place = stop }
+            } else {
+                at = nil
+                if !keeps { stop = Stop.home(for: child) }
+            }
+        }
+        .onAppear { if selected, place == nil { place = stop } }
+        .onChange(of: place) { _, _ in follow(stops) }
+        .onChange(of: keeps) { _, _ in follow(stops) }
         // A sleep started is now the Asleep stop, and so on; anything else gone goes to the first.
         .onChange(of: stops) { _, now in
+            if keeps, !selected { follow(now); return }
             guard !now.contains(stop) else { return }
             let next = stop.twin.flatMap { now.contains($0) ? $0 : nil } ?? Stop.home(for: child)
             if reduceMotion { stop = next } else { withAnimation { stop = next } }
@@ -158,12 +145,23 @@ struct ScrollChild: View {
             NavigationStack { WhenPicker(child: child, at: $at, earliest: stop == .sleep ? child.lastWoke : (stop == .feed ? child.lastFeed : nil)) }
                 .tint(Tone.closeButton)
         }
-        .sheet(isPresented: $showingToday) {
-            NavigationStack { TodaySheet(child: child, stop: stop) }.tint(Tone.closeButton)
-        }
         .sheet(isPresented: $choosingBottle) {
             NavigationStack { BottleChoice(child: child, ounces: ounces) }.tint(Tone.closeButton)
         }
+    }
+
+    /// What the crown has turned to. Start sleep and Asleep are one page to it (`slot`): as two, the page showing
+    /// was taken away when a sleep started, and the pages went back to the top, on Next.
+    private var turned: Binding<Stop> {
+        Binding(get: { stop.slot }, set: { slot in
+            stop = Stop.shown(for: child).first { $0.slot == slot } ?? slot
+        })
+    }
+
+    /// Out of sight, on to the page that goes with the one showing for the other child.
+    private func follow(_ stops: [Stop]) {
+        guard keeps, !selected else { return }
+        stop = place?.nearest(in: stops) ?? Stop.home(for: child)
     }
 
     /// The child's colour at the top fading to black, night for a sleep and honey for a feed, as on the pages.
@@ -591,6 +589,46 @@ struct ScrollChild: View {
     }
 }
 
+// MARK: Across the children
+
+/// Whether swiping to another child stays on the same page. On unless switched off at the foot of the overview,
+/// which goes back to how it was before: each child left goes back to their first page.
+enum Across {
+    static let key = "keepsPage"
+    static var keeps: Bool { UserDefaults.standard.object(forKey: key) == nil || UserDefaults.standard.bool(forKey: key) }
+}
+
+/// The overview, a child to a page, swiped across as the app itself is. `page` is the app's own, so closing it
+/// leaves the child last looked at.
+struct OverviewSheet: View {
+    let children: [WidgetSnapshot.Child]
+    @Binding var page: String
+    /// The page it was opened from. Its entries are listed, for each child their own kind.
+    let from: Stop?
+
+    var body: some View {
+        let showing = children.first { $0.id == page } ?? children.first
+        NavigationStack {
+            Group {
+                if children.count > 1 {
+                    TabView(selection: $page) {
+                        ForEach(children) { child in sheet(child).tag(child.id) }
+                    }
+                    .tabViewStyle(.page)
+                } else if let showing {
+                    sheet(showing)
+                }
+            }
+            .navigationTitle { Text(showing?.name ?? "").foregroundStyle(Tone.child(showing?.colourIndex ?? 0)) }
+        }
+        .tint(Tone.closeButton)
+    }
+
+    private func sheet(_ child: WidgetSnapshot.Child) -> some View {
+        TodaySheet(child: child, stop: from?.nearest(in: Stop.shown(for: child)) ?? Stop.home(for: child), swiped: children.count > 1)
+    }
+}
+
 // MARK: Today
 
 /// Behind the chart: how they are at a glance, today's entries of the stop's kind (swiped to remove one), and
@@ -598,15 +636,18 @@ struct ScrollChild: View {
 struct TodaySheet: View {
     let child: WidgetSnapshot.Child
     let stop: Stop
+    /// Swiped between children, so an entry is tapped to remove it: swiping its row would do both.
+    var swiped = false
     @EnvironmentObject private var model: WatchModel
     @AppStorage("actionScroll") private var scroll = true
+    @AppStorage(Across.key) private var keeps = true
+    @State private var removing: WidgetSnapshot.Mark?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         // The child as they are now, so a removed entry goes from the list at once.
         let child = model.snapshot?.children.first { $0.id == self.child.id } ?? self.child
         let figures = DayFigures(child: child)
-        let tint = Tone.child(child.colourIndex)
         List {
             Section {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -637,13 +678,17 @@ struct TodaySheet: View {
                         Text("Nothing yet today").foregroundStyle(.secondary)
                     }
                     ForEach(marks, id: \.self) { mark in
-                        Text(mark.at.formatted(date: .omitted, time: .shortened))
-                            .monospacedDigit()
-                            .swipeActions {
+                        let time = Text(mark.at.formatted(date: .omitted, time: .shortened)).monospacedDigit()
+                        if swiped {
+                            Button { removing = mark } label: { time }
+                                .accessibilityHint("Asks whether to remove it")
+                        } else {
+                            time.swipeActions {
                                 Button(role: .destructive) { model.remove(mark, childID: child.id) } label: {
                                     Label("Remove", systemImage: "trash")
                                 }
                             }
+                        }
                     }
                 }
             }
@@ -664,6 +709,13 @@ struct TodaySheet: View {
                         .navigationTitle("Last 14 days")
                 } label: { Label("Last 14 days", systemImage: "chart.bar.fill") }
             }
+            if swiped {
+                Section {
+                    Toggle("Stay on the same page", isOn: $keeps).tint(.green)
+                } footer: {
+                    Text(keeps ? "Swiping to another child keeps the page you're on." : "Swiping to another child opens their first page.")
+                }
+            }
             Section {
                 Button("Use the earlier layout") {
                     scroll = false
@@ -672,7 +724,12 @@ struct TodaySheet: View {
                 .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle { Text(child.name).foregroundStyle(tint) }
+        .confirmationDialog(removing.map { "Remove \($0.at.formatted(date: .omitted, time: .shortened)) for \(child.name)?" } ?? "",
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { mark in
+            Button("Remove", role: .destructive) { model.remove(mark, childID: child.id) }
+            Button("Keep it", role: .cancel) {}
+        }
     }
 
     private func heading(_ kind: String) -> String {
