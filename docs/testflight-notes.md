@@ -2,6 +2,26 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Build of 22 December 2026
+
+What's new: a sticker for each kind of moment, medicine checks that catch more, and backups that know which family they're from.
+
+Please try:
+
+- Joining someone's family and leaving it again, if you have a second phone to try it with. Make a backup first, in Your data, Backups. Your own medicine rules are put aside while you're in their family, are never added to theirs, and come back when you leave.
+- Opening your medicines and looking for any you don't recognise. An earlier build could add a rule made up in the sample family.
+- Changing the time of a medicine you've logged, so that it lands close to another. The app asks "Too soon?", and you can still save.
+- Adding a medicine when the last one wasn't today. "Last at" and "Next from" now say the day.
+- Opening a backup. It names the children in it. One made before this build can't say which family it's from, so the app asks before it uses it.
+- Editing a breastfeed in History while it's still running. It opens on the timers and keeps going.
+- Adding "First steps", "First tooth" or "First word". Each has its own sticker now.
+- Opening the Milestones tab at night. The book's cover keeps its colour.
+
+Good to know:
+
+- None of this has been tried on an iPhone before this build, only in the simulator.
+- For a few minutes after you join a family, its medicine rules may still be arriving from iCloud, so the app may not ask about a dose. Follow the box or the prescription, as always.
+
 ## Fifth build of 20 December 2026
 
 What's new: a change under the surface to how the app keeps its work in order, and one new line at the foot of Insights.
