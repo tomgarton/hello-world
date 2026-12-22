@@ -332,7 +332,10 @@ struct ChildDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var child: Child
     @State private var draft = ChildDraft()
-    @State private var loaded = false
+    /// The details as the page opened, to know whether anything has been changed since.
+    @State private var openedWith: ChildDraft?
+    @State private var confirmingClose = false
+    private var changed: Bool { store.isParent && (openedWith.map { $0 != draft } ?? false) }
     @State private var confirmingDelete = false
     @State private var showingStamps = false
     @State private var confirmingAgain = false
@@ -423,7 +426,17 @@ struct ChildDetailView: View {
         .navigationTitle(child.displayName)
         .sheet(isPresented: $showingStamps) { StampBookView(children: [child]) }
         .navigationBarTitleDisplayMode(.inline)
+        // With something changed, going back asks first, as the sheets do (Tom, 22 December 2026). The system's own
+        // back button and the swipe cannot be made to ask, so they stand aside for this one only until it is saved.
+        .navigationBarBackButtonHidden(changed)
+        .closeWithoutSaving($confirmingClose, editing: true) { dismiss() }
         .toolbar {
+            if changed {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { confirmingClose = true } label: { Image(systemName: "chevron.backward") }
+                        .accessibilityLabel("Back")
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 if store.isParent {
                     Button("Save") { save() }.disabled(!draft.isComplete)
@@ -440,9 +453,9 @@ struct ChildDetailView: View {
             Text("\(child.displayName)'s entries will be gone from every iPhone in the family.")
         }
         .onAppear {
-            guard !loaded else { return }
-            loaded = true
+            guard openedWith == nil else { return }
             draft = ChildDraft(child: child)
+            openedWith = draft
         }
     }
 

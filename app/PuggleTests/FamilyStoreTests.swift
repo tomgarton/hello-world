@@ -646,6 +646,21 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertNotEqual(filled(), filled(60, Pump.fridge, after: 0, "Sleepy"))
     }
 
+    func testAChildsDetailsKnowWhenSomethingHasChanged() {
+        let opened = ChildDraft(child: ollie)
+        XCTAssertEqual(opened, ChildDraft(child: ollie), "Opened again, nothing has changed")
+        func changed(_ change: (inout ChildDraft) -> Void) -> Bool {
+            var now = opened
+            change(&now)
+            return now != opened
+        }
+        XCTAssertTrue(changed { $0.name += "r" })
+        XCTAssertTrue(changed { $0.birthDate = $0.birthDate.addingTimeInterval(-86_400) })
+        XCTAssertTrue(changed { $0.colour += 1 })
+        XCTAssertTrue(changed { $0.birthPlace = "Sydney" })
+        XCTAssertTrue(changed { $0.weightKilograms = "3.4" })
+    }
+
     /// This device's rules, put back after a test that changes families.
     private func keepingRules(_ body: () throws -> Void) rethrows {
         let keys = ["medicineGaps", "medicineLimits", "medicineRulesFamily", "medicineRulesAside"]
