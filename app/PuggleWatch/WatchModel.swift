@@ -272,14 +272,17 @@ final class WatchModel: NSObject, ObservableObject {
         }
     }
 
+    // Every answer from the iPhone comes back on a thread of WatchConnectivity's own. Without `@Sendable` on its
+    // handlers, Swift 6 takes them for main-thread code, as this class is, and stops the app the moment one is
+    // called: the Watch app closed as it opened, once the iPhone answered (Tom, 22 December 2026).
     private func deliver(_ request: WatchLink.Request) {
         let session = WCSession.default
         if !request.needsReply {
             if request.action != .undo { waiting.append(request) }
             if session.activationState == .activated, session.isReachable {
-                session.sendMessage(request.message, replyHandler: { reply in
+                session.sendMessage(request.message, replyHandler: { @Sendable reply in
                     if let data = reply[WatchLink.snapshotKey] as? Data { Task { @MainActor in self.take(data) } }
-                }, errorHandler: { _ in
+                }, errorHandler: { @Sendable _ in
                     // The iPhone saves a tap once, so sending it again by the queue is safe.
                     WCSession.default.transferUserInfo(request.message)
                 })
@@ -305,9 +308,9 @@ final class WatchModel: NSObject, ObservableObject {
     }
 
     private func message(_ request: WatchLink.Request) {
-        WCSession.default.sendMessage(request.message, replyHandler: { reply in
+        WCSession.default.sendMessage(request.message, replyHandler: { @Sendable reply in
             if let data = reply[WatchLink.snapshotKey] as? Data { Task { @MainActor in self.take(data) } }
-        }, errorHandler: { _ in
+        }, errorHandler: { @Sendable _ in
             Task { @MainActor in self.failed(request) }
         })
     }
@@ -331,9 +334,9 @@ final class WatchModel: NSObject, ObservableObject {
         let session = WCSession.default
         guard session.activationState == .activated, session.isReachable, Date.now.timeIntervalSince(lastAsked) > 20 else { return }
         lastAsked = .now
-        session.sendMessage([WatchLink.refreshKey: true], replyHandler: { reply in
+        session.sendMessage([WatchLink.refreshKey: true], replyHandler: { @Sendable reply in
             if let data = reply[WatchLink.snapshotKey] as? Data { Task { @MainActor in self.take(data) } }
-        }, errorHandler: { _ in })
+        }, errorHandler: { @Sendable _ in })
     }
 
     /// A timer needs the iPhone now, so one that could not reach it is put back, and says so.
