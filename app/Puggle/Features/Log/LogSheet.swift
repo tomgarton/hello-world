@@ -1512,6 +1512,9 @@ private struct DayButton: View {
                 .padding(.horizontal, 11)
                 .padding(.vertical, 6)
                 .background(Palette.input, in: Capsule())
+                // Drawn small, but a full 44 points to the finger.
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .foregroundStyle(Palette.ink)
         .accessibilityLabel("\(label) day, \(LogSheet.dayName(date))")

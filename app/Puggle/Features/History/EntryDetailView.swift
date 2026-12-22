@@ -33,6 +33,8 @@ struct EntryDetailView: View {
     @FetchRequest(sortDescriptors: [SortDescriptor(\Child.createdAt)]) private var allChildren: FetchedResults<Child>
     private var children: [Child] { store.onScreen(allChildren) }
     @ObservedObject var event: Event
+    /// Whether the feed's timer was running when Edit was tapped, so the sheet does not change under a feed that ends.
+    @State private var feedRunning = false
     @State private var editing = false
     @State private var confirmingDelete = false
 
@@ -119,7 +121,7 @@ struct EntryDetailView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 if store.canChange(event) {
-                    ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = true } }
+                    ToolbarItem(placement: .primaryAction) { Button("Edit") { feedRunning = event.isRunningFeed; editing = true } }
                 }
             }
             .alert("Delete this entry?", isPresented: $confirmingDelete) {
@@ -134,7 +136,11 @@ struct EntryDetailView: View {
             // Deleted from the Edit sheet: this sheet goes too. It used to stay, as an empty "Note" whose own
             // "Delete entry" replaced the Undo for the real entry with one that did nothing (review, 4 December 2026).
             .sheet(isPresented: $editing, onDismiss: { if !event.isLive { dismiss() } }) {
-                if event.kind == .pump {
+                if feedRunning {
+                    // A feed whose timer is running opens on its timers, as on Today: saving it as a finished
+                    // entry stopped the timer and lost both sides' minutes (22 December 2026).
+                    FeedTimerView(children: event.sortedChildren) { editing = false }
+                } else if event.kind == .pump {
                     PumpSheet(editing: event)
                 } else {
                     LogSheet(kind: event.kind, children: Array(children), editing: event)

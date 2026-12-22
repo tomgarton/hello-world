@@ -388,7 +388,7 @@ struct CrayonBookMock2: View {
             // Turning the pages, where a parent is reading the book and not a mock-up.
             if browses, !passport, !bookPages(firsts).isEmpty, page == 0, drag == 0 {
                 // On its cover the scrapbook says what the passport's cover says, in place of the arrows.
-                Text("Tap or drag to open").font(.footnote).foregroundStyle(Palette.muted)
+                Text("Tap or drag to open").font(.footnote).foregroundStyle(Palette.muted).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 22)
             } else if browses, !passport, !bookPages(firsts).isEmpty {
                 let firsts = bookPages(firsts)
@@ -1386,6 +1386,7 @@ struct PassportBookTrial: View {
     /// Counts up when "Close the book" is chosen for the scrapbook, which turns back to its own cover.
     @State private var shut = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     /// True while the cover swings open by itself, so a tap or a finger cannot catch it halfway. A drag
     /// that landed then left the book open under a shut cover that took no touches (review, 4 December 2026).
@@ -1453,10 +1454,15 @@ struct PassportBookTrial: View {
                         }
                         StampedPassportCover(child: child, fills: true)
                             .modifier(BoardFlip(turn: coverTurn, edge: MedallionInk.line(child.colourIndex), inside: PassportCoverInside(colour: MedallionInk.line(child.colourIndex))))
+                            // Leather is the same leather after dark: its dark-mode colour is a pale one, for
+                            // ink on dark paper, and made the cover the brightest thing on the screen at night.
+                            .environment(\.colorScheme, .light)
+                            .environment(\.puggleNight, false)
+                            .brightness(scheme == .dark ? -0.06 : 0)
                     }
                     .padding(.leading, 26).padding(.trailing, 16).padding(.top, 66).padding(.bottom, 34)
                     .overlay(alignment: .bottom) {
-                        Text("Tap or drag to open").font(.footnote).foregroundStyle(Palette.muted).opacity(coverTurn > 0 ? 0 : 1).padding(.bottom, 6)
+                        Text("Tap or drag to open").font(.footnote).foregroundStyle(Palette.muted).dynamicTypeSize(...DynamicTypeSize.xxLarge).opacity(coverTurn > 0 ? 0 : 1).padding(.bottom, 6)
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { openCover() }

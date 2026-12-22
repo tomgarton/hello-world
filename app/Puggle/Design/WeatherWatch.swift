@@ -95,6 +95,7 @@ final class WeatherWatch: NSObject, ObservableObject, CLLocationManagerDelegate 
         UserDefaults.standard.removeObject(forKey: Self.degreesKey)
         UserDefaults.standard.removeObject(forKey: Self.sunriseKey)
         UserDefaults.standard.removeObject(forKey: Self.sunsetKey)
+        UserDefaults.standard.removeObject(forKey: Hemisphere.latitudeKey)
         trouble = nil
     }
 

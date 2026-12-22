@@ -74,6 +74,9 @@ targets:
       - path: Shared/Terms.swift
       - path: Shared/WatchLink.swift
       - path: Puggle/Resources/AppIcon.icon
+      # The same few settings kept on the device as the widgets, so the same privacy manifest.
+      - path: PuggleWidgets/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - target: PuggleWatchWidgets
     settings:
@@ -101,6 +104,8 @@ targets:
       - path: PuggleWatchWidgets
       - path: Shared/WidgetSnapshot.swift
       - path: Shared/Terms.swift
+      - path: PuggleWidgets/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tomgarton.puggle.watchkitapp.widgets

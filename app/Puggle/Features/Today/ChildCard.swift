@@ -493,6 +493,7 @@ struct ChildCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(fact))
         .accessibilityHint(store.canLog ? hint(fact) : "")
+        .accessibilityAddTraits(store.canLog ? .isButton : [])
         // Touch and hold the Nappy or Potty fact to move between them: that is the older Today. Now each fact has a short menu
         // of its own, headed with the child's name so it is plain who it saves for. A shortcut only: everything
         // in it is also reached by tapping.
@@ -642,6 +643,7 @@ struct ChildCard: View {
         .accessibilityLabel("\(name), \(item.name.lowercased()), \(chip.text.lowercased())"
                             + (chip.pastUsual ? chip.gap.map { ", usually \($0.text.lowercased())" } ?? "" : ""))
         .accessibilityHint(store.canLog ? (chip.booked == nil ? "Logs \(item.name.lowercased())" : "Opens the booking") : "")
+        .accessibilityAddTraits(store.canLog ? .isButton : [])
         .contextMenu {
             if store.canLog { Section("\(name)'s \(item.name.lowercased())") { careMenu(chip) } }
         }

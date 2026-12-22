@@ -47,9 +47,10 @@ extension FamilyStore {
         }
     }
 
-    func child(for entity: ChildEntity) throws -> Child {
+    /// `toLog` is false for a question: someone who can only look may still ask.
+    func child(for entity: ChildEntity, toLog: Bool = true) throws -> Child {
         refreshRole()
-        guard canLog else { throw ShortcutError.lookingOnly }
+        guard canLog || !toLog else { throw ShortcutError.lookingOnly }
         let request = NSFetchRequest<Child>(entityName: "Child")
         let children = (try? context.fetch(request)) ?? []
         guard let child = children.first(where: { $0.id?.uuidString == entity.id }) else {
@@ -170,7 +171,7 @@ struct LastFeedIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let store = FamilyStore.live
-        let who = try store.child(for: child)
+        let who = try store.child(for: child, toLog: false)
         let feeds = [store.latest(.bottle, for: who), store.latest(.breastfeed, for: who)].compactMap { $0 }
         guard let last = feeds.max(by: { ($0.startedAt ?? .distantPast) < ($1.startedAt ?? .distantPast) }),
               let at = last.startedAt else {
