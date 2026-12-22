@@ -45,11 +45,14 @@ see these, so there's a setting to show initials there instead of names.
 ## Things Puggle only does if you ask
 
 - **Weather in the picture.** If you switch this on, Puggle uses your rough location (to within a few
-  kilometres) to ask Apple's weather service for the weather where you are. Your location isn't saved or
-  shared, and nothing else in the app uses it. It's off until you switch it on.
-- **Camera.** Used to take a photo of someone in your family, or to read the directions on a medicine box.
-  The directions are read on your iPhone. A photo of a medicine box isn't kept.
-- **Photos.** Used to choose a photo for someone, or to save a drawing from the play pad.
+  kilometres) to ask Apple's weather service for the weather where you are. It isn't sent to anyone else.
+  Your iPhone keeps the latest weather and the times of sunrise and sunset, and how far north or south you
+  are to the nearest degree, so the sky in the picture looks right. Switching the weather off clears these.
+  It's off until you switch it on.
+- **Camera.** Used to take a photo of someone in your family, or to read a medicine box or a formula tin.
+  The words are read on your iPhone. You choose whether the photo is kept. If it is, it's saved with your
+  family's entries, on your iPhone and in your own iCloud, where the people you invite can see it.
+- **Photos.** Used to choose a photo for someone or of a box or tin, or to save a drawing from the play pad.
 - **Face ID.** Used to unlock Puggle if you switch on its lock. Apple handles Face ID: Puggle never sees
   your face data.
 - **Notifications.** Reminders you set are made on your iPhone.

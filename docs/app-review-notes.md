@@ -30,7 +30,7 @@ HEALTH (GUIDELINE 5.1.3)
 
 PERMISSIONS
 - Camera: to take a photo for a person in the family, or to read the directions on a medicine box. The same reader works for a formula tin. The text is read on the phone. The person chooses whether the photo is kept beside the typed-up table, in their own iCloud with the rest of their entries.
-- Location: only if the person turns on Weather, to show the weather in the picture at the top of Today. Reduced accuracy; not saved or shared.
+- Location: only if the person turns on Weather, to show the weather in the picture at the top of Today. Reduced accuracy; sent only to Apple's weather service. The phone keeps the latitude to the nearest whole degree, for the sky in the picture, and clears it when Weather is turned off.
 - Face ID: only if the person turns on the app's lock.
 - Photos (add only): to save a child's drawing from the play pad.
 
@@ -42,6 +42,6 @@ Under Family > Settings > Help there is an optional tip jar with four one-off ti
 ## Before pasting
 
 - **The medicine lines.** Checked on 21 December 2026 against the code and the medicine sheet in the simulator: both numbers start empty, and a photo of the box can fill them in.
-- **The photo of the box.** The app keeps it unless "Keep this photo" is turned off. The camera permission wording in `Info.plist` and line 51 of `docs/privacy-policy.md` both say it is not kept. Until those agree with the app, a reviewer could see the difference.
+- **The photo of the box.** The app keeps it unless "Keep this photo" is turned off. The camera permission wording and the privacy policy have said so since 22 December 2026; the TestFlight build of that day, and any before it, still say it is not kept, so send a later build for review.
 - **The tip jar.** Leave that section out if this version is submitted before the four tips exist in App Store Connect.
 - **5.1.3.** Apple has not said whether its line about storing "personal health information in iCloud" covers an app like this (see the spec's entry of 20 December 2026). These notes state the facts plainly; they are not a guarantee. An App Review consultation through Meet with Apple is the only way to get an answer from Apple itself.

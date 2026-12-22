@@ -225,8 +225,8 @@ struct WeatherSettingsView: View {
             .listRowBackground(Palette.paper)
 
             Section {
-                Text("Uses your rough location, to within a few kilometres.")
-                Text("It isn't saved or shared, and nothing else in the app uses it.")
+                Text("While this is on, your rough location, to within a few kilometres, goes to Apple's weather service.")
+                Text("This iPhone then keeps only how far north or south you are, to the nearest degree, for the sky in the picture. Turning this off clears it.")
             } header: {
                 Text("Location")
             } footer: {

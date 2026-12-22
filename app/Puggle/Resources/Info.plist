@@ -44,13 +44,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Takes a photo for a person in your family, or reads the directions on a medicine box. A photo of a medicine box is not kept.</string>
+	<string>Takes a photo for a person in your family, or reads the directions on a medicine box. You choose whether a photo of the box is kept.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlocks the app when you have switched on its lock.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>To show the weather outside in the picture at the top of Today. Your location is not saved or shared.</string>
+	<string>To show the weather outside in the picture at the top of Today. Your rough location goes to Apple's weather service. Only how far north or south you are, to the nearest degree, is kept on this iPhone.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Saves a drawing from the play pad to your photos.</string>
 	<key>NSSupportsLiveActivities</key>

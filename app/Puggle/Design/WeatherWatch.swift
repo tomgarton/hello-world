@@ -8,8 +8,10 @@ import WeatherKit
 ///
 /// Only when the parent has switched it on. It asks the phone for a rough
 /// location (a few kilometres is plenty), asks Apple's weather service about
-/// that spot, and keeps one word: "rain", "windy" and so on. The location is
-/// not saved, and nothing else in the app sees it.
+/// that spot, and keeps one word: "rain", "windy" and so on, with the degrees
+/// outside and the times of sunrise and sunset. Of the location itself it keeps
+/// only the latitude, in whole degrees, for the sky in the scenes. `turnOff`
+/// clears it all. Settings, Info.plist and the privacy policy say the same.
 @MainActor
 final class WeatherWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = WeatherWatch()
