@@ -479,37 +479,20 @@ struct LogSheet: View {
     }
 
     private func tooSoonWarning(for who: [Child]) -> String? {
-        let name = medicine.trimmingCharacters(in: .whitespaces)
-        // The most doses in 24 hours, as the parent set it from the box.
-        if let limit = limitCount {
-            for child in who {
-                let all = store.doses(of: name, for: child).compactMap(\.startedAt)
-                let recent = all.filter { $0 <= time && $0 > time.addingTimeInterval(-24 * 3600) }
-                // A dose set to an earlier time is counted against the ones that came after it too.
-                let after = all.filter { $0 > time && $0 < time.addingTimeInterval(24 * 3600) }
-                if after.count >= limit, recent.count < limit {
-                    return "\(child.displayName) has \(after.count) doses of \(name) logged in the 24 hours after this time. The most you set is \(limit)."
-                }
-                if recent.count >= limit {
-                    let next = store.nextDose(of: name, for: child, now: time).map { " The next fits from \($0.formatted(date: .omitted, time: .shortened))." } ?? ""
-                    return "\(child.displayName) has had \(recent.count) doses of \(name) in the last 24 hours. The most you set is \(limit).\(next)"
-                }
-            }
-        }
-        guard let gap = gapHours else { return nil }
         for child in who {
-            // The nearest dose on either side of this one's time: a dose logged for an hour ago is checked
-            // against the dose before it and the dose after it (review, 4 December 2026).
-            let times = store.doses(of: name, for: child).compactMap(\.startedAt)
-            guard let at = times.min(by: { abs($0.timeIntervalSince(time)) < abs($1.timeIntervalSince(time)) }),
-                  abs(time.timeIntervalSince(at)) < gap * 3600 else { continue }
-            let hours = gap.formatted(.number.precision(.fractionLength(0...1)))
-            if at <= time {
-                return "\(child.displayName) had \(name) \(Elapsed.short(from: at, to: time)) ago. The gap you set is \(hours) hours."
+            if let warning = store.doseWarning(for: medicine, child: child, at: time, gap: gapHours, limit: limitCount, besides: editing) {
+                return warning
             }
-            return "\(child.displayName) has \(name) logged at \(at.formatted(date: .omitted, time: .shortened)), \(Elapsed.short(from: time, to: at)) after this time. The gap you set is \(hours) hours."
         }
         return nil
+    }
+
+    /// Whether this save gives a dose a new place among the others. Correcting the note or the amount of one
+    /// already logged asks nothing; moving its time, or changing its medicine or its child, does.
+    private func doseMoved(to who: [Child]) -> Bool {
+        guard let editing else { return true }
+        return editing.startedAt != time || MedicineRules.key(editing.detail ?? "") != MedicineRules.key(medicine)
+            || editing.children != Set(who)
     }
 
     /// Another sleep of the same child that shares some of this one's time.
@@ -1355,7 +1338,7 @@ struct LogSheet: View {
         }
 
         if kind == .medicine {
-            if !isEditing, !confirmedTooSoon, let warning = tooSoonWarning(for: who) {
+            if doseMoved(to: who), !confirmedTooSoon, let warning = tooSoonWarning(for: who) {
                 tooSoon = warning
                 Haptics.warning()
                 return

@@ -558,6 +558,112 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual(old.children.count, 1)
     }
 
+    private func warning(at hours: Double, gap: Double? = nil, limit: Int? = nil, besides: Event? = nil) -> String? {
+        store.doseWarning(for: " calpol ", child: ollie, at: noon.addingTimeInterval(hours * 3600), gap: gap, limit: limit, besides: besides)
+    }
+    private var noon: Date { Date(timeIntervalSince1970: 1_790_000_000) }
+    @discardableResult private func dose(_ hours: Double) -> Event {
+        store.log(.medicine, for: [ollie], at: noon.addingTimeInterval(hours * 3600), detail: "Calpol")
+    }
+
+    /// Two doses either side, and a most of four: each side passes alone, and the five together do not.
+    func testADoseAddedBetweenOthersIsCountedWithThemAll() {
+        [-10, -5, 5, 10].forEach { dose($0) }
+        XCTAssertNotNil(warning(at: 0, limit: 4))
+        XCTAssertTrue(warning(at: 0, limit: 4)?.contains("5 doses") ?? false)
+        XCTAssertNil(warning(at: 0, limit: 5))
+    }
+
+    /// Doses either side that are never within the same 24 hours do not add up.
+    func testDosesFurtherApartThanADayDoNotAddUp() {
+        [-20, -15, 15, 20].forEach { dose($0) }
+        XCTAssertNil(warning(at: 0, limit: 3))
+        XCTAssertNotNil(warning(at: 0, limit: 2))
+        // Exactly 24 hours apart is outside it, as it was before.
+        XCTAssertNil(warning(at: 44, limit: 1))
+        XCTAssertNotNil(warning(at: 43.9, limit: 1))
+    }
+
+    func testAnEditedDoseIsCheckedAgainstTheOthersAndNotItself() {
+        dose(0)
+        let second = dose(6)
+        XCTAssertNil(warning(at: 6, gap: 4, limit: 2, besides: second))
+        XCTAssertNotNil(warning(at: 2, gap: 4, besides: second))
+        XCTAssertNil(warning(at: 7, gap: 4, besides: second), "Not against where it was")
+        XCTAssertNotNil(warning(at: 7, gap: 4))
+        XCTAssertNotNil(warning(at: -1, gap: 4), "Nor too close before another")
+    }
+
+    /// This device's rules, put back after a test that changes families.
+    private func keepingRules(_ body: () throws -> Void) rethrows {
+        let keys = ["medicineGaps", "medicineLimits", "medicineRulesFamily", "medicineRulesAside"]
+        let before = keys.map { UserDefaults.standard.object(forKey: $0) }
+        keys.forEach(UserDefaults.standard.removeObject)
+        defer { for (key, value) in zip(keys, before) { UserDefaults.standard.set(value, forKey: key) } }
+        store.isSample = false
+        defer { store.roleOverride = nil; store.isSample = true }
+        try body()
+    }
+
+    func testOwnMedicineRulesAreNotTakenIntoAJoinedFamilyAndComeBack() throws {
+        try keepingRules {
+            store.syncMedicineRules()
+            MedicineRules.adopt(gap: 6, limit: 3, forKey: "calpol")
+            MedicineRules.adopt(gap: 8, limit: nil, forKey: "nurofen")
+            let (family, _) = joinedFamily()
+            store.roleOverride = .parent
+            store.refreshRole()
+            let theirs = Guide(context: store.context)
+            store.place(theirs, with: family)
+            theirs.id = UUID(); theirs.kindRaw = "medicine"; theirs.name = "Calpol"; theirs.key = "calpol"
+            theirs.gapHours = 4; theirs.doseLimit = 4; theirs.updatedAt = .now; theirs.family = family
+            store.persistence.save()
+            store.syncMedicineRules()
+            store.syncMedicineRules() // and nothing more the second time
+            XCTAssertEqual((family.guides ?? []).compactMap(\.key), ["calpol"], "Nothing of ours added to theirs")
+            XCTAssertEqual(theirs.gapHours, 4)
+            XCTAssertEqual(MedicineRules.gap(for: "Calpol"), 4, "Theirs is checked while in their family")
+            XCTAssertNil(MedicineRules.gap(for: "Nurofen"))
+            // A rule set there as a parent is shared there.
+            store.shareRule(name: "Piriton", gap: 5, limit: nil)
+            store.syncMedicineRules()
+            XCTAssertEqual(MedicineRules.gap(for: "Piriton"), 5)
+
+            // Leaving: that family goes from this phone, and our own rules are back.
+            for guide in family.guides ?? [] { store.context.delete(guide) }
+            for child in family.children ?? [] { store.context.delete(child) }
+            store.context.delete(family)
+            store.persistence.save()
+            store.syncMedicineRules()
+            XCTAssertEqual(MedicineRules.gap(for: "Calpol"), 6)
+            XCTAssertEqual(MedicineRules.limit(for: "Calpol"), 3)
+            XCTAssertEqual(MedicineRules.gap(for: "Nurofen"), 8)
+            XCTAssertNil(MedicineRules.limit(for: "Nurofen"))
+            XCTAssertNil(MedicineRules.gap(for: "Piriton"), "Theirs stays theirs")
+        }
+    }
+
+    /// The first run after the update, on a phone in either kind of family, loses no rule.
+    func testRulesFromBeforeTheUpdateAreKept() throws {
+        try keepingRules {
+            MedicineRules.adopt(gap: 6, limit: 3, forKey: "calpol")
+            store.syncMedicineRules()
+            XCTAssertEqual(MedicineRules.gap(for: "Calpol"), 6)
+            XCTAssertEqual(store.currentFamily().guides?.first?.gapHours, 6)
+        }
+        try keepingRules {
+            MedicineRules.adopt(gap: 4, limit: nil, forKey: "theirs")
+            MedicineRules.adopt(gap: 6, limit: 3, forKey: "ours")
+            MedicineRules.turn(to: "joined", shared: ["theirs"])
+            XCTAssertTrue(MedicineRules.familysOwn.isEmpty, "The family's own come from the family")
+            MedicineRules.turn(to: "another", shared: [])
+            MedicineRules.turn(to: MedicineRules.own, shared: [])
+            XCTAssertEqual(MedicineRules.gap(for: "Ours"), 6)
+            XCTAssertEqual(MedicineRules.limit(for: "Ours"), 3)
+            XCTAssertNil(MedicineRules.gap(for: "Theirs"))
+        }
+    }
+
     /// A rule made up in the sample family stays there; one set for the real family is still sent.
     func testASampleRuleNeverReachesTheRealFamily() {
         let made = "Made up \(UUID().uuidString.prefix(6))", real = "Real \(UUID().uuidString.prefix(6))"

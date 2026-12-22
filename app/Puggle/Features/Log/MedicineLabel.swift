@@ -80,6 +80,47 @@ import UIKit
     static func forgetAll() {
         UserDefaults.standard.removeObject(forKey: gapsKey)
         UserDefaults.standard.removeObject(forKey: limitsKey)
+        if !inSample { forgetPutAside() }
+    }
+
+    // MARK: One family's rules at a time
+
+    private static let familyKey = "medicineRulesFamily", asideKey = "medicineRulesAside"
+    /// This phone's own family, whatever id it has: deleting everything and starting again gives it a new one.
+    static let own = "own"
+
+    /// Makes this phone's copy that of the family now on screen: `own`, or the id of one it has joined.
+    /// Its own family's rules are put aside while it is in another, and come back when it leaves. A joined
+    /// family's are dropped on leaving, since that family keeps them. Before this the copy went along from one
+    /// family to the next, and a parent's phone added it to the family it joined (22 December 2026).
+    /// `shared` are the medicines the family on screen has rules for already.
+    static func turn(to family: String, shared: Set<String>) {
+        let defaults = UserDefaults.standard
+        let last = defaults.string(forKey: familyKey)
+        guard last != family else { return }
+        defaults.set(family, forKey: familyKey)
+        let rules = familysOwn
+        if family == own {
+            // The first time this is asked, in one's own family: they are its rules already.
+            guard last != nil else { return }
+            write(defaults.dictionary(forKey: asideKey) as? [String: [Double]] ?? [:])
+            forgetPutAside()
+        } else {
+            // From before this was kept track of, the copy may hold both: what this family has is its own.
+            if last == nil || last == own {
+                let mine = rules.filter { last == own || !shared.contains($0.key) }
+                defaults.set(mine.mapValues { [$0.gap ?? 0, Double($0.limit ?? 0)] }, forKey: asideKey)
+            }
+            write([:])
+        }
+    }
+
+    static func forgetPutAside() { UserDefaults.standard.removeObject(forKey: asideKey) }
+
+    /// Each medicine's gap and limit, 0 for none.
+    private static func write(_ rules: [String: [Double]]) {
+        UserDefaults.standard.set(rules.compactMapValues { $0.first.flatMap { $0 > 0 ? $0 : nil } }, forKey: "medicineGaps")
+        UserDefaults.standard.set(rules.compactMapValues { $0.last.flatMap { $0 > 0 ? Int($0) : nil } }, forKey: "medicineLimits")
     }
 
     /// Every medicine name with a gap or a limit set.
@@ -97,6 +138,46 @@ extension FamilyStore {
         return (child.events ?? [])
             .filter { $0.kind == .medicine && MedicineRules.key($0.detail ?? "") == wanted }
             .sorted { ($0.startedAt ?? .distantPast) < ($1.startedAt ?? .distantPast) }
+    }
+
+    /// What to ask before a dose is saved at this time, or nil if it fits what the parent set. `besides` is the
+    /// dose being edited, which is not counted against itself.
+    func doseWarning(for medicine: String, child: Child, at time: Date, gap: Double?, limit: Int?, besides: Event? = nil) -> String? {
+        let name = medicine.trimmingCharacters(in: .whitespacesAndNewlines)
+        let day: TimeInterval = 24 * 3600
+        let times = doses(of: name, for: child).filter { $0 != besides }.compactMap(\.startedAt)
+        // The most doses in 24 hours, as the parent set it from the box.
+        if let limit {
+            let before = times.filter { $0 <= time && $0 > time.addingTimeInterval(-day) }
+            let after = times.filter { $0 > time && $0 < time.addingTimeInterval(day) }
+            if before.count >= limit {
+                // When the next fits is only sure when nothing is logged later already.
+                let next = after.isEmpty ? before.sorted().suffix(limit).first.map { max($0.addingTimeInterval(day), (before.max() ?? $0).addingTimeInterval((gap ?? 0) * 3600)) } : nil
+                let fits = next.map { " The next fits from \($0.formatted(date: .omitted, time: .shortened))." } ?? ""
+                return "\(child.displayName) has had \(before.count) doses of \(name) in the last 24 hours. The most you set is \(limit).\(fits)"
+            }
+            if after.count >= limit {
+                return "\(child.displayName) has \(after.count) doses of \(name) logged in the 24 hours after this time. The most you set is \(limit)."
+            }
+            // Every 24 hours this dose would fall in, not only the one before it and the one after: with two on
+            // each side and a most of four, each side passed and the five together were never counted
+            // (22 December 2026). The fullest one always starts at a dose.
+            let most = (before + [time]).map { start in
+                (before + after + [time]).filter { $0 >= start && $0 < start.addingTimeInterval(day) }.count
+            }.max() ?? 0
+            if most > limit {
+                return "With the doses before and after this time, \(child.displayName) would have \(most) doses of \(name) within 24 hours. The most you set is \(limit)."
+            }
+        }
+        // The nearest dose on either side of this one's time: a dose logged for an hour ago is checked
+        // against the dose before it and the dose after it (review, 4 December 2026).
+        guard let gap, let at = times.min(by: { abs($0.timeIntervalSince(time)) < abs($1.timeIntervalSince(time)) }),
+              abs(time.timeIntervalSince(at)) < gap * 3600 else { return nil }
+        let hours = gap.formatted(.number.precision(.fractionLength(0...1)))
+        if at <= time {
+            return "\(child.displayName) had \(name) \(Elapsed.short(from: at, to: time)) ago. The gap you set is \(hours) hours."
+        }
+        return "\(child.displayName) has \(name) logged at \(at.formatted(date: .omitted, time: .shortened)), \(Elapsed.short(from: time, to: at)) after this time. The gap you set is \(hours) hours."
     }
 
     /// The earliest the next dose fits inside what the parent set: after the
@@ -314,7 +395,12 @@ extension FamilyStore {
     /// Brings this phone's copy of the rules in step with the family's.
     /// The family's value wins. Rules set here before sharing existed are sent up once, by a parent.
     func syncMedicineRules() {
-        guard !isSample, let family = existingFamily() else { return }
+        guard !isSample else { return }
+        let family = existingFamily()
+        // A joined family with no id yet has not all arrived: wait for it.
+        guard let place = holdsFamily ? MedicineRules.own : family?.id?.uuidString else { return }
+        MedicineRules.turn(to: place, shared: Set(family.map(guides)?.compactMap(\.key) ?? []))
+        guard let family else { return }
         var newest: [String: Guide] = [:]
         var extras: [Guide] = []
         for guide in guides(in: family) {

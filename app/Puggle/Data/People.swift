@@ -468,6 +468,7 @@ extension FamilyStore {
         try await persistence.leave(family)
         context.refreshAllObjects()
         refreshRole()
+        syncMedicineRules()
         let request = NSFetchRequest<Child>(entityName: "Child")
         return ((try? context.count(for: request)) ?? 0) == 0
     }

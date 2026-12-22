@@ -640,7 +640,7 @@ final class FamilyStore: ObservableObject {
         persistence.save()
         // What this phone remembers about the family outside its entries goes too. Backups stay, and the
         // message before deleting says so.
-        if !left { MedicineRules.forgetAll() }
+        if !left { MedicineRules.forgetAll() } else if !isSample { MedicineRules.forgetPutAside() }
         if !isSample {
             let children = (try? context.fetch(NSFetchRequest<Child>(entityName: "Child"))) ?? []
             RecentlyDeleted.shared.keepOnly(children: Set(children.compactMap(\.id)))
