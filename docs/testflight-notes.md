@@ -2,6 +2,24 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Second build of 22 December 2026
+
+What's new: the Watch app no longer closes by itself, swiping between children stays on the same page, and sheets ask before closing with something unsaved.
+
+Please try:
+
+- Opening the app on your Watch and leaving it open for a moment. In the last two builds it could close as it opened.
+- Swiping between children on the Watch. You stay on the same page, or the nearest one they have: a nappy for one, the potty for another.
+- Tapping the chart on the Watch, then swiping between children there too. With more than one child, tap an entry to remove it. The app asks first.
+- Turning off "Stay on the same page", at the foot of that screen, if you'd rather each child opened on their first page.
+- Starting a sleep on the Watch. It stays on the sleep now.
+- Changing something in a log, a medicine, a reminder or a child's details, then closing without saving. The app asks first. With nothing changed, it closes straight away.
+
+Good to know:
+
+- None of this has been tried on an iPhone or a Watch before this build, only in the simulator.
+- If the Watch app closed just after you logged something there, check it reached your iPhone. It may need adding again.
+
 ## Build of 22 December 2026
 
 What's new: a sticker for each kind of moment, medicine checks that catch more, and backups that know which family they're from.
