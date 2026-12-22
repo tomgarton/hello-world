@@ -463,7 +463,8 @@ struct RootView: View {
     /// A trial of Puggle's own bar, where a finger can slide between pages: "-debugTabBar slide".
     /// It is switched on under Settings, Test builds only.
     @AppStorage("slidingTabBar") private var slidingSetting = false
-    private var slidingBar: Bool { slidingSetting || UserDefaults.standard.string(forKey: "debugTabBar") == "slide" }
+    /// Only where its switch is: a tester who moves to the App Store's build would have no way to turn it off.
+    private var slidingBar: Bool { (slidingSetting && TesterDetail.on) || UserDefaults.standard.string(forKey: "debugTabBar") == "slide" }
     private var barItems: [SlidingTabBar.Item] {
         [.init(id: 0, name: "Today", symbol: "house"), .init(id: 1, name: "History", symbol: "calendar"),
          .init(id: 2, name: "Insights", symbol: "chart.bar"), .init(id: 3, name: "Family", symbol: "person.2"),

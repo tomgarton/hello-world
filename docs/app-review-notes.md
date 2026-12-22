@@ -43,5 +43,6 @@ Under Family > Settings > Help there is an optional tip jar with four one-off ti
 
 - **The medicine lines.** Checked on 21 December 2026 against the code and the medicine sheet in the simulator: both numbers start empty, and a photo of the box can fill them in.
 - **The photo of the box.** The app keeps it unless "Keep this photo" is turned off. The camera permission wording and the privacy policy have said so since 22 December 2026; the TestFlight build of that day, and any before it, still say it is not kept, so send a later build for review.
+- **The build.** Submit one made with `zsh tools/testflight.sh`, without `--testers`. Reviewers' copies are likely to look like TestFlight ones to the app, so a testers' build would show them "Test builds only" in Settings.
 - **The tip jar.** Leave that section out if this version is submitted before the four tips exist in App Store Connect.
 - **5.1.3.** Apple has not said whether its line about storing "personal health information in iCloud" covers an app like this (see the spec's entry of 20 December 2026). These notes state the facts plainly; they are not a guarantee. An App Review consultation through Meet with Apple is the only way to get an answer from Apple itself.

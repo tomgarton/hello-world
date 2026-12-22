@@ -266,6 +266,8 @@ struct SettingsView: View {
     @AppStorage("slidingTabBar") private var slidingTabBar = false
 
     @ViewBuilder private var testSection: some View {
+        // Left out of a build for App Review altogether, words and all. `tools/testflight.sh` checks for them.
+        #if DEBUG || TESTERS
         if TesterDetail.on {
             Section {
                 NavigationLink { FeedbackView() } label: {
@@ -296,6 +298,7 @@ struct SettingsView: View {
             }
             .listRowBackground(Palette.paper)
         }
+        #endif
     }
 }
 
@@ -347,7 +350,7 @@ struct SampleStrip: ViewModifier {
     static var style: String {
         if let chosen = UserDefaults.standard.string(forKey: "debugBanner") { return chosen }
         // Before iOS 26 the menu runs the width of the screen, and the sliding bar trial has a shape of its own.
-        guard #available(iOS 26, *), !UserDefaults.standard.bool(forKey: "slidingTabBar") else { return "pill" }
+        guard #available(iOS 26, *), !(TesterDetail.on && UserDefaults.standard.bool(forKey: "slidingTabBar")) else { return "pill" }
         return "wrap"
     }
     @EnvironmentObject private var sample: SampleFamily

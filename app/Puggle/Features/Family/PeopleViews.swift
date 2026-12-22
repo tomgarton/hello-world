@@ -471,12 +471,16 @@ struct InviteSheet: View {
 /// What iCloud said went wrong, for test builds. It is left off App Store builds: it means nothing to a parent,
 /// but it tells whoever is testing which of a dozen causes this was.
 enum TesterDetail {
-    /// True in builds from Xcode and from TestFlight.
+    /// True in builds from Xcode, and in TestFlight builds made for testers (`tools/testflight.sh --testers`).
+    /// The receipt alone is not enough: App Review's copy is likely to have a test one too, so a build for
+    /// review is made without TESTERS (Tom, 22 December 2026).
     static var on: Bool {
         #if DEBUG
         return true
-        #else
+        #elseif TESTERS
         return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #else
+        return false
         #endif
     }
 

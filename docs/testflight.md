@@ -15,7 +15,7 @@ and includes a privacy manifest, so uploads go straight through.
 
 ## Each build (from app/)
 
-One step: `zsh tools/testflight.sh` (add `--archive-only` to stop before the upload). The note for testers is in `docs/testflight-notes.md`. The two commands it runs:
+One step: `zsh tools/testflight.sh --testers` for TestFlight, or `zsh tools/testflight.sh` for a build to submit to App Review, which leaves out Settings' "Test builds only" section (since 22 December 2026). The script checks which one it made. Add `--archive-only` to stop before the upload. The note for testers is in `docs/testflight-notes.md`. The two commands it runs:
 
 ```
 xcodebuild -project Puggle.xcodeproj -scheme Puggle -configuration Release \
