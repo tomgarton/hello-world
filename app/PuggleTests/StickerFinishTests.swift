@@ -13,6 +13,34 @@ final class StickerFinishTests: XCTestCase {
         XCTAssertEqual(StickerFinish.milestone("The day Ollie was born"), .cosmos)
     }
 
+    func testEachKindOfMomentHasItsOwnSticker() {
+        let shapes = ["First birthday": "rosette", "The day Ollie was born": "egg", "First smile": "heart",
+                      "First laugh": "heart", "First tooth": "tooth", "First steps": "bootie", "First word": "bubble",
+                      "First swim": "drop", "Slept through": "cloud", "Rolled over": "arch", "Sat up": "arch",
+                      "Crawled": "arch", "First food": "apple", "First haircut": "ticket", "Waved at Nan": "quatrefoil"]
+        for (title, shape) in shapes { XCTAssertEqual(StickerStyle.milestone(title).shape, "shape-" + shape, title) }
+    }
+
+    func testPartOfAWordIsNotAMatch() {
+        for title in ["First babysitter", "New stroller", "A visit to Nan", "Newborn photos", "Met the stepdad", "Seafood pie"] {
+            XCTAssertEqual(MomentKind(title), .other, title)
+            XCTAssertEqual(StickerFinish.milestone(title), .holo, title)
+        }
+    }
+
+    func testEveryStickerHasItsPictures() {
+        let titles = ["First birthday", "Born", "First smile", "First tooth", "First steps", "First word", "First bath",
+                      "Slept through", "Rolled over", "First food", "First haircut", "Waved"]
+        for style in titles.map(StickerStyle.milestone) + [.pottyDay, .newFood, .card(0)] {
+            XCTAssertNotNil(UIImage(named: style.shape), style.shape)
+            XCTAssertNotNil(UIImage(named: StickerStyle.edge(of: style.shape)), style.shape)
+            let emblem = style.emblem ?? ""
+            for name in emblem.hasPrefix("icon-") ? [emblem + "-fill", emblem + "-line"] : [emblem] {
+                XCTAssertNotNil(UIImage(named: name), name)
+            }
+        }
+    }
+
     func testAPictureGivesThePlate() {
         XCTAssertEqual(StickerFinish.milestone("First steps", hasPicture: true), .reverse)
         XCTAssertEqual(StickerFinish.milestone("First birthday", hasPicture: true), .cosmos)

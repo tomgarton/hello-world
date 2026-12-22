@@ -30,7 +30,9 @@ private struct StickerBack: View {
     let sticker: EarnedSticker
     let size: CGFloat
 
-    private var shape: some View { Image(sticker.style.shape).resizable().scaledToFit() }
+    /// Mirrored: turned over, the outline is the other way round, or a bootie's back would not match its front.
+    private var shape: some View { Image(sticker.style.shape).resizable().scaledToFit().scaleEffect(x: -1) }
+    private var middle: CGSize { StickerStyle.middle(of: sticker.style.shape) }
 
     /// Pressed into the card: dark text with a light edge below it.
     private func engraved(_ text: String, size points: CGFloat, weight: Font.Weight, tracking: CGFloat = 0, opacity: Double = 1) -> some View {
@@ -46,7 +48,7 @@ private struct StickerBack: View {
 
     var body: some View {
         ZStack {
-            Image(StickerStyle.edge(of: sticker.style.shape)).resizable().scaledToFit().foregroundStyle(Color(hex: 0xF4EFE4))
+            Image(StickerStyle.edge(of: sticker.style.shape)).resizable().scaledToFit().scaleEffect(x: -1).foregroundStyle(Color(hex: 0xF4EFE4))
             shape.foregroundStyle(Color(hex: 0xE9E2D3)).scaleEffect(0.86)
             // A fine pressed line just inside the edge.
             shape.foregroundStyle(Color(hex: 0xDCD3C2)).scaleEffect(0.8)
@@ -66,6 +68,7 @@ private struct StickerBack: View {
                 }
             }
             .frame(width: size * 0.5)
+            .offset(x: -middle.width * size, y: middle.height * size)
         }
         .frame(width: size, height: size)
     }
@@ -109,6 +112,9 @@ private enum StickerModel {
     float lum = dot(base.rgb, float3(0.299, 0.587, 0.114));
     // Only the foil: not the white edge, and not the dark lines of the picture.
     float foilArea = (1.0 - smoothstep(0.86, 0.97, min(base.r, min(base.g, base.b)))) * smoothstep(0.32, 0.55, lum);
+    // And not the picture's colours either: `pictureMask` is black where the picture is printed.
+    foilArea *= _surface.multiply.r;
+    _surface.multiply = float4(1.0);
     float facing = clamp(dot(N, V), 0.0, 1.0);
     // Bands of colour that slide across as the angle changes.
     float t = uv.x * 1.6 + uv.y * 1.1 + V.x * 2.6 - V.y * 2.0 + (1.0 - facing) * 1.5;
@@ -144,6 +150,15 @@ private enum StickerModel {
     static func make(_ sticker: EarnedSticker) -> SCNNode {
         let side = textureSize
         let front = image(StickerView(style: sticker.style, size: side, plain: true).shadow(radius: 0).compositingGroup())
+        // Where the picture is printed, in black on white, so the shimmer stays on the foil round it.
+        let pictureMask = image(ZStack {
+            Color.white
+            if let emblem = sticker.style.emblem {
+                let middle = StickerStyle.middle(of: sticker.style.shape)
+                StickerEmblem(name: emblem, side: side * 0.46).brightness(-1)
+                    .offset(x: middle.width * side, y: middle.height * side)
+            }
+        }.frame(width: side, height: side))
         let back = image(StickerBack(sticker: sticker, size: side))
         let silhouette = image(Image(StickerStyle.edge(of: sticker.style.shape)).resizable().scaledToFit().foregroundStyle(.white).frame(width: side, height: side))
 
@@ -155,6 +170,7 @@ private enum StickerModel {
         frontPlane.widthSegmentCount = 32
         let frontMaterial = SCNMaterial()
         frontMaterial.diffuse.contents = front
+        frontMaterial.multiply.contents = pictureMask
         frontMaterial.lightingModel = .blinn
         frontMaterial.specular.contents = UIColor(white: sticker.style.foil == nil ? 0.25 : 0.7, alpha: 1)
         frontMaterial.shininess = 60

@@ -362,8 +362,8 @@ struct RootView: View {
             ScrollView {
                 EarnedStickersGrid(stickers: [
                     EarnedSticker(id: "card-1", title: "First card", style: .card(0), child: "Bea", earnedOn: .now),
-                    EarnedSticker(id: "card-5", title: "5 cards", style: .card(5), child: "Bea", earnedOn: .now),
-                    EarnedSticker(id: "card-10", title: "10 cards", style: .card(10), child: "Bea", earnedOn: .now),
+                    EarnedSticker(id: "card-5", title: "5 cards", style: .card(1), child: "Bea", earnedOn: .now),
+                    EarnedSticker(id: "card-10", title: "10 cards", style: .card(2), child: "Bea", earnedOn: .now),
                     EarnedSticker(id: "dry-1", title: "First potty day", style: .pottyDay, child: "Bea", earnedOn: .now),
                     EarnedSticker(id: "food-1", title: "First food", style: .newFood, child: "Ollie", earnedOn: .now),
                 ] + ["The day Bea was born", "First birthday", "First smile", "First tooth", "First steps", "First word",
@@ -377,12 +377,15 @@ struct RootView: View {
             .background(Palette.sand)
         } else if UserDefaults.standard.string(forKey: "debugSticker") == "dry" {
             StickerDetailView(sticker: EarnedSticker(id: "dry-1", title: "First potty day",
-                                                     style: StickerStyle(shape: "shape-soft-square", foil: .sea, emblem: "sun"),
+                                                     style: .pottyDay,
                                                      detail: "A day with a wee or a poo on the potty.", child: "Bea", earnedOn: .now))
         } else if UserDefaults.standard.string(forKey: "debugSticker") == "food" {
             StickerDetailView(sticker: EarnedSticker(id: "food-1", title: "First food",
-                                                     style: StickerStyle(shape: "shape-soft-hexagon", foil: .gold, emblem: "icon-solids"),
+                                                     style: .newFood,
                                                      detail: "A first taste of something new.", child: "Ollie", earnedOn: .now))
+        } else if let title = UserDefaults.standard.string(forKey: "debugStickerTitle") {
+            // Any milestone's sticker in the viewer: "-debugStickerTitle 'First steps'".
+            StickerDetailView(sticker: EarnedSticker(id: title, title: title, style: .milestone(title), child: "Bea", earnedOn: .now))
         } else if UserDefaults.standard.string(forKey: "debugSticker") == "1" {
             // For checking the sticker viewer: launch with "-debugSticker 1" (or "food").
             StickerDetailView(sticker: EarnedSticker(id: "card-1", title: "First card", style: .card(0),

@@ -27,8 +27,9 @@ extension FamilyStore {
         let cards = stamps.count / Stamp.perCard
         func cardDone(_ count: Int) -> Date? { stamps[count * Stamp.perCard - 1].startedAt }
         if cards >= 1 { add("card-1", "First card", .card(0), "Five stamps on a card, and the shiny one on the end.", on: cardDone(1)) }
-        for count in [5, 10, 25, 50] where cards >= count {
-            add("card-\(count)", "\(count) cards", .card(count), "\(count) stamp cards filled.", on: cardDone(count))
+        // One foil each: by the count itself they were all the same one, since every count is a multiple of five.
+        for (index, count) in [5, 10, 25, 50].enumerated() where cards >= count {
+            add("card-\(count)", "\(count) cards", .card(index + 1), "\(count) stamp cards filled.", on: cardDone(count))
         }
 
         // Firsts on the potty.

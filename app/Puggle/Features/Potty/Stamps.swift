@@ -394,6 +394,34 @@ enum Foil: CaseIterable {
     }
 }
 
+/// What kind of moment a milestone is, from the whole words of its title. Whole words, so a "babysitter" is
+/// not a baby sitting up and a "stroller" is not one rolling over (22 December 2026).
+enum MomentKind {
+    case birthday, born, smile, tooth, steps, word, water, sleep, moving, food, haircut, other
+
+    init(_ title: String) {
+        let list = title.lowercased().split { !$0.isLetter }.map(String.init)
+        let words = Set(list)
+        let phrase = " " + list.joined(separator: " ") + " "
+        func has(_ any: Set<String>) -> Bool { !words.isDisjoint(with: any) }
+        self = if has(["birthday", "birthdays"]) || phrase.contains(" birth day ") { .birthday }
+            else if has(["born", "birth"]) { .born }
+            else if has(["smile", "smiles", "smiled", "smiling", "laugh", "laughs", "laughed", "laughing",
+                         "giggle", "giggles", "giggled", "giggling"]) { .smile }
+            else if has(["tooth", "teeth", "teething"]) { .tooth }
+            else if has(["step", "steps", "stepped", "walk", "walks", "walked", "walking",
+                         "stood", "stand", "stands", "standing"]) { .steps }
+            else if has(["word", "words", "talk", "talks", "talked", "talking", "said"]) { .word }
+            else if has(["bath", "baths", "swim", "swims", "swam", "swimming"]) { .water }
+            else if has(["slept", "sleep", "sleeps", "sleeping", "night", "nights"]) { .sleep }
+            else if has(["roll", "rolls", "rolled", "rolling", "sat", "sit", "sits", "sitting",
+                         "crawl", "crawls", "crawled", "crawling", "tummy"]) { .moving }
+            else if has(["food", "foods", "solid", "solids"]) { .food }
+            else if has(["haircut", "haircuts"]) || phrase.contains(" hair cut ") { .haircut }
+            else { .other }
+    }
+}
+
 /// What a sticker looks like: one of the soft shapes, a surface, and a picture.
 struct StickerStyle {
     /// A soft shape from the asset catalogue: "shape-quatrefoil", "shape-blossom" and so on.
@@ -422,24 +450,23 @@ struct StickerStyle {
         case "quatrefoil": return StickerStyle(shape: "shape-quatrefoil", foil: .rainbow, emblem: "icon-milestone", finish: finish)
         default: break
         }
-        let words = title.lowercased()
-        func has(_ any: String...) -> Bool { any.contains(where: words.contains) }
         func made(_ shape: String, _ foil: Foil, _ emblem: String) -> StickerStyle {
             StickerStyle(shape: "shape-" + shape, foil: foil, emblem: emblem, finish: finish)
         }
-        // A birthday before the day they were born: "birthday" has "birth" in it.
-        if has("birthday", "birth day") { return made("rosette", .sunset, "sticker-cake") }
-        if has("born", "birth") { return made("egg", .night, "sticker-hatched") }
-        if has("smile", "laugh", "giggle") { return made("heart", .sunset, "sticker-eyes") }
-        if has("tooth", "teeth") { return made("tooth", .pearl, "sticker-shine") }
-        if has("step", "walk", "stood", "stand") { return made("bootie", .sea, "sticker-steps") }
-        if has("word", "talk", "said") { return made("bubble", .rainbow, "sticker-word") }
-        if has("bath", "swim") { return made("drop", .sea, "sticker-duck") }
-        if has("slept", "sleep", "night") { return made("cloud", .night, "icon-sleep") }
-        if has("roll", "sat ", "sit", "crawl", "tummy") || words.hasSuffix("sat") { return made("arch", .rainbow, "icon-tummy-time") }
-        if has("food", "solid") { return made("apple", .gold, "icon-solids") }
-        if has("haircut", "hair cut") { return made("ticket", .pearl, "icon-scissors") }
-        return made("quatrefoil", .rainbow, "icon-milestone")
+        return switch MomentKind(title) {
+        case .birthday: made("rosette", .sunset, "sticker-cake")
+        case .born: made("egg", .night, "sticker-hatched")
+        case .smile: made("heart", .sunset, "sticker-eyes")
+        case .tooth: made("tooth", .pearl, "sticker-shine")
+        case .steps: made("bootie", .sea, "sticker-steps")
+        case .word: made("bubble", .rainbow, "sticker-word")
+        case .water: made("drop", .sea, "sticker-duck")
+        case .sleep: made("cloud", .night, "icon-sleep")
+        case .moving: made("arch", .rainbow, "icon-tummy-time")
+        case .food: made("apple", .gold, "icon-solids")
+        case .haircut: made("ticket", .pearl, "icon-scissors")
+        case .other: made("quatrefoil", .rainbow, "icon-milestone")
+        }
     }
 
     /// A day on the potty: the sun, cut as the sun.
@@ -449,6 +476,20 @@ struct StickerStyle {
 
     /// The picture of a shape's white edge: "shape-blossom" has "edge-blossom".
     static func edge(of shape: String) -> String { "edge-" + shape.dropFirst("shape-".count) }
+
+    /// Where the picture sits, from the middle of the frame, in parts of the sticker's size: the middle of the
+    /// shape a person sees is not always the middle of its frame.
+    static func middle(of shape: String) -> CGSize {
+        switch shape {
+        case "shape-bubble": CGSize(width: 0, height: -0.06)
+        case "shape-tooth": CGSize(width: 0, height: -0.07)
+        case "shape-heart": CGSize(width: 0, height: -0.03)
+        case "shape-bootie": CGSize(width: -0.055, height: 0.05)
+        case "shape-drop": CGSize(width: 0, height: 0.045)
+        case "shape-egg", "shape-apple", "shape-arch": CGSize(width: 0, height: 0.03)
+        default: .zero
+        }
+    }
 
     /// The foils a finished card's sticker goes through, in the order they always had.
     private static let cardFoils: [Foil] = [.rainbow, .sea, .sunset, .pearl, .gold]
@@ -471,8 +512,13 @@ struct StickerEmblem: View {
             if name == "sun" {
                 SunEmblem()
             } else if name.hasPrefix("icon-") {
-                // An activity icon, so it takes the icon colour chosen in Settings.
-                ActivityIcon(named: name, size: side)
+                // The bolder of the icon's two drawings, in wattle whatever the icon colour in Settings, so it
+                // sits with the stickers' own pictures as one printed set.
+                ZStack {
+                    Image(name + "-fill").resizable().renderingMode(.template).foregroundStyle(Palette.wattle)
+                    Image(name + "-line").resizable().renderingMode(.template).foregroundStyle(Palette.fixedInk)
+                }
+                .scaledToFit()
             } else {
                 Image(name).resizable().scaledToFit()
             }
@@ -538,7 +584,11 @@ struct StickerView: View {
             }
             .mask(mask)
             .scaleEffect(0.86)
-            if let emblem = style.emblem { StickerEmblem(name: emblem, side: size * 0.46) }
+            if let emblem = style.emblem {
+                let middle = StickerStyle.middle(of: style.shape)
+                StickerEmblem(name: emblem, side: size * 0.46)
+                    .offset(x: middle.width * size, y: middle.height * size)
+            }
         }
         .frame(width: size, height: size)
         .shadow(color: .black.opacity(0.28), radius: 2.5, y: 2)

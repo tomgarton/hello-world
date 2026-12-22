@@ -32,17 +32,20 @@ enum StickerFinish: String, CaseIterable {
     ///
     /// - once-only days (the day they were born, a birthday): **cosmos**
     ///   Tom, 20 December 2026: cosmos is for "an extra special (almost one of a kind) sticker", so never a count.
-    /// - small firsts (a food, a tooth, a night slept through): **glitter**
+    /// - small firsts (a food, a tooth, a bath or a swim, a haircut, a night slept through): **glitter**
     /// - every other milestone, and anything a parent types in: **holo**
     /// - a milestone with the child's own picture on the plate: **reverse** (no milestone has a picture yet)
     ///
     /// Everyday stickers on the potty chart stay plain foil (`StickerView`).
     static func milestone(_ title: String, hasPicture: Bool = false) -> StickerFinish {
-        let words = title.lowercased()
-        if ["born", "birthday", "birth day"].contains(where: words.contains) { return .cosmos }
+        let kind = MomentKind(title)
+        if kind == .born || kind == .birthday { return .cosmos }
         if hasPicture { return .reverse }
-        if ["food", "tooth", "teeth", "slept through", "bath", "haircut"].contains(where: words.contains) { return .glitter }
-        return .holo
+        return switch kind {
+        case .food, .tooth, .water, .haircut: .glitter
+        case .sleep: title.lowercased().contains("through") ? .glitter : .holo
+        default: .holo
+        }
     }
 
     /// The one asked for at launch, if any.
@@ -298,8 +301,11 @@ struct HoloSticker: View {
                     .frame(width: size * 0.4, height: size * 0.4)
             }
             if let emblem {
-                let side = size * (finish == .reverse ? 0.3 : 0.38)
+                let side = size * (finish == .reverse ? 0.3 : 0.46)
+                // On the plate it stays in the middle of the plate.
+                let middle = finish == .reverse ? .zero : StickerStyle.middle(of: shape)
                 StickerEmblem(name: emblem, side: side)
+                    .offset(x: middle.width * size, y: middle.height * size)
             }
         }
     }
