@@ -155,9 +155,9 @@ struct UsualRangeChart: View {
                 // In words, in the same calm colour whichever way it falls (Tom, 16 November 2026).
                 if let usual, let value = chosen.map({ $0.value(metric) }) ?? average, value > 0 {
                     Label(InsightWords.standing(InsightStats.standing(value, in: usual), name: name), systemImage: "circle.fill")
-                        .labelStyle(DotLabel())
+                        .labelStyle(DotLabel(dot: metric.colour))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(metric.colour)
+                        .foregroundStyle(metric.words)
                 } else if usual == nil {
                     Text("\(name)\u{2019}s usual shows after a week or so of entries.")
                         .font(.footnote)
@@ -183,17 +183,19 @@ struct UsualRangeChart: View {
                 let x: (Int) -> CGFloat = { step * (CGFloat($0) + 0.5) }
                 ZStack(alignment: .topLeading) {
                     if let usual {
+                        // Never thinner than six points, so its foot can be below the lowest usual day.
+                        let foot = max(y(usual.lowerBound), y(usual.upperBound) + 6)
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(metric.colour.opacity(0.18))
-                            .frame(height: max(y(usual.lowerBound) - y(usual.upperBound), 6))
+                            .frame(height: foot - y(usual.upperBound))
                             .offset(y: y(usual.upperBound))
                         Text("\(name)\u{2019}s usual")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(metric.colour)
+                            .foregroundStyle(metric.words)
                             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             // Under the band, clear of the dots that sit on it; above it when the first days
                             // fall below, where the line ran through the words (Tom, 23 November 2026).
-                            .offset(x: 6, y: labelBelow(values, usual) ? min(y(usual.lowerBound) + 4, box.size.height - 14)
+                            .offset(x: 6, y: labelBelow(values, usual) ? min(foot + 4, box.size.height - 14)
                                                                          : max(y(usual.upperBound) - 17, 0))
                     }
                     // A line through the days that have something; a day with nothing is a gap, not a nought.
@@ -278,9 +280,11 @@ struct UsualRangeChart: View {
 }
 
 private struct DotLabel: LabelStyle {
+    /// The dot keeps the chart's colour, so it is plain what the words are about.
+    let dot: Color
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6) {
-            configuration.icon.font(.system(size: 7))
+            configuration.icon.font(.system(size: 7)).foregroundStyle(dot)
             configuration.title
         }
     }

@@ -117,6 +117,24 @@ enum InsightMetric: String, CaseIterable, Identifiable {
         case .potty: InsightColour.potty
         }
     }
+
+    /// The colour for words about it. By day the chart's own colours are too pale to read as small words
+    /// (2.1 to 3.8 to 1 on the paper), so these are the same colours, deeper. After dark they are the chart's.
+    /// Tom chose these over dark brown (23 December 2026): "-debugUsual ink", and "chart" is as it was.
+    var words: Color {
+        switch UserDefaults.standard.string(forKey: "debugUsual") {
+        case "ink": Palette.ink
+        case "chart": colour
+        default:
+            switch self {
+            case .sleep: Color(light: 0x44679E, dark: 0x7C9FD6, night: 0x6D86B0)
+            case .feeds, .bottles: Color(light: 0x85601B, dark: 0xE5B556, night: 0xB8924A)
+            case .meals: Color(light: 0xB0461D, dark: 0xEE9674, night: 0xBD7A60)
+            case .nappies: Color(light: 0x397066, dark: 0x69B3A5, night: 0x5C9488)
+            case .potty: Color(light: 0x6B54C4, dark: 0xA999E4, night: 0x8C80BA)
+            }
+        }
+    }
 }
 
 /// One colour for each kind of thing, the same in the chart, the ring and the list.
@@ -134,7 +152,8 @@ struct ChildInsights: View {
     @ObservedObject var child: Child
     @Binding var period: InsightPeriod
     var others: [Child] = []
-    @State private var metric = InsightMetric.sleep
+    /// For checking: "-debugMetric feeds" opens on that one.
+    @State private var metric = UserDefaults.standard.string(forKey: "debugMetric").flatMap(InsightMetric.init(rawValue:)) ?? .sleep
     /// A bar that has been tapped, to read its day.
     @State private var picked: Date?
 
