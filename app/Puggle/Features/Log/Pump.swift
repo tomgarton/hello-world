@@ -89,6 +89,28 @@ struct PumpSheet: View {
     @State private var counting = false
     @State private var loaded = false
     @State private var confirmingDelete = false
+    @State private var openedWith: Filled?
+    @State private var confirmingClose = false
+
+    /// What a person can change here, to compare how it is with how it opened.
+    struct Filled: Equatable {
+        var left: Int, right: Int
+        var place: String
+        /// In whole minutes: the clock's wheel drops the seconds, which is not a change.
+        var minute: Int
+        var note: String
+
+        init(left: Double, right: Double, place: String, time: Date, note: String) {
+            self.left = Int(left.rounded())
+            self.right = Int(right.rounded())
+            self.place = place
+            minute = Int((time.timeIntervalSinceReferenceDate / 60).rounded(.down))
+            self.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+
+    private var filled: Filled { Filled(left: left, right: right, place: place, time: time, note: note) }
+    private var changed: Bool { openedWith.map { $0 != filled } ?? false }
 
     private var isCount: Bool { editing?.detail == Pump.count }
 
@@ -143,7 +165,7 @@ struct PumpSheet: View {
             .navigationTitle(editing == nil ? "Pump" : "Edit pump")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { close() } }
             }
             .safeAreaInset(edge: .bottom) {
                 if !isCount {
@@ -157,10 +179,16 @@ struct PumpSheet: View {
                 }
             }
             .sheet(isPresented: $counting) { MilkCountSheet(start: store.milkOnHand()) }
+            .closeWithoutSaving($confirmingClose, editing: editing != nil) { dismiss() }
         }
         .foregroundStyle(Palette.ink)
         .fittedSheet(chrome: 64 + (isCount ? 0 : 70))
         .onAppear(perform: load)
+        .askBeforeClosing(changed) { close() }
+    }
+
+    private func close() {
+        if changed { confirmingClose = true } else { dismiss() }
     }
 
     private var onHand: some View {
@@ -242,6 +270,7 @@ struct PumpSheet: View {
             right = max(last.amountML - last.value, 0)
             place = last.detail ?? Pump.fridge
         }
+        openedWith = filled
     }
 
     private func save() {
@@ -269,6 +298,17 @@ struct MilkCountSheet: View {
     let start: MilkOnHand
     @State private var fridge: Double?
     @State private var freezer: Double?
+    @State private var loaded = false
+    @State private var confirmingClose = false
+
+    /// Compared as shown, in whole millilitres.
+    private var changed: Bool {
+        loaded && (fridge?.rounded() != start.fridge.rounded() || freezer?.rounded() != start.freezer.rounded())
+    }
+
+    private func close() {
+        if changed { confirmingClose = true } else { dismiss() }
+    }
 
     var body: some View {
         NavigationStack {
@@ -295,7 +335,7 @@ struct MilkCountSheet: View {
             .navigationTitle("Milk on hand")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { close() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         store.setMilkOnHand(MilkOnHand(fridge: fridge ?? 0, freezer: freezer ?? 0))
@@ -303,10 +343,14 @@ struct MilkCountSheet: View {
                     }
                 }
             }
+            .closeWithoutSaving($confirmingClose, editing: true) { dismiss() }
         }
         .foregroundStyle(Palette.ink)
         .fittedSheet()
+        .askBeforeClosing(changed) { close() }
         .onAppear {
+            guard !loaded else { return }
+            loaded = true
             fridge = start.fridge
             freezer = start.freezer
         }

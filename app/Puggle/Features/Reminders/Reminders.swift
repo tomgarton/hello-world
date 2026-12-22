@@ -400,9 +400,23 @@ struct RemindersView: View {
 /// Add or change one reminder. Every number comes from the parent; the app suggests none.
 private struct ReminderEditor: View {
     @Environment(\.dismiss) private var dismiss
-    @State var reminder: Reminder
+    @State private var reminder: Reminder
+    /// As it opened, to know whether anything has been changed since.
+    @State private var openedWith: Reminder
+    @State private var confirmingClose = false
     let children: [Child]
-    @State private var asking = false
+
+    init(reminder: Reminder, children: [Child]) {
+        _reminder = State(initialValue: reminder)
+        _openedWith = State(initialValue: reminder)
+        self.children = children
+    }
+
+    private var changed: Bool { reminder != openedWith }
+
+    private func close() {
+        if changed { confirmingClose = true } else { dismiss() }
+    }
 
     var body: some View {
         NavigationStack {
@@ -433,7 +447,7 @@ private struct ReminderEditor: View {
             .navigationTitle(reminder.kind.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { close() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         Task {
@@ -446,10 +460,14 @@ private struct ReminderEditor: View {
                 }
             }
             .measuredListForSheet()
+            .closeWithoutSaving($confirmingClose, editing: !isNew) { dismiss() }
         }
         .foregroundStyle(Palette.ink)
         .fittedSheet()
+        .askBeforeClosing(changed) { close() }
     }
+
+    private var isNew: Bool { !ReminderStore.shared.reminders.contains { $0.id == reminder.id } }
 
     private var hoursStepper: some View {
         Stepper("Every \(reminder.hours.formatted(.number.precision(.fractionLength(0...1)))) hours",

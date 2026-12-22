@@ -634,6 +634,18 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertTrue(changed { $0.children = [NSManagedObjectIDWrapper(ollie)] })
     }
 
+    func testAPumpSheetKnowsWhenSomethingHasChanged() {
+        func filled(_ left: Double = 60, _ place: String = Pump.fridge, after seconds: TimeInterval = 0, _ note: String = "") -> PumpSheet.Filled {
+            PumpSheet.Filled(left: left, right: 60, place: place, time: noon.addingTimeInterval(seconds), note: note)
+        }
+        XCTAssertEqual(filled(), filled(after: 20), "Only its seconds")
+        XCTAssertEqual(filled(), filled(60, Pump.fridge, after: 0, " "), "Only a space")
+        XCTAssertNotEqual(filled(), filled(70))
+        XCTAssertNotEqual(filled(), filled(60, Pump.freezer))
+        XCTAssertNotEqual(filled(), filled(after: -60))
+        XCTAssertNotEqual(filled(), filled(60, Pump.fridge, after: 0, "Sleepy"))
+    }
+
     /// This device's rules, put back after a test that changes families.
     private func keepingRules(_ body: () throws -> Void) rethrows {
         let keys = ["medicineGaps", "medicineLimits", "medicineRulesFamily", "medicineRulesAside"]

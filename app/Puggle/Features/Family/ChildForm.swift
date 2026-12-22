@@ -2,7 +2,7 @@ import CoreData
 import SwiftUI
 
 /// What the child form edits, for a new child or an existing one.
-struct ChildDraft {
+struct ChildDraft: Equatable {
     var name = ""
     var birthDate = Date.now
     /// False for a new child until the parent has picked the date. It decides
@@ -268,6 +268,15 @@ struct AddChildView: View {
     @Environment(\.dismiss) private var dismiss
     @FetchRequest(sortDescriptors: []) private var children: FetchedResults<Child>
     @State private var draft = ChildDraft()
+    /// The form as it opened, with the colour chosen for them.
+    @State private var openedWith: ChildDraft?
+    @State private var confirmingClose = false
+    private var changed: Bool { openedWith.map { $0 != draft } ?? false }
+
+    private func close() {
+        if changed { confirmingClose = true } else { dismiss() }
+    }
+
     /// The child just added: their mark is drawn before the sheet closes.
     @State private var added: Child?
 
@@ -288,7 +297,7 @@ struct AddChildView: View {
                 .navigationTitle("Add a child")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { close() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Add") {
                             let child = store.addChild(name: draft.trimmedName, birthDate: draft.birthDate, colourIndex: draft.colour,
@@ -299,8 +308,11 @@ struct AddChildView: View {
                         .disabled(!draft.isComplete)
                     }
                 }
+                .closeWithoutSaving($confirmingClose, editing: false) { dismiss() }
                 .onAppear {
+                    guard openedWith == nil else { return }
                     draft.colour = children.count % Palette.childColours.count
+                    openedWith = draft
                     // For filming the mark after adding: "-debugSettings addchild -debugAddChild Kit".
                     if let name = UserDefaults.standard.string(forKey: "debugAddChild") {
                         draft.name = name
@@ -310,6 +322,7 @@ struct AddChildView: View {
                 }
         }
         .foregroundStyle(Palette.ink)
+        .askBeforeClosing(changed) { close() }
     }
 }
 

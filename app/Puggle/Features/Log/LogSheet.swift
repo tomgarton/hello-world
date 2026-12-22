@@ -217,12 +217,7 @@ struct LogSheet: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
-            .alert("Close without saving?", isPresented: $confirmingClose) {
-                Button("Don't save", role: .destructive) { dismiss() }
-                Button("Keep editing", role: .cancel) {}
-            } message: {
-                Text(isEditing ? "Your changes aren't saved yet." : "What you've entered isn't saved yet.")
-            }
+            .closeWithoutSaving($confirmingClose, editing: isEditing) { dismiss() }
             .alert("Too soon?", isPresented: Binding(get: { tooSoon != nil }, set: { if !$0 { tooSoon = nil } })) {
                 Button("Save anyway") {
                     confirmedTooSoon = true

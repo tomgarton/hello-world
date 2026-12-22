@@ -39,6 +39,30 @@ struct BoxReaderView: View {
     @State private var picked: PhotosPickerItem?
     @State private var zooming = false
     @State private var loaded = false
+    @State private var openedWith: Filled?
+    @State private var confirmingClose = false
+
+    /// What a person can put in here, to compare how it is with how it opened. The rows ticked off count too:
+    /// checking a table against its photo is the longest job on this sheet.
+    struct Filled: Equatable {
+        var words: [String]
+        var table: BoxTable?
+        var ticked: Set<UUID>
+        var photos: Int
+        var frontRead: Bool
+        var keepPhoto: Bool
+    }
+
+    private var filled: Filled {
+        Filled(words: [name, strength, gapText, limitText].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
+               table: table, ticked: ticked, photos: shots.count, frontRead: frontRead, keepPhoto: keepPhoto)
+    }
+    /// A photo still being read counts as well.
+    private var changed: Bool { busy != nil || (openedWith.map { $0 != filled } ?? false) }
+
+    private func close() {
+        if changed { confirmingClose = true } else { dismiss() }
+    }
 
     private var allTicked: Bool { (table?.rows ?? []).allSatisfy { ticked.contains($0.id) } }
     private var canSave: Bool {
@@ -88,7 +112,7 @@ struct BoxReaderView: View {
             .navigationTitle(editing ? "Edit" : kind.readTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { close() } }
             }
             .confirmationDialog("Photo", isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
                                 presenting: choosing) { side in
@@ -116,8 +140,10 @@ struct BoxReaderView: View {
                 if let image = shots[safe: zoomed] ?? shots.first { PhotoViewer(image: image) }
             }
             .onAppear(perform: load)
+            .closeWithoutSaving($confirmingClose, editing: editing) { dismiss() }
         }
         .foregroundStyle(Palette.ink)
+        .askBeforeClosing(changed) { close() }
     }
 
     // MARK: Photos
@@ -438,6 +464,7 @@ struct BoxReaderView: View {
             gapText = gap > 0 ? gap.formatted(.number.precision(.fractionLength(0...1))) : ""
             limitText = limit > 0 ? String(limit) : ""
         }
+        openedWith = filled
     }
 
     private func read(_ image: UIImage, _ side: Side) async {

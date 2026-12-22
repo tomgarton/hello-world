@@ -10,6 +10,16 @@ extension View {
         interactiveDismissDisabled(changed)
             .background(CloseAttempts(ask: ask).frame(width: 0, height: 0).accessibilityHidden(true))
     }
+
+    /// The question itself, in the same words on every sheet that saves.
+    func closeWithoutSaving(_ asking: Binding<Bool>, editing: Bool, close: @escaping () -> Void) -> some View {
+        alert("Close without saving?", isPresented: asking) {
+            Button("Don't save", role: .destructive, action: close)
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            Text(editing ? "Your changes aren't saved yet." : "What you've entered isn't saved yet.")
+        }
+    }
 }
 
 /// Listens on the sheet for a held-back attempt to close it.
