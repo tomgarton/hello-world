@@ -314,6 +314,23 @@ struct RootView: View {
         } else if UserDefaults.standard.string(forKey: "debugAppearance") == "1" {
             // For checking the icon colour setting: "-debugAppearance 1" (with "-iconColour own" or child).
             NavigationStack { AppearanceSettingsView() }
+        } else if let look = UserDefaults.standard.string(forKey: "debugFoods"), let made = sample.store {
+            // For checking the foods page with the sample family: "-debugFoods page", a food's name to open it, or
+            // one of the mock-ups: "weeks", "stamps", "stickers", "sheet".
+            let children = (made.existingFamily()?.children ?? []).sorted { ($0.birthDate ?? .distantPast) > ($1.birthDate ?? .distantPast) }
+            let index = UserDefaults.standard.integer(forKey: "debugFoodsChild")
+            if look == "sheet" { FoodDrawingsSheet() } else if children.indices.contains(index) {
+                let child = children[index]
+                NavigationStack {
+                    switch look {
+                    case "page": FoodsView(child: child)
+                    case "weeks": FoodsByWeekMock(child: child)
+                    case "stamps", "stickers": PassportFoodsMock(child: child, stickers: look == "stickers")
+                    default: FoodView(child: child, id: look.lowercased())
+                    }
+                }
+                .environmentObject(made)
+            }
         } else if UserDefaults.standard.string(forKey: "debugPad") == "1" {
             PlayPadView()
         } else if let start = UserDefaults.standard.string(forKey: "debugBook") {

@@ -18,6 +18,30 @@ final class FamilyStoreTests: XCTestCase {
 
     private func ago(minutes: Double) -> Date { Date.now.addingTimeInterval(-minutes * 60) }
 
+    // MARK: Foods
+
+    func testFoodsTriedGoBackToTheFirstTimeEatenAndLeaveOutWhatWasOnlyOffered() {
+        store.log(.solids, for: [ollie], at: ago(minutes: 5000), detail: "Pear", dose: "Not today")
+        store.log(.solids, for: [ollie], at: ago(minutes: 3000), detail: "pear ", dose: "Some")
+        store.log(.solids, for: [ollie], at: ago(minutes: 100), detail: "Pear")
+        store.log(.solids, for: [ollie], at: ago(minutes: 50), detail: "Egg", dose: "Not today")
+        store.log(.solids, for: [ollie], at: ago(minutes: 40), detail: "  ")
+        let foods = store.foodsTried(for: ollie)
+        XCTAssertEqual(foods.map(\.name), ["Pear"])
+        XCTAssertEqual(foods.first?.entries.count, 3)
+        XCTAssertEqual(foods.first?.first.timeIntervalSinceNow ?? 0, -3000 * 60, accuracy: 5)
+    }
+
+    func testFoodsAreFoundByWholeWords() {
+        XCTAssertEqual(DrawnFood.named(in: "Fish and peas"), [.fish, .peas])
+        XCTAssertEqual(DrawnFood.named(in: "Mashed sweet potatoes"), [.sweetPotato])
+        XCTAssertEqual(DrawnFood.named(in: "Toast with peanut butter"), [.toast, .nutButter])
+        XCTAssertEqual(DrawnFood.named(in: "Cheese sandwich"), [.cheeseSandwich])
+        XCTAssertEqual(DrawnFood.named(in: "Ham sandwich"), [.sandwich])
+        XCTAssertEqual(DrawnFood.named(in: "Eggs"), [.egg])
+        for other in ["Eggplant", "Pineapple", "Peach", "Licorice"] { XCTAssertEqual(DrawnFood.named(in: other), [], other) }
+    }
+
     // MARK: Logging and undo
 
     func testLoggingABottleKeepsItsDetails() {

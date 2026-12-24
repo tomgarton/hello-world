@@ -365,6 +365,7 @@ struct ChildDetailView: View {
         Form {
             Section {
                 NavigationLink { MilestonesView(child: child) } label: { Self.row("Milestones", "icon-milestone") }
+                NavigationLink { FoodsView(child: child) } label: { Self.row("Foods", "icon-solids") }
                 NavigationLink { GrowthView(child: child) } label: { Self.row("Growth", "icon-growth") }
                 NavigationLink { EarnedStickersView(child: child) } label: { Self.row("Stickers", "icon-sticker") }
                 if child.pottyTraining || !store.stickers(for: child).isEmpty {
