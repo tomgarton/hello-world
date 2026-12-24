@@ -17,7 +17,7 @@ extension FamilyStore {
     /// peas" is a plate of both. A food that was only ever "Not today" was offered, not eaten, and is left out.
     func foodsTried(for child: Child) -> [TriedFood] {
         func typed(_ event: Event) -> String { (event.detail ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
-        let events = (child.events ?? []).filter { $0.isLive && $0.kind == .solids && !typed($0).isEmpty && $0.startedAt != nil }
+        let events = (child.events ?? []).filter { $0.kind == .solids && $0.isLive && !typed($0).isEmpty && $0.startedAt != nil }
         return Dictionary(grouping: events) { typed($0).lowercased() }.values.compactMap { group in
             let entries = group.sorted { $0.startedAt! > $1.startedAt! }
             guard let first = entries.last(where: { $0.dose != "Not today" })?.startedAt else { return nil }
@@ -101,6 +101,8 @@ struct FoodView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ObservedObject var child: Child
     let id: String
+    /// False where it is already a sheet, over the passport: opening an entry there would stack another on it.
+    var opensEntries = true
     @State private var editing: EditTarget?
 
     var body: some View {
@@ -118,9 +120,13 @@ struct FoodView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(food.entries.enumerated()), id: \.element.objectID) { index, event in
                             if index > 0 { Divider().padding(.leading, 14) }
-                            Button { editing = EditTarget(event: event) } label: { row(event) }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Opens this entry")
+                            if opensEntries {
+                                Button { editing = EditTarget(event: event) } label: { row(event) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityHint("Opens this entry")
+                            } else {
+                                row(event)
+                            }
                         }
                     }
                     .background(Palette.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

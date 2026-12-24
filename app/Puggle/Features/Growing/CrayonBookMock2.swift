@@ -54,7 +54,7 @@ struct CrayonBookMock2: View {
             plain.disablesAnimations = true
             withTransaction(plain) {
                 if turn {
-                    if passport { let firsts = store.milestones(for: child); go(to: place(firsts) + (forward ? 1 : -1), firsts) }
+                    if passport { let firsts = store.milestones(for: child), foods = store.foodsTried(for: child); go(to: place(firsts, foods) + (forward ? 1 : -1), firsts, foods) }
                     else { page = forward ? page + 1 : (backTo ?? page - 1) }
                 }
                 drag = 0
@@ -164,7 +164,8 @@ struct CrayonBookMock2: View {
     @State private var opened: Int? = { let n = UserDefaults.standard.integer(forKey: "debugBookOpen"); return n > 0 ? n : nil }()
     /// Which page of stamps shows while no first is open. A page holds six stamps; fifteen on one page could
     /// not be read or tapped (review, 4 December 2026; Tom: "More pages").
-    @State private var stampPage = 0
+    /// It starts at "-debugStampPage".
+    @State private var stampPage = UserDefaults.standard.integer(forKey: "debugStampPage")
     static let stampsToAPage = 6
 
     private func passportEntries(_ firsts: [Event]) -> [PassportPage.Entry] {
@@ -181,19 +182,28 @@ struct CrayonBookMock2: View {
         return entries
     }
 
-    private func stampPages(_ firsts: [Event]) -> Int {
+    /// The pages of firsts, before any of foods. There is always one, though it may be empty.
+    private func firstPages(_ firsts: [Event]) -> Int {
         max(1, (passportEntries(firsts).count + Self.stampsToAPage - 1) / Self.stampsToAPage)
     }
 
+    /// Every page of stamps: the firsts, then the foods.
+    private func stampPages(_ firsts: [Event], _ foods: [TriedFood]) -> Int {
+        firstPages(firsts) + PassportFoodsPage.pages(foods.count)
+    }
+
+    /// The food whose stamp was tapped.
+    @State private var openedFood: TriedFood?
+
     /// Where the passport lies open, counted through the pages of stamps and then each first's own page.
-    private func place(_ firsts: [Event]) -> Int {
-        let stamps = stampPages(firsts)
+    private func place(_ firsts: [Event], _ foods: [TriedFood]) -> Int {
+        let stamps = stampPages(firsts, foods)
         if let opened { return stamps - 1 + min(opened, firsts.count) }
         return min(stampPage, stamps - 1)
     }
 
-    private func go(to place: Int, _ firsts: [Event]) {
-        let stamps = stampPages(firsts)
+    private func go(to place: Int, _ firsts: [Event], _ foods: [TriedFood]) {
+        let stamps = stampPages(firsts, foods)
         if place < stamps {
             stampPage = max(0, place)
             opened = nil
@@ -216,6 +226,7 @@ struct CrayonBookMock2: View {
 
     var body: some View {
         let firsts = store.milestones(for: child)
+        let foods = passport ? store.foodsTried(for: child) : []
         ZStack {
             // The passport being read lies on its own back board, drawn by the view outside.
             if !(passport && browses) { Palette.sand.ignoresSafeArea() }
@@ -226,8 +237,8 @@ struct CrayonBookMock2: View {
                     // The page of stamps, then a drawn page for each first. A finger turns them as in the
                     // scrapbook, and pulling the page of stamps to the right brings the cover back over it
                     // (Tom, 4 December 2026: "Yes, both").
-                    let at = place(firsts)
-                    let stamps = stampPages(firsts)
+                    let at = place(firsts, foods)
+                    let stamps = stampPages(firsts, foods)
                     let last = stamps - 1 + firsts.count
                     // Only pages the book has. A jump to the page of stamps while a page was still turning
                     // back once asked for the page before the first and closed the app (review, 4 December 2026).
@@ -236,7 +247,9 @@ struct CrayonBookMock2: View {
                         ForEach(showing, id: \.self) { number in
                             let turning = number != showing.first
                             Group {
-                                if number < stamps {
+                                if number >= firstPages(firsts), number < stamps {
+                                    foodsSheet(foods, page: number - firstPages(firsts), number: number + 1)
+                                } else if number < stamps {
                                     passportSheet(firsts, page: number)
                                 } else {
                                     sheet(firsts[min(number - stamps + 1, firsts.count) - 1], number: number - stamps + 1, of: firsts.count, startAfter: 0.7)
@@ -379,7 +392,7 @@ struct CrayonBookMock2: View {
             // Where the book is being read, the pages already turned lie to the left of the fold (Tom,
             // 4 December 2026: "should the flipped over page completely vanish?" then "The strip on the left").
             .background(alignment: .leading) {
-                if browses { turnedPages(passport ? place(firsts) : page).frame(width: 80).offset(x: -80) }
+                if browses { turnedPages(passport ? place(firsts, foods) : page).frame(width: 80).offset(x: -80) }
             }
             .padding(.leading, browses ? 26 : 12)
             .padding(.trailing, browses ? 16 : 18)
@@ -414,6 +427,13 @@ struct CrayonBookMock2: View {
             }
         }
         .foregroundStyle(Palette.ink)
+        .sheet(item: $openedFood) { food in
+            NavigationStack {
+                FoodView(child: child, id: food.id, opensEntries: false)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { openedFood = nil } } }
+            }
+            .environmentObject(store)
+        }
         .task {
             // For a film of the passport: the second stamp is tapped for you.
             if passport, turns {
@@ -665,19 +685,7 @@ struct CrayonBookMock2: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(spacing: 0) {
-                    // Set small and to one side, as a passport names the place on its page.
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(child.displayName)'s firsts").font(.footnote.weight(.semibold)).textCase(.uppercase).tracking(2)
-                        if let first = shown.first?.date, let last = shown.last?.date {
-                            // One month is named once, not "December 2026 to December 2026".
-                            let from = first.formatted(.dateTime.month(.wide).year()), to = last.formatted(.dateTime.month(.wide).year())
-                            Text(from == to ? from : from + " to " + to)
-                                .font(.caption2).textCase(.uppercase).tracking(1.4)
-                        }
-                    }
-                    .foregroundStyle(Palette.muted)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, 8)
+                    heading("\(child.displayName)'s firsts", from: shown.first?.date, to: shown.last?.date)
                     if entries.isEmpty {
                         Text("\(child.displayName) has no firsts yet. Add a milestone and it is stamped here.")
                             .font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
@@ -699,6 +707,47 @@ struct CrayonBookMock2: View {
             }
             .overlay(alignment: .leading) { spine }
         )
+    }
+
+    /// A passport page of foods. Its picture is the other of the two places, so it reads as a new part of the book.
+    private func foodsSheet(_ newest: [TriedFood], page: Int, number: Int) -> some View {
+        let foods = Array(newest.reversed())
+        let from = min(page * PassportFoodsPage.toAPage, foods.count)
+        let shown = Array(foods[from..<min(from + PassportFoodsPage.toAPage, foods.count)])
+        return stacked(
+            ZStack {
+                paper
+                PassportBackdrop(scene: (Int(child.colourIndex) + 1) % 2, number: number, mark: child.medallion, name: child.displayName,
+                                 holds: "foods", ink: child.colourIndex, gutter: 14)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(spacing: 6) {
+                    heading("\(child.displayName)'s foods", from: shown.first?.first, to: shown.last?.first)
+                    PassportFoodsPage(foods: shown, from: from) { food in
+                        guard !settling, drag == 0 else { return }
+                        openedFood = food
+                    }
+                }
+                .padding(.leading, 30).padding(.trailing, 16)
+                .padding(.top, 27).padding(.bottom, 26)
+            }
+            .overlay(alignment: .leading) { spine }
+        )
+    }
+
+    /// What a page of stamps holds, set small and to one side, as a passport names the place on its page.
+    private func heading(_ title: String, from first: Date?, to last: Date?) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(title).font(.footnote.weight(.semibold)).textCase(.uppercase).tracking(2)
+            if let first, let last {
+                // One month is named once, not "December 2026 to December 2026".
+                let from = first.formatted(.dateTime.month(.wide).year()), to = last.formatted(.dateTime.month(.wide).year())
+                Text(from == to ? from : from + " to " + to)
+                    .font(.caption2).textCase(.uppercase).tracking(1.4)
+            }
+        }
+        .foregroundStyle(Palette.muted)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.trailing, 8)
     }
 
     private var tape: some View {

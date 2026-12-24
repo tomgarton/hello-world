@@ -979,6 +979,8 @@ struct PassportBackdrop: View {
     var mark = Guilloche.Medallion()
     /// The child's name, set very small round the frame in place of its hairline.
     var name = ""
+    /// What the page holds, the last word of that lettering.
+    var holds = "firsts"
     /// The child's colour, for the main band of their medallion. Nil draws it in the page's blue.
     var ink: Int16? = nil
     /// Room left at the fold for the stitching: the frame and its line work start this far in, while the
@@ -1021,7 +1023,7 @@ struct PassportBackdrop: View {
                         // channel of their own between the woven band and a hairline, clear of both; each side
                         // holds whole phrases only, set evenly from corner to corner, with a dot between; and
                         // no side runs into the next at a corner.
-                        let word = context.resolve(Text("\(name.uppercased())\u{2019}S FIRSTS")
+                        let word = context.resolve(Text("\(name.uppercased())\u{2019}S \(holds.uppercased())")
                             .font(.system(size: 4, weight: .semibold)).tracking(0.7)
                             .foregroundStyle(Crayon.slate.opacity(night ? 0.85 : 0.7)))
                         let dot = context.resolve(Text("\u{00B7}").font(.system(size: 4, weight: .bold))
