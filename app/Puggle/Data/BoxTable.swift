@@ -445,12 +445,38 @@ extension FamilyStore {
         if kind == .medicine {
             guide.gapHours = gap ?? 0
             guide.doseLimit = Int16(clamping: limit ?? 0)
-            if !isSample { MedicineRules.adopt(gap: gap, limit: limit, forKey: key) }
+            keepHere(gap: gap, limit: limit, forKey: key)
         }
         persistence.save()
         return guide
     }
 
+    /// This phone's own copy of a rule. The sample family's goes with the sample's, never the real family's.
+    private func keepHere(gap: Double?, limit: Int?, forKey key: String) {
+        if !isSample { MedicineRules.adopt(gap: gap, limit: limit, forKey: key) }
+        else if MedicineRules.inSample { MedicineRules.set(gap: gap, limit: limit, for: key) }
+    }
+
+    /// Takes a medicine's box away for the whole family: its table, photo and strength, and its gap and limit too
+    /// unless they are kept (Tom, 24 December 2026: "Ask each time"). The record stays, emptied, because every
+    /// phone keeps its own copy of the rule: with the record gone, the next phone to look sent the rule back.
+    func removeBox(_ guide: Guide, keepingRule: Bool, at now: Date = .now) {
+        guard isParent, guide.kind == .medicine else { return }
+        guide.strength = nil
+        guide.rows = nil
+        guide.photo = nil
+        // Set, with no box: it was read and removed, and an older copy's box is not to come back.
+        guide.readAt = now
+        guide.updatedAt = now
+        if !keepingRule {
+            guide.gapHours = 0
+            guide.doseLimit = 0
+            if let key = guide.key { keepHere(gap: nil, limit: nil, forKey: key) }
+        }
+        persistence.save()
+    }
+
+    /// For a tin or a care item, which no phone keeps a copy of. A medicine's box goes by `removeBox`.
     func deleteGuide(_ guide: Guide) {
         guard isParent else { return }
         context.delete(guide)

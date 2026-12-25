@@ -50,6 +50,8 @@ struct LogSheet: View {
     @State private var readingLabel = false
     @State private var readingTin = false
     @State private var openGuide: Guide?
+    /// The medicine's saved gap and limit as its box was opened, to see whether they were changed from there.
+    @State private var ruleBeforeBox: (gap: String, limit: String) = ("", "")
     @State private var temperature: Double?
     @State private var place = ""
     @State private var vaccine = ""
@@ -505,6 +507,16 @@ struct LogSheet: View {
         MedicineRules.limit(for: name).map(String.init) ?? ""
     }
 
+    /// The box was changed or removed from its own page: the two fields here follow it. Left as they were, saving
+    /// the dose wrote the old gap and limit back for the whole family.
+    private func followBox() {
+        let gap = Self.savedGap(for: medicine), limit = Self.savedLimit(for: medicine)
+        guard (gap, limit) != ruleBeforeBox else { return }
+        gapText = gap
+        limitText = limit
+        rulesShownFor = gap.isEmpty && limit.isEmpty ? "" : MedicineRules.key(medicine)
+    }
+
     private var limitCount: Int? { Int(limitText).flatMap { $0 > 0 ? $0 : nil } }
 
     private var gapHours: Double? {
@@ -886,13 +898,15 @@ struct LogSheet: View {
                     }
                 }
                 if let box = store.medicineBox(named: medicine) {
-                    Button { openGuide = box } label: {
+                    Button {
+                        ruleBeforeBox = (Self.savedGap(for: medicine), Self.savedLimit(for: medicine))
+                        openGuide = box
+                    } label: {
                         Label("See the \(box.name ?? "medicine") box", systemImage: "tablecells")
                             .font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: 44)
-                    .sheet(item: $openGuide) { GuideView(guide: $0, children: chosenChildren) }
                 }
                 if chosenChildren.count == 1, let child = chosenChildren.first, !isEditing,
                    let summary = store.doseSummary(of: medicine, for: child) {
@@ -934,6 +948,8 @@ struct LogSheet: View {
                 timeRow("Time", $time)
                 timeShortcuts
             }
+            // On the whole form, not the button that opens it: that button goes when the box is removed.
+            .sheet(item: $openGuide, onDismiss: followBox) { GuideView(guide: $0, children: chosenChildren) }
         case .temperature:
             VStack(alignment: .leading, spacing: 16) {
                 bigNumber("0.0", value: Binding(get: { temperature.map(Units.temperatureValue) }, set: { temperature = $0.map(Units.temperatureFromValue) }),

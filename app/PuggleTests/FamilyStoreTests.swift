@@ -734,6 +734,105 @@ final class FamilyStoreTests: XCTestCase {
         }
     }
 
+    /// A medicine's shared record, as if another phone had saved it.
+    @discardableResult
+    private func sharedRule(_ key: String, gap: Double, limit: Int16, at: Date, box: Bool = false, readAt: Date? = nil) -> Guide {
+        let guide = Guide(context: store.context)
+        store.place(guide, with: store.currentFamily())
+        guide.id = UUID(); guide.kindRaw = "medicine"; guide.name = key.capitalized; guide.key = key
+        guide.gapHours = gap; guide.doseLimit = limit; guide.updatedAt = at
+        guide.photo = box ? Data([1, 2, 3]) : nil
+        guide.readAt = box ? at : readAt
+        guide.family = store.currentFamily()
+        store.persistence.save()
+        return guide
+    }
+    private var sharedRules: [Guide] { (store.currentFamily().guides ?? []).filter { !$0.isDeleted && $0.kindRaw == "medicine" } }
+
+    /// A phone still holding an old gap sends it up before the family's newer one arrives. The newer one wins.
+    func testAnOldCopyNeverReplacesANewerRuleOrItsBox() throws {
+        try keepingRules {
+            store.syncMedicineRules()
+            MedicineRules.adopt(gap: 4, limit: 4, forKey: "calpol")
+            store.syncMedicineRules()
+            XCTAssertEqual(sharedRules.first?.gapHours, 4, "Still sent when the family has none")
+            sharedRule("calpol", gap: 6, limit: 3, at: ago(minutes: 60), box: true)
+            store.syncMedicineRules()
+            XCTAssertEqual(sharedRules.count, 1)
+            XCTAssertEqual(sharedRules.first?.gapHours, 6)
+            XCTAssertNotNil(sharedRules.first?.photo, "The new box is kept")
+            XCTAssertEqual(MedicineRules.gap(for: "Calpol"), 6)
+            XCTAssertEqual(MedicineRules.limit(for: "Calpol"), 3)
+        }
+    }
+
+    func testRemovingABoxWithItsRuleTakesBothForGood() throws {
+        try keepingRules {
+            store.syncMedicineRules()
+            let guide = try XCTUnwrap(store.saveGuide(replacing: nil, kind: .medicine, name: "Calpol", strength: "120 mg", table: nil,
+                                                      photo: Data([1]), gap: 4, limit: 4))
+            XCTAssertNotNil(store.medicineBox(named: "Calpol"))
+            store.removeBox(guide, keepingRule: false)
+            store.syncMedicineRules()
+            store.syncMedicineRules()
+            XCTAssertNil(store.medicineBox(named: "Calpol"))
+            XCTAssertNil(MedicineRules.gap(for: "Calpol"))
+            XCTAssertNil(MedicineRules.limit(for: "Calpol"))
+            XCTAssertEqual(sharedRules.map(\.gapHours), [0])
+            // Another phone, away until now, sends up what it still had: a copy of its own, and an old record with a box.
+            sharedRule("calpol", gap: 4, limit: 4, at: Date(timeIntervalSince1970: 0))
+            sharedRule("calpol", gap: 4, limit: 4, at: ago(minutes: 60), box: true)
+            store.syncMedicineRules()
+            XCTAssertEqual(sharedRules.count, 1)
+            XCTAssertNil(MedicineRules.gap(for: "Calpol"))
+            XCTAssertNil(store.medicineBox(named: "Calpol"))
+            // And one that still holds the rule drops it when the emptied record arrives.
+            MedicineRules.adopt(gap: 4, limit: 4, forKey: "calpol")
+            store.syncMedicineRules()
+            XCTAssertNil(MedicineRules.gap(for: "Calpol"))
+            // It can be set again.
+            store.shareRule(name: "Calpol", gap: 5, limit: 3)
+            store.syncMedicineRules()
+            XCTAssertEqual(MedicineRules.gap(for: "Calpol"), 5)
+        }
+    }
+
+    func testRemovingOnlyTheBoxKeepsTheRule() throws {
+        try keepingRules {
+            store.syncMedicineRules()
+            let guide = try XCTUnwrap(store.saveGuide(replacing: nil, kind: .medicine, name: "Calpol", strength: nil, table: nil,
+                                                      photo: Data([1]), gap: 4, limit: 3))
+            store.removeBox(guide, keepingRule: true)
+            store.syncMedicineRules()
+            XCTAssertNil(store.medicineBox(named: "Calpol"))
+            XCTAssertEqual(MedicineRules.gap(for: "Calpol"), 4)
+            XCTAssertEqual(MedicineRules.limit(for: "Calpol"), 3)
+            store.roleOverride = .helper
+            store.refreshRole()
+            store.removeBox(guide, keepingRule: false)
+            XCTAssertEqual(guide.gapHours, 4, "A helper changes no rule")
+        }
+    }
+
+    /// Where neither copy is known to be newer, the more careful one is kept, and a box is never lost to a rule alone.
+    func testTwoCopiesOfOneMedicineSettleTheSameWay() throws {
+        try keepingRules {
+            store.syncMedicineRules()
+            let unknown = Date(timeIntervalSince1970: 0)
+            sharedRule("nurofen", gap: 6, limit: 4, at: unknown)
+            sharedRule("nurofen", gap: 8, limit: 3, at: unknown)
+            sharedRule("nurofen", gap: 6, limit: 3, at: unknown)
+            sharedRule("calpol", gap: 4, limit: 4, at: ago(minutes: 60), box: true)
+            sharedRule("calpol", gap: 6, limit: 4, at: ago(minutes: 5))
+            store.syncMedicineRules()
+            XCTAssertEqual(sharedRules.count, 2)
+            XCTAssertEqual(MedicineRules.gap(for: "Nurofen"), 8)
+            XCTAssertEqual(MedicineRules.limit(for: "Nurofen"), 3)
+            XCTAssertEqual(MedicineRules.gap(for: "Calpol"), 6)
+            XCTAssertNotNil(store.medicineBox(named: "Calpol")?.photo)
+        }
+    }
+
     /// The first run after the update, on a phone in either kind of family, loses no rule.
     func testRulesFromBeforeTheUpdateAreKept() throws {
         try keepingRules {

@@ -388,8 +388,24 @@ extension FamilyStore {
         (family.guides ?? []).filter { !$0.isDeleted && $0.kindRaw == "medicine" }
     }
 
-    /// Saves a medicine's rules where the whole family can see them. Parents only.
-    func shareRule(name: String, gap: Double?, limit: Int?) {
+    /// When a rule sent up from a phone's own copy is said to be from: nobody knows when it was set, so it must
+    /// lose to any rule somebody set. Stamped as new, an old 4-hour gap replaced a newer 6-hour one, and the new
+    /// box and its photo were deleted with it (24 December 2026).
+    private static var unknownAge: Date { Date(timeIntervalSince1970: 0) }
+
+    /// Which of two records of one medicine to keep. The newer; and where neither is, the one with the box, then
+    /// the more careful rule, then by id, so that two phones deciding apart keep the same one.
+    private func keeps(_ a: Guide, over b: Guide) -> Bool {
+        let first = a.updatedAt ?? .distantPast, second = b.updatedAt ?? .distantPast
+        if first != second { return first > second }
+        if a.hasBox != b.hasBox { return a.hasBox }
+        if a.gapHours != b.gapHours { return a.gapHours > b.gapHours }
+        if a.doseLimit != b.doseLimit { return b.doseLimit == 0 || (a.doseLimit > 0 && a.doseLimit < b.doseLimit) }
+        return (a.id?.uuidString ?? "") > (b.id?.uuidString ?? "")
+    }
+
+    /// Saves a medicine's rules where the whole family can see them. Parents only. `at` is when it was set.
+    func shareRule(name: String, gap: Double?, limit: Int?, at: Date = .now) {
         guard !isSample, isParent, let family = existingFamily() else { return }
         let key = MedicineRules.key(name)
         guard !key.isEmpty else { return }
@@ -407,7 +423,7 @@ extension FamilyStore {
         guide.name = name.trimmingCharacters(in: .whitespaces)
         guide.gapHours = gapValue
         guide.doseLimit = limitValue
-        guide.updatedAt = .now
+        guide.updatedAt = at
         persistence.save()
     }
 
@@ -425,7 +441,7 @@ extension FamilyStore {
         for guide in guides(in: family) {
             guard let key = guide.key, !key.isEmpty else { continue }
             if let have = newest[key] {
-                let keep = (guide.updatedAt ?? .distantPast) > (have.updatedAt ?? .distantPast) ? guide : have
+                let keep = keeps(guide, over: have) ? guide : have
                 extras.append(keep == guide ? have : guide)
                 newest[key] = keep
             } else {
@@ -439,11 +455,20 @@ extension FamilyStore {
         guard isParent else { return }
         // Two phones saved the same medicine before they met: keep the newer.
         if !extras.isEmpty {
+            // A newer rule typed in with no box takes on the older one's, so a table and photo are never lost to it.
+            // One whose box was read and since removed (`readAt` is set) takes nothing back.
+            for old in extras.sorted(by: { keeps($0, over: $1) }) where old.hasBox {
+                guard let key = old.key, let kept = newest[key], !kept.hasBox, kept.readAt == nil else { continue }
+                kept.strength = old.strength
+                kept.rows = old.rows
+                kept.photo = old.photo
+                kept.readAt = old.readAt ?? .now
+            }
             extras.forEach(context.delete)
             persistence.save()
         }
         for (key, rule) in MedicineRules.familysOwn where newest[key] == nil {
-            shareRule(name: key, gap: rule.gap, limit: rule.limit)
+            shareRule(name: key, gap: rule.gap, limit: rule.limit, at: Self.unknownAge)
         }
     }
 }

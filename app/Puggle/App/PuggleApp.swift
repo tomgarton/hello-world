@@ -308,7 +308,7 @@ struct RootView: View {
         } else if UserDefaults.standard.string(forKey: "debugSync") != nil {
             // For checking the sync screen part-way through a send: "-debugSync 0.4" (or 1 for up to date).
             NavigationStack { SyncView() }
-        } else if UserDefaults.standard.string(forKey: "debugBox") == "1", sample.isOn {
+        } else if UserDefaults.standard.string(forKey: "debugBox") != nil, sample.isOn {
             // For checking how a wide table reads in the box reader, with the sample family: "-debugBox 1".
             BoxReaderDebug()
         } else if UserDefaults.standard.string(forKey: "debugAppearance") == "1" {

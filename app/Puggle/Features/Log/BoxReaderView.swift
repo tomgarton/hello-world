@@ -538,6 +538,21 @@ struct GuideView: View {
     @State private var zooming = false
     @State private var removing = false
 
+    /// The button that takes the family's rule for this medicine as well, or nil where none is set.
+    private var removeAll: String? {
+        switch (guide.gapHours > 0, guide.doseLimit > 0) {
+        case (true, true): "Remove the box, gap and limit"
+        case (true, false): "Remove the box and gap"
+        case (false, true): "Remove the box and limit"
+        case (false, false): nil
+        }
+    }
+
+    private func remove(keepingRule: Bool) {
+        if guide.kind == .medicine { store.removeBox(guide, keepingRule: keepingRule) } else { store.deleteGuide(guide) }
+        dismiss()
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -605,13 +620,20 @@ struct GuideView: View {
                 if let image = guide.photo.flatMap(UIImage.init(data:)) { PhotoViewer(image: image) }
             }
             .confirmationDialog("Remove \(guide.name ?? "this")?", isPresented: $removing, titleVisibility: .visible) {
-                Button("Remove for everyone", role: .destructive) {
-                    store.deleteGuide(guide)
-                    dismiss()
+                if guide.kind == .medicine, let removeAll {
+                    Button("Remove the box only", role: .destructive) { remove(keepingRule: true) }
+                    Button(removeAll, role: .destructive) { remove(keepingRule: false) }
+                } else {
+                    Button("Remove for everyone", role: .destructive) { remove(keepingRule: true) }
                 }
                 Button("Keep it", role: .cancel) {}
             } message: {
-                Text("The table and photo go from every iPhone in the family. Entries already logged stay.")
+                let gone = "The table and photo go from every iPhone in the family. Entries already logged stay."
+                if guide.kind == .medicine, removeAll != nil {
+                    Text("\(gone) Doses are only checked while a gap or limit is set.")
+                } else {
+                    Text(gone)
+                }
             }
         }
         .foregroundStyle(Palette.ink)
@@ -782,7 +804,10 @@ struct BoxReaderDebug: View {
 
     var body: some View {
         Group {
-            if let guide { BoxReaderView(kind: .medicine, existing: guide, editing: true) } else { Color.clear }
+            if guide != nil, UserDefaults.standard.string(forKey: "debugBox") == "log" {
+                // "-debugBox log": the medicine sheet, with this box saved, for trying its removal.
+                LogSheet(kind: .medicine, children: Array((store.existingFamily()?.children ?? []).prefix(1)))
+            } else if let guide { BoxReaderView(kind: .medicine, existing: guide, editing: true) } else { Color.clear }
         }
         .onAppear {
             guard guide == nil else { return }
