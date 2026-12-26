@@ -92,19 +92,31 @@ struct FoodDrawing: View {
 
     // MARK: Plates
 
+    /// Sixteen scallops round a disc, as one outline.
+    private static func scallops(_ r: Double, disc: Double) -> Path {
+        var edge = oval(50, 50, disc, disc)
+        for i in 0..<16 {
+            let a = Double(i) / 16 * 2 * .pi
+            edge.addPath(oval(50 + cos(a) * 40, 50 + sin(a) * 40, r, r))
+        }
+        return edge
+    }
+
     fileprivate static func plate(_ c: inout GraphicsContext, _ pattern: Int) {
         let rims: [UInt32] = [0x7FA3C9, 0xD98B73, 0x84AE8E, 0xA594CF, 0xD0A24E]
         let rim = rims[pattern]
-        c.fill(oval(50, 52.5, 47, 46), with: col(0x3A2A20, 0.12))
-        // A soft scalloped edge on two of them, plain round on the rest.
         if pattern == 1 || pattern == 3 {
-            for i in 0..<16 {
-                let a = Double(i) / 16 * 2 * .pi
-                c.fill(oval(50 + cos(a) * 40, 50 + sin(a) * 40, 8.4, 8.4), with: col(0xFFFDF8))
-                c.stroke(oval(50 + cos(a) * 40, 50 + sin(a) * 40, 7.6, 7.6), with: col(rim, 0.75), lineWidth: 1.4)
-            }
+            // A scalloped edge on two of them. The shadow is the plate's own outline a little lower: a round one
+            // showed as grey between the scallops (Tom, 26 December 2026).
+            let edge = scallops(8.3, disc: 42)
+            c.fill(edge.offsetBy(dx: 0, dy: 1.6), with: col(0x3A2A20, 0.12))
+            c.fill(edge, with: col(0xFFFDF8))
+            c.fill(edge, with: col(rim, 0.75))
+            c.fill(scallops(6.9, disc: 40.9), with: col(0xFFFDF8))
+        } else {
+            c.fill(oval(50, 52.5, 47, 46), with: col(0x3A2A20, 0.12))
+            c.fill(oval(50, 50, 47, 47), with: col(0xFFFDF8))
         }
-        c.fill(oval(50, 50, pattern == 1 || pattern == 3 ? 42 : 47, pattern == 1 || pattern == 3 ? 42 : 47), with: col(0xFFFDF8))
         switch pattern {
         case 0: // fine lines round the rim
             for i in 0..<48 {
