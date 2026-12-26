@@ -1335,4 +1335,14 @@ final class FamilyStoreTests: XCTestCase {
         let earlier = now.addingTimeInterval(-7200)
         XCTAssertEqual(Event.feedStart(at: earlier, minutes: 10, now: now), earlier, "a time well back is when it began")
     }
+
+    /// Both sets of plates are on the shelf, and a food keeps its own however it was typed.
+    func testFoodsUseBothSetsOfPlates() {
+        let foods = ["Sweet potato", "Avocado", "Banana", "Pumpkin", "Carrot", "Porridge", "Pear"]
+        let patterns = foods.map { FoodPlate.pattern(for: $0) }
+        XCTAssertTrue(patterns.contains { $0 != nil })
+        XCTAssertTrue(patterns.contains { $0 == nil })
+        XCTAssertTrue(patterns.allSatisfy { (0..<5).contains($0 ?? 0) })
+        XCTAssertEqual(patterns, foods.map { FoodPlate.pattern(for: $0.uppercased()) })
+    }
 }

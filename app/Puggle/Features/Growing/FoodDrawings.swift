@@ -369,7 +369,8 @@ struct FoodDrawing: View {
 
 /// A food on a plate cut in one of the brand's soft shapes (Tom, 24 December 2026: "use some of the shapes we had
 /// from the brand as well for the plate shapes"). The same food always has the same plate.
-/// The round, patterned plates that came first are kept: "-debugPlate round".
+/// The round, patterned plates that came first are on the same shelf (Tom, 26 December 2026: "I don't think we
+/// should lose those"), about half of each. "-debugPlate round" or "shapes" shows only one kind.
 struct FoodPlate: View {
     let name: String
     @Environment(\.colorScheme) private var scheme
@@ -378,15 +379,25 @@ struct FoodPlate: View {
     private static let rims: [UInt32] = [0x8FB2D6, 0xE3A08B, 0x93BC9D, 0xB4A5DA, 0xE3A9BE, 0x86BDBD]
     private static func number(_ name: String) -> Int { name.lowercased().unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xFFFFFF } }
 
+    /// The pattern of a food's round plate, or nil where its plate is one of the brand's shapes.
+    static func pattern(for name: String) -> Int? {
+        let n = number(name)
+        switch UserDefaults.standard.string(forKey: "debugPlate") {
+        case "round": return n % 5
+        case "shapes": return nil
+        default: return n / 11 % 2 == 0 ? n % 5 : nil
+        }
+    }
     static func shape(for name: String) -> String { "shape-" + shapes[number(name) % shapes.count] }
-    static func rim(for name: String) -> Color { Color(hex: rims[number(name) / 11 % rims.count]) }
+    static func rim(for name: String) -> Color { Color(hex: rims[number(name) / 37 % rims.count]) }
 
     var body: some View {
         GeometryReader { area in
             let side = min(area.size.width, area.size.height)
+            let pattern = Self.pattern(for: name)
             ZStack {
-                if UserDefaults.standard.string(forKey: "debugPlate") == "round" {
-                    RoundPlate(pattern: Self.number(name) % 5)
+                if let pattern {
+                    RoundPlate(pattern: pattern)
                 } else {
                     let shape = Self.shape(for: name)
                     // The shapes keep room round them in their pictures; a plate fills its place.
@@ -406,7 +417,7 @@ struct FoodPlate: View {
                     // A food without a drawing keeps the app's own icon on its plate.
                     ActivityIcon(.solids, size: side * 0.34)
                 } else {
-                    drawing.scaleEffect(UserDefaults.standard.string(forKey: "debugPlate") == "round" ? 1 : 0.94)
+                    drawing.scaleEffect(pattern == nil ? 0.94 : 1)
                 }
             }
             .frame(width: area.size.width, height: area.size.height)
