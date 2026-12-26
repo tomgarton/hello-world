@@ -1,0 +1,8 @@
+#!/bin/zsh
+# Puggle: stops a push of the Phone branch while the Watch branch has work it lacks. See app/tools/sync-branches.sh.
+s="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/app/tools/sync-branches.sh"
+[[ -f "$s" ]] || exit 0
+while read lref lsha rref rsha; do
+  [[ "$lref" == refs/heads/claude/baby-tracking-app-spec-fhtvex ]] && { zsh "$s" --check || exit 1 }
+done
+exit 0
