@@ -2,6 +2,23 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Second build of 26 December 2026
+
+What's new: a new food's plate lands on the child's shelf as you save it, tapping a plate opens it into its page, and there are more kinds of plate.
+
+Please try:
+
+- Logging a food a child hasn't had before. As you save, its plate drops onto their shelf of foods. A food they've already had saves as it always did.
+- Opening Family, a child, then Foods, and tapping a plate. It grows into that food's page. Go back, or drag the page down, and it shrinks into its place.
+- Looking along the shelf. Some plates are round with a pattern and some are cut in soft shapes. A food always has the same plate.
+- Doing the same with Reduce Motion on, if you use it. The page fades in and out instead.
+
+Good to know:
+
+- None of this has been tried on an iPhone before this build, only in the simulator. Send feedback if anything jumps or stutters.
+- On iOS 17, a food's page slides in as it did before.
+- The earlier build of 26 December changed how medicine gaps and limits are kept. If you skipped it, please read its note too, and update every iPhone in your family.
+
 ## Build of 26 December 2026
 
 What's new: a page of the foods each child has tried, food stamps in the passport, and a medicine's old gap or limit no longer comes back.
