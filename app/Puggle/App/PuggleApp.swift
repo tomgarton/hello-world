@@ -316,7 +316,7 @@ struct RootView: View {
             NavigationStack { AppearanceSettingsView() }
         } else if let look = UserDefaults.standard.string(forKey: "debugFoods"), let made = sample.store {
             // For checking the foods page with the sample family: "-debugFoods page", a food's name to open it, or
-            // one of the mock-ups: "weeks", "stickers", "sheet".
+            // one of the mock-ups: "weeks", "stickers", "sheet", "landing".
             let children = (made.existingFamily()?.children ?? []).sorted { ($0.birthDate ?? .distantPast) > ($1.birthDate ?? .distantPast) }
             let index = UserDefaults.standard.integer(forKey: "debugFoodsChild")
             if look == "sheet" { FoodDrawingsSheet() } else if children.indices.contains(index) {
@@ -326,6 +326,7 @@ struct RootView: View {
                     case "page": FoodsView(child: child)
                     case "weeks": FoodsByWeekMock(child: child)
                     case "stickers": PassportFoodsMock(child: child)
+                    case "landing": FoodLandingMock(child: child)
                     default: FoodView(child: child, id: look.lowercased())
                     }
                 }
