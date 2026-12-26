@@ -91,15 +91,14 @@ private struct FoodLandingSheet: View {
                 Button("Cancel") { dismiss() }.frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(height: Self.titleRow)
-            .opacity(saved ? 0 : 1)
-            .animation(.easeOut(duration: 0.1), value: saved)
+            // Only the fading is quicker: the row falls with the rest of the form.
+            .animation(.easeOut(duration: 0.1)) { $0.opacity(saved ? 0 : 1) }
             // The plate's place, before there is a food for it. The plate itself is drawn over everything.
             Circle().fill(Palette.field)
                 .overlay { ActivityIcon(.solids, size: 48).opacity(0.5) }
                 .frame(width: Self.formPlate - 14, height: Self.formPlate - 14)
                 .frame(maxWidth: .infinity).frame(height: Self.formPlate)
-                .opacity(!known && !saved ? 1 : 0)
-                .animation(nil, value: saved)
+                .animation(nil) { $0.opacity(!known && !saved ? 1 : 0) }
                 .accessibilityHidden(true)
             TextField(child.eatsMeals ? "What did \(child.displayName) eat?" : "What did they try?", text: $food)
                 .padding(14)
