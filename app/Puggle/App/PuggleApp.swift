@@ -326,7 +326,7 @@ struct RootView: View {
                     case "page": FoodsView(child: child)
                     case "weeks": FoodsByWeekMock(child: child)
                     case "stickers": PassportFoodsMock(child: child)
-                    case "landing": FoodLandingMock(child: child)
+                    case "landing": FoodLandingDebug(child: child)
                     default: FoodView(child: child, id: look.lowercased())
                     }
                 }

@@ -261,8 +261,8 @@ extension View {
     /// On the sheet itself: it opens at the height of its contents (see `measuredForSheet`) plus `chrome`, the
     /// title bar and anything pinned below, so nothing waits under the edge and there is no pulling up for a few
     /// rows (Tom, 20 November 2026). Taller than the screen, or at the largest text sizes, it opens full height.
-    func fittedSheet(chrome: CGFloat = 64) -> some View {
-        modifier(FittedSheet(chrome: chrome))
+    func fittedSheet(chrome: CGFloat = 64, full: Bool = false) -> some View {
+        modifier(FittedSheet(chrome: chrome, full: full))
     }
 }
 
@@ -297,6 +297,8 @@ private struct ListMeasure: ViewModifier {
 
 private struct FittedSheet: ViewModifier {
     let chrome: CGFloat
+    /// Full height whatever is in it.
+    let full: Bool
     @State private var height: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -311,7 +313,7 @@ private struct FittedSheet: ViewModifier {
     }
 
     private var detents: Set<PresentationDetent> {
-        if textSize.isAccessibilitySize { return [.large] }
+        if full || textSize.isAccessibilitySize { return [.large] }
         guard height > 0 else { return [.medium] }
         let total = height + chrome
         return total > UIScreen.main.bounds.height * 0.9 ? [.large] : [.height(total)]

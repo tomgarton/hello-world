@@ -58,6 +58,9 @@ final class FamilyStore: ObservableObject {
         }
     }
 
+    /// Starts Last saved's half a minute again, for a save that kept Today covered for a while.
+    func keepSavedBar() { clearLater() }
+
     private func announce(_ text: String) {
         guard UIAccessibility.isVoiceOverRunning else { return }
         UIAccessibility.post(notification: .announcement, argument: text)

@@ -85,6 +85,9 @@ struct LogSheet: View {
     @State private var loaded = false
     @FocusState private var amountFocused: Bool
     @State private var keyboardUp = false
+    /// A food saved for the first time, landing on the shelf before the sheet closes; and the form's plate, where it leaves from.
+    @State private var landing: FoodLanding?
+    @State private var plateProbe = PlateProbe()
 
     private func hideKeyboard() {
         amountFocused = false
@@ -262,13 +265,16 @@ struct LogSheet: View {
                 Text(twice ?? "")
             }
         }
+        .landsFood(landing, from: plateProbe) { dismiss() }
         .foregroundStyle(Palette.ink)
         // Full height at the largest text sizes, where half a screen is not enough room.
         // The title bar, and the Save button pinned below when there is one.
-        .fittedSheet(chrome: 64 + (needsSaveButton ? 70 : 0))
+        .fittedSheet(chrome: 64 + (needsSaveButton ? 70 : 0), full: landing != nil)
         .onAppear(perform: load)
         // Once something is entered or changed, no way of closing the sheet throws it away unasked.
-        .askBeforeClosing(begun) { close() }
+        .askBeforeClosing(begun && landing == nil) { close() }
+        // Undo is on Today, behind this sheet: its half a minute starts when it can be seen.
+        .onDisappear { if landing != nil { store.keepSavedBar() } }
         .onChange(of: selected) { _, _ in rememberLastBottle() }
     }
 
@@ -749,6 +755,12 @@ struct LogSheet: View {
             }
         case .solids:
             VStack(alignment: .leading, spacing: 16) {
+                // Left out at the largest text sizes, where the words need the room.
+                if !textSize.isAccessibilitySize {
+                    FoodFormPlate(food: food).platePlace(plateProbe)
+                        .opacity(landing == nil ? 1 : 0) // the one that flies has taken over
+                        .frame(maxWidth: .infinity)
+                }
                 TextField(foodPrompt, text: $food)
                     .spokenName("Food", typed: food)
                     .padding(14)
@@ -1469,6 +1481,7 @@ struct LogSheet: View {
             store.saveEdit(event)
         } else {
             let events: [Event]
+            let tried = kind == .solids && who.count == 1 ? store.foodsTried(for: who[0]) : nil
             switch kind {
             case .bottle:
                 if ownAmounts {
@@ -1516,6 +1529,12 @@ struct LogSheet: View {
                 events = []
             }
             onSaved(events)
+            // The entry is saved. A food this child has not had before lands on their shelf before the sheet closes.
+            if let tried, let first = FoodLanding(child: who[0].displayName, before: tried, after: store.foodsTried(for: who[0])) {
+                Haptics.success()
+                landing = first
+                return
+            }
         }
         // Played here, not from a view modifier: the sheet is already on its way out.
         Haptics.success()

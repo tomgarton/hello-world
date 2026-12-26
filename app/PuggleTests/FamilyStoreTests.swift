@@ -32,6 +32,40 @@ final class FamilyStoreTests: XCTestCase {
         XCTAssertEqual(foods.first?.first.timeIntervalSinceNow ?? 0, -3000 * 60, accuracy: 5)
     }
 
+    /// What the shelf shows as a food is saved, or nil when the sheet should only close.
+    private func landing(_ food: String, minutes: Double = 1, went: String? = nil) -> FoodLanding? {
+        let before = store.foodsTried(for: ollie)
+        store.log(.solids, for: [ollie], at: ago(minutes: minutes), detail: food, dose: went)
+        return FoodLanding(child: "Ollie", before: before, after: store.foodsTried(for: ollie))
+    }
+
+    func testOnlyAFoodsFirstTimeLandsOnTheShelf() {
+        XCTAssertEqual(landing("Pear", minutes: 3000)?.foods.map(\.name), ["Pear"], "the very first food")
+        XCTAssertNil(landing("pear "), "had before, however it is typed")
+        XCTAssertNil(landing("Egg", went: "Not today"), "offered, not eaten")
+        XCTAssertEqual(landing("Egg", went: "Some")?.place, 0, "eaten for the first time after being turned down")
+        XCTAssertNil(landing(" "), "no food was named")
+    }
+
+    func testAFoodLoggedForAnEarlierDayLandsWhereItBelongs() {
+        _ = landing("Pear", minutes: 3000)
+        _ = landing("Carrot", minutes: 1000)
+        let late = landing("Mango", minutes: 2000)
+        XCTAssertEqual(late?.place, 1)
+        XCTAssertEqual(late?.new.name, "Mango")
+        XCTAssertEqual(late?.others.map(\.name), ["Carrot", "Pear"])
+        XCTAssertEqual(late?.more, false)
+    }
+
+    func testAFoodTooFarDownTheShelfToSeeDoesNotLand() {
+        for number in 1...FoodLanding.most { _ = landing("Food \(number)", minutes: Double(number)) }
+        XCTAssertNil(landing("Mango", minutes: 5000))
+        let new = landing("Papaya", minutes: 0)
+        XCTAssertEqual(new?.place, 0)
+        XCTAssertEqual(new?.foods.count, FoodLanding.most)
+        XCTAssertEqual(new?.more, true)
+    }
+
     func testFoodsAreFoundByWholeWords() {
         XCTAssertEqual(DrawnFood.named(in: "Fish and peas"), [.fish, .peas])
         XCTAssertEqual(DrawnFood.named(in: "Mashed sweet potatoes"), [.sweetPotato])
