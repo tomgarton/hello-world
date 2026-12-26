@@ -2,6 +2,26 @@
 
 The note testers see with each build. Paste the newest one into "What to Test" in App Store Connect.
 
+## Build of 26 December 2026
+
+What's new: a page of the foods each child has tried, food stamps in the passport, and a medicine's old gap or limit no longer comes back.
+
+Please update every iPhone in your family. One still on an earlier build can send an old medicine gap or limit back to the others.
+
+Please try:
+
+- Opening Family, a child, then Foods. Every food you've logged is there on its own plate, with the day it was first had. Tap one to see each time.
+- Logging a food the app has no drawing for. It gets a bowl on its plate. Send feedback with any you'd like drawn.
+- Opening the Milestones tab and turning past the firsts. The foods are there as stamps, and a tap opens one.
+- Opening a medicine with a saved box, then "Remove this box". The app asks whether the gap and limit go too. If you have a second iPhone, check that it shows the same.
+- Checking the gap and limit on each medicine you use. If an old one came back in an earlier build, correct or clear it when you next log that medicine.
+- Reading "usual" on Insights by day. The words are darker.
+
+Good to know:
+
+- None of this has been tried on an iPhone before this build, only in the simulator, and the medicine change hasn't been tried between two phones. Follow the box or the prescription, as always.
+- Foods only shows what was logged. It doesn't advise on allergies.
+
 ## Second build of 22 December 2026
 
 What's new: the Watch app no longer closes by itself, swiping between children stays on the same page, and sheets ask before closing with something unsaved.
