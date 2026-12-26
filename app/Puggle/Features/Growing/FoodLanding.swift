@@ -78,6 +78,24 @@ final class PlateProbe {
         return plate.convert(plate.bounds, to: stage)
     }
 
+    /// The sheet was short when the food was saved, and is on its way up.
+    fileprivate private(set) var rising = false
+
+    /// Brings a short sheet up to full height smoothly. SwiftUI swaps one height for another in a single frame, so
+    /// this goes first and SwiftUI finds it already on its way.
+    func raise() {
+        guard let stage, let window = stage.window else { return }
+        var responder: UIResponder? = stage
+        while let next = responder, !((next as? UIViewController)?.presentingViewController != nil) { responder = next.next }
+        guard let sheet = (responder as? UIViewController)?.sheetPresentationController else { return }
+        rising = stage.convert(stage.bounds, to: window).minY > window.safeAreaInsets.top + 40
+        guard rising else { return }
+        sheet.animateChanges {
+            sheet.detents = [.large()]
+            sheet.selectedDetentIdentifier = .large
+        }
+    }
+
     fileprivate struct Marker: UIViewRepresentable {
         let found: (UIView) -> Void
         func makeUIView(context: Context) -> UIView {
@@ -173,6 +191,11 @@ struct FoodLandingStage: ViewModifier {
             withAnimation(.easeInOut(duration: 0.25)) { gone = true; named = true }
             AccessibilityNotification.ScreenChanged().post()
             return
+        }
+        // A short sheet comes up first, the plate riding on it; then the plate goes from where it has got to.
+        if probe.rising {
+            try? await Task.sleep(for: .seconds(0.3))
+            withAnimation(.easeOut(duration: 0.1)) { leaving = probe.place ?? leaving }
         }
         // The shelf is laid out behind the form first, so the plate knows where it is going.
         for _ in 0..<10 where home == nil { try? await Task.sleep(for: .seconds(0.016)) }

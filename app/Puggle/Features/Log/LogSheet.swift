@@ -1532,6 +1532,7 @@ struct LogSheet: View {
             // The entry is saved. A food this child has not had before lands on their shelf before the sheet closes.
             if let tried, let first = FoodLanding(child: who[0].displayName, before: tried, after: store.foodsTried(for: who[0])) {
                 Haptics.success()
+                plateProbe.raise()
                 landing = first
                 return
             }
